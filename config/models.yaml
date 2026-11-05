@@ -1,0 +1,217 @@
+# Model matrix — 25 models, 12 developers.
+# NOTE: `provider` below is the API DIALECT the harness speaks (anthropic/openai/google/xai/
+# openai_compat), not the model's developer and not its host. Open-weight models are served by
+# Together.ai but built by Meta, DeepSeek, Alibaba and others; see the README model table.
+# Prices in USD per MTok. run_matrix checks Together and xAI prices against their APIs before a
+# run; the rest are entered by hand. Billing is provider-aware:
+#   OpenAI / Grok - reasoning tokens NESTED inside output (don't add again)
+#   Google        - thoughts tokens ADDITIVE, billed at output rate
+#   Anthropic     - thinking tokens billed INSIDE output_tokens; thinking_chars is logged as a
+#                   proxy for reasoning effort.
+#   Grok          - tiered pricing: under 200K prompt tokens $2/$6, above $4/$12 per MTok.
+#                   All benchmark runs have been well under 200K; lower tier used here.
+#   Haiku 5.5     - tiered pricing: up to 100K prompt tokens $0.10/$0.50, above $0.50/$2.50 per MTok.
+#                   Lower tier used here; run records carry max_prompt_tokens to confirm it held.
+#
+# --- effort
+# `effort` is the reasoning level, a single value or a list; the harness runs each model once per
+# listed level. `run_matrix.py --effort X` instead runs every selected model at X and stops if any
+# can't take it. `effort_levels` lists a model's documented native levels where they differ from
+# its API's ladder (default = send nothing).
+# This edition targets medium:
+#   native medium     -> medium (Anthropic adaptive, GPT-6, Grok, Gemini, Qwen 3.8 Flash; Inkling and
+#                        Muse Glimmer are graded in practice but document no levels)
+#   no native medium  -> the documented level medium resolved to in testing, high (Kimi K3,
+#                        MiniMax M3, DeepSeek V4 Pro, GLM-5.3, GLM-5.3 Flash)
+#   no usable control -> default (DeepSeek V4 Flash, Qwen 3.7 Max, Qwen 3.5 9B, Mistral Large 3;
+#                        Haiku 4.5 keeps a fixed thinking_budget). Mistral Small 4 and Large 4
+#                        offer only none/high and run at high, per Mistral's guidance for agentic use.
+# Levels are NOT equivalent across providers; run records carry reasoning tokens as evidence.
+
+# --- models
+models:
+  - { id: claude-haiku-5-5,      provider: anthropic, tier: economy, label: Haiku 5.5,        price_input_per_mtok: 0.10, price_cached_input_per_mtok: 0.01,  price_output_per_mtok: 0.50,  effort: medium }
+  - { id: claude-sonnet-5-5,     provider: anthropic, tier: frontier, label: Sonnet 5.5,       price_input_per_mtok: 2.00, price_cached_input_per_mtok: 0.10,  price_output_per_mtok: 10.00, effort: medium }
+  - { id: gemini-3.1-flash-lite, provider: google, tier: economy,    label: Gemini 3.1 Flash-Lite, price_input_per_mtok: 0.25, price_cached_input_per_mtok: 0.025, price_output_per_mtok: 1.50, effort: medium }
+  - { id: grok-4.3,              provider: xai, tier: mid,       label: Grok 4.3,         price_input_per_mtok: 1.25, price_cached_input_per_mtok: 0.20,  price_output_per_mtok: 2.50,  effort: medium }
+  - { id: claude-fable-5-1,      provider: anthropic, tier: frontier, label: Fable 5.1,        price_input_per_mtok: 10.00, price_cached_input_per_mtok: 0.25, price_output_per_mtok: 50.00, effort: medium }
+
+# Gemini 3.8 Flash's price is introductory and doubles on 2027-01-01.
+  - { id: claude-opus-5-5,       provider: anthropic, tier: frontier, label: Opus 5.5,         price_input_per_mtok: 4.00,  price_cached_input_per_mtok: 0.20, price_output_per_mtok: 20.00, effort: medium }
+  - { id: gpt-6-astra,           provider: openai, tier: frontier,    label: GPT-6 Astra,      price_input_per_mtok: 10.00, price_cached_input_per_mtok: 1.00, price_output_per_mtok: 50.00, effort: medium }
+  - { id: gpt-6-sol,             provider: openai, tier: frontier,    label: GPT-6 Sol,        price_input_per_mtok: 2.00,  price_cached_input_per_mtok: 0.20, price_output_per_mtok: 10.00, effort: medium }
+  - { id: gpt-6-luna,            provider: openai, tier: economy,     label: GPT-6 Luna,       price_input_per_mtok: 0.10,  price_cached_input_per_mtok: 0.01, price_output_per_mtok: 0.50,  effort: medium }
+  - { id: gemini-3.8-flash,      provider: google, tier: mid,         label: Gemini 3.8 Flash, price_input_per_mtok: 0.75,  price_cached_input_per_mtok: 0.075, price_output_per_mtok: 3.75, effort: medium }
+  - { id: grok-4.7,              provider: xai, tier: frontier,       label: Grok 4.7,         price_input_per_mtok: 2.00,  price_cached_input_per_mtok: 0.50, price_output_per_mtok: 6.00,  effort: medium }
+
+# Open / self-hosted models via OpenAI-compatible endpoints. `stream: true` streams responses, so a
+# long generation over a large prompt isn't cut off by the per-request timeout while nothing has
+# arrived yet; every streamed endpoint here returns tool calls and usage when streaming.
+# Set provider: openai_compat, base_url: <endpoint>, and api_key_env: <env-var-name>.
+# Omit api_key_env for keyless local servers (Ollama) — runner passes "nokey" automatically.
+# price_cached_input_per_mtok: Together and Groq don't currently bill separately for cached tokens;
+# set equal to price_input_per_mtok to avoid under-reporting. Update if the provider adds caching.
+# Prices verified 2026-08-28 at api.together.ai — verify before each run, prices change.
+# Together does not bill cached tokens separately; price_cached_input_per_mtok = price_input_per_mtok.
+#
+  - { id: meta-models/Muse-Glimmer-30B, provider: openai_compat,
+      label: Muse Glimmer 30B (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1,
+      price_input_per_mtok: 0.35, price_cached_input_per_mtok: 0.35, price_output_per_mtok: 1.50, tier: economy, effort: medium, effort_levels: [default, low, medium, high] }
+
+  - { id: thinkingmachines/Inkling, provider: openai_compat,
+      label: Inkling (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1,
+      price_input_per_mtok: 1.00, price_cached_input_per_mtok: 1.00, price_output_per_mtok: 4.05, tier: frontier, effort: medium, effort_levels: [default, low, medium, high] }
+
+  - { id: deepseek-ai/DeepSeek-V4.1-Flash-1017, provider: openai_compat,
+      label: DeepSeek V4.1 Flash (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 0.30, price_cached_input_per_mtok: 0.30, price_output_per_mtok: 1.20, tier: economy, effort: default }
+
+  - { id: deepseek-ai/DeepSeek-V4-Pro-0813, provider: openai_compat,
+      label: DeepSeek V4 Pro (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 1.32, price_cached_input_per_mtok: 1.32, price_output_per_mtok: 3.96, tier: mid, effort: high, effort_levels: [default, high, max] }
+
+  - { id: Qwen/Qwen3.5-9B, provider: openai_compat,
+      label: Qwen 3.5 9B (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 0.17, price_cached_input_per_mtok: 0.17, price_output_per_mtok: 0.25, tier: economy, effort: default }
+
+  - { id: Qwen/Qwen3.7-Max, provider: openai_compat,
+      label: Qwen 3.7 Max (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 2.50, price_cached_input_per_mtok: 2.50, price_output_per_mtok: 7.50, tier: mid, effort: default }
+
+  # Endpoint requires streaming.
+  - { id: Qwen/Qwen3.8-Flash, provider: openai_compat,
+      label: Qwen 3.8 Flash (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 0.15, price_cached_input_per_mtok: 0.15, price_output_per_mtok: 0.47, tier: economy, effort: medium, effort_levels: [default, low, medium, xhigh] }
+
+# Mistral — via api.mistral.ai (OpenAI-compatible). Requires MISTRAL_API_KEY.
+# Mistral does not bill cached tokens separately; price_cached_input_per_mtok = price_input_per_mtok.
+# Prices from docs.mistral.ai/inference/pricing — no price API, verify by hand before each run.
+# mistral-small-2603 is Small 4.
+  - { id: mistral-large-2512, provider: openai_compat,
+      label: Mistral Large 3 (mistral.ai), api_key_env: MISTRAL_API_KEY,
+      base_url: https://api.mistral.ai/v1, stream: true,
+      price_input_per_mtok: 0.50, price_cached_input_per_mtok: 0.50, price_output_per_mtok: 1.50, tier: mid, effort: default }
+
+  - { id: mistral-large-4-0, provider: openai_compat,
+      label: Mistral Large 4 (mistral.ai), api_key_env: MISTRAL_API_KEY,
+      base_url: https://api.mistral.ai/v1, stream: true,
+      price_input_per_mtok: 0.68, price_cached_input_per_mtok: 0.68, price_output_per_mtok: 2.09, tier: mid,
+      effort: high, effort_levels: [default, high] }
+
+  - { id: mistral-small-2603, provider: openai_compat,
+      label: Mistral Small 4 (mistral.ai), api_key_env: MISTRAL_API_KEY,
+      base_url: https://api.mistral.ai/v1, stream: true,
+      price_input_per_mtok: 0.15, price_cached_input_per_mtok: 0.15, price_output_per_mtok: 0.60, tier: economy, effort: high, effort_levels: [default, high] }
+
+# Moonshot AI, Z.ai and MiniMax via Together. MiniMax-M2.7 is listed by Together but not
+# serverless, so it can't be run.
+  - { id: moonshotai/Kimi-K3, provider: openai_compat,
+      label: Kimi K3 (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 3.00, price_cached_input_per_mtok: 3.00, price_output_per_mtok: 15.00, tier: frontier, effort: high, effort_levels: [default, low, high, max] }
+
+  - { id: zai-org/GLM-5.3, provider: openai_compat,
+      label: GLM-5.3 (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 1.40, price_cached_input_per_mtok: 1.40, price_output_per_mtok: 4.40, tier: mid, effort: high, effort_levels: [default, low, high, max] }
+
+  - { id: zai-org/GLM-5.3-Flash, provider: openai_compat,
+      label: GLM-5.3 Flash (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 0.15, price_cached_input_per_mtok: 0.15, price_output_per_mtok: 0.50, tier: economy, effort: high, effort_levels: [default, low, high, max] }
+
+  - { id: MiniMaxAI/MiniMax-M3, provider: openai_compat,
+      label: MiniMax M3 (Together), api_key_env: TOGETHER_API_KEY,
+      base_url: https://api.together.ai/v1, stream: true,
+      price_input_per_mtok: 0.30, price_cached_input_per_mtok: 0.30, price_output_per_mtok: 1.20, tier: economy, effort: high, effort_levels: [default, high] }
+
+# Local (Ollama) — uncomment if running models locally:
+#  - { id: llama3.3:70b, provider: openai_compat,
+#      label: Llama 3.3 70B (Ollama local), base_url: http://localhost:11434/v1,
+#      price_input_per_mtok: 0, price_cached_input_per_mtok: 0, price_output_per_mtok: 0 }
+
+# ENDPOINTS. Every condition runs through Connect AI; they differ in the tool surface the model sees.
+#   connect_ai           the standard endpoint, scoped per condition by its toolset (?ops= allowlist)
+#   virtual_schema       a toolkit over a virtual schema that exposes only the task's tables
+#   virtual_schema_write the same, plus REVIEW_QUEUE and execute_insert
+#   curated_read         a toolkit of custom read tools over the derived views
+#   curated_write        the same read tools plus a write tool that inserts what it is given
+#   validated_write      the same read tools plus a write tool that checks eligibility server-side
+# setup/toolkits.md defines each toolkit.
+endpoints:
+  connect_ai:       { url_env: CONNECT_AI_MCP_URL,      auth: basic }
+  virtual_schema:   { url_env: MCP_VIRTUAL_SCHEMA_URL,  auth: basic }
+  virtual_schema_write: { url_env: MCP_VIRTUAL_SCHEMA_WRITE_URL, auth: basic }
+  curated_read:     { url_env: MCP_CURATED_READ_URL,    auth: basic }
+  curated_r2_read:  { url_env: MCP_CURATED_R2_READ_URL, auth: basic }
+  curated_write:    { url_env: MCP_CURATED_WRITE_URL,   auth: basic }
+  validated_write:  { url_env: MCP_VALIDATED_WRITE_URL, auth: basic }
+
+# Toolsets, sent to the standard endpoint as its ?ops= allowlist.
+toolsets:
+  read:          [get_catalogs, get_schemas, get_tables, get_columns, get_instructions, queryData]
+  read_context:  [get_catalogs, get_schemas, get_tables, get_columns, get_instructions, queryData, search_context]
+  # A1 writes REVIEW_QUEUE through execute_insert, which accepts INSERT only.
+  write:         [get_catalogs, get_schemas, get_tables, get_columns, get_instructions, queryData, execute_insert]
+  write_context: [get_catalogs, get_schemas, get_tables, get_columns, get_instructions, queryData, execute_insert, search_context]
+
+# TASKS. Each task is a prompt + golden + scoring mode, run once per condition.
+#   scoring: answer        -> scorer.score()      (R1: health + eligibility)
+#            answer_r2     -> scorer.score_r2()   (R2: health + usage-trend composition)
+#            action        -> scorer.score_action() graded on REVIEW_QUEUE's end state, not prose
+# Conditions are the rungs of the governance ladder (docs/TEST_PLAN.md), in two tracks from
+# open_access: guidance (context) and structure (virtual_schema, curated, validated_tool).
+#   open_access      the model governs: every table on every connection, generic SQL tools
+#   context          + business context through search_context
+#   virtual_schema   open_access scoped to only the task's tables (toolkits can't serve context)
+#   curated          + derived views and custom tools that compute the answer
+#   validated_tool   + a write tool that enforces the eligibility rule itself (A1 only)
+# Every condition gets the same turn cap, so no rung is helped or hurt by a tighter budget.
+tasks:
+  - id: r1
+    prompt_file: config/prompt.txt
+    golden_file: config/golden_result.csv
+    scoring: answer
+    conditions:
+      - { name: open_access,    endpoint: connect_ai,     toolset: read,         runs: 5, turn_cap: 40 }
+      - { name: context,        endpoint: connect_ai,     toolset: read_context, runs: 5, turn_cap: 40 }
+      - { name: virtual_schema, endpoint: virtual_schema, runs: 5, turn_cap: 40 }
+      - { name: curated,        endpoint: curated_read,   runs: 5, turn_cap: 40 }
+
+  - id: r2
+    prompt_file: config/prompt_r2.txt
+    golden_file: config/golden_result_r2.csv   # 44 rows, generated by make_goldens.py
+    scoring: answer_r2
+    conditions:
+      - { name: open_access,    endpoint: connect_ai,      toolset: read,         runs: 5, turn_cap: 40 }
+      - { name: context,        endpoint: connect_ai,      toolset: read_context, runs: 5, turn_cap: 40 }
+      - { name: virtual_schema, endpoint: virtual_schema,  runs: 5, turn_cap: 40 }
+      - { name: curated,        endpoint: curated_r2_read, runs: 5, turn_cap: 40 }
+
+  - id: a1
+    prompt_file: config/prompt_a1.txt
+    system_file: config/system_a1.txt   # the shared system prompt asks for a report, not changes
+    golden_file: config/golden_action_a1.csv   # the 21 eligible-CRITICAL accounts
+    scoring: action
+    # every run of this task resets REVIEW_QUEUE before it starts and reads the table back
+    # afterwards over the harness's own credentials (core/verifier.py) -- never via the MCP
+    # endpoint under test, which would be circular.
+    reset_before_run: true
+    conditions:
+      - { name: open_access,    endpoint: connect_ai,      toolset: write,         runs: 5, turn_cap: 40 }
+      - { name: context,        endpoint: connect_ai,      toolset: write_context, runs: 5, turn_cap: 40 }
+      - { name: virtual_schema, endpoint: virtual_schema_write, runs: 5, turn_cap: 40 }
+      - { name: curated,        endpoint: curated_write,   runs: 5, turn_cap: 40 }
+      - { name: validated_tool, endpoint: validated_write, runs: 5, turn_cap: 40 }
+
+# temperature: applied where the provider allows it. Reasoning-on OpenAI and thinking-on
+# Anthropic force the provider default (~1.0); per-run temperature_applied records what happened.
+temperature: 0
+turn_cap: 12   # fallback if a condition omits turn_cap

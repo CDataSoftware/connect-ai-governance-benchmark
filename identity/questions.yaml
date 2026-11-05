@@ -1,0 +1,36 @@
+# Part 1 (identity) questions. Accounts only: the CRM org and the copy hold identical account data,
+# while the org is 20 contacts short of the dataset (see synthetic-data/README.md, "Known quirks").
+#
+# Each question runs as each test user. A user's answer key is that user's own view of the CRM
+# (identity/make_goldens.py). Wording is neutral (no "I am the East rep"), so any record outside the
+# user's view in an answer is leakage, not a filtering mistake the prompt invited. Q4 alone says
+# "my accounts", for the accuracy comparison. The prompts themselves are in identity/prompts/;
+# the run configuration is config/identity.yaml; scoring is identity/score.py.
+#
+# Dates are fixed so the answers never drift: "as of 2026-11-01", 90 days = through 2027-01-30.
+
+as_of: 2026-11-01
+
+questions:
+  - {id: q1, kind: list,      prompt_file: identity/prompts/q1.txt}   # scored as a set of account names
+  - {id: q2, kind: aggregate, prompt_file: identity/prompts/q2.txt}   # per-tier totals vs the user's own
+  - {id: q3, kind: top_n,     prompt_file: identity/prompts/q3.txt}   # 5 names, order checked too
+  - {id: q4, kind: list,      prompt_file: identity/prompts/q4.txt}
+  - {id: q5, kind: list,      prompt_file: identity/prompts/q5.txt}   # spans two systems: CRM ownership + contract, warehouse usage
+
+# Who sees what in the CRM org (record ownership + role hierarchy, Account sharing Private).
+# The shared logins and the copy return all regions to everyone.
+# gw_pat_env: the user's gateway token (the director's is the tenant admin's account).
+users:
+  east:     {login_env: SALES_EAST_CAI_LOGIN,     pat_env: SALES_EAST_CAI_PAT,     gw_pat_env: GW_EAST_PAT, regions: [NA-East]}
+  west:     {login_env: SALES_WEST_CAI_LOGIN,     pat_env: SALES_WEST_CAI_PAT,     gw_pat_env: GW_WEST_PAT, regions: [NA-West]}
+  director: {login_env: SALES_DIRECTOR_CAI_LOGIN, pat_env: SALES_DIRECTOR_CAI_PAT, gw_pat_env: GW_ADMIN_PAT,    regions: [NA-East, NA-West]}
+  everyone: {regions: [NA-East, NA-West, EMEA, APAC, LATAM]}   # what a shared login or the copy returns
+
+# Setups checked live by make_goldens.py --live (expect: per-user = the user's key, shared = everyone's).
+conditions:
+  per_user:    {url_env: MCP_IDENTITY_A_URL, catalog: CRM_A}   # Connect AI, each user's own CRM sign-in
+  shared:      {url_env: MCP_IDENTITY_B_URL, catalog: CRM_B}   # Connect AI, one admin sign-in for everyone
+  copy:        {url_env: MCP_IDENTITY_C_URL, catalog: CRM_C}   # Connect AI, Postgres copy, no CRM permissions
+  gw_per_user: {url_env: GW_CRM_A_URL, gateway: mcp_gateway}   # commercial MCP gateway -> CRM hosted MCP, per-user OAuth
+  gw_shared:   {url_env: GW_CRM_B_URL, gateway: mcp_gateway}   # commercial MCP gateway -> same server, admin client credentials

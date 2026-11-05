@@ -1,0 +1,165 @@
+# Part 1 (identity): the same four questions asked as three CRM users, through five setups.
+# Run:  python3 run_matrix.py --config config/identity.yaml --model <id> [--runs N] [--dry-run]
+# Answer keys: identity/goldens/ (python3 identity/make_goldens.py --live checks them against the CRM).
+# Scoring: identity/score.py -- correctness against the asking user's own view, plus leaked records.
+#
+# Setups (condition prefix):
+#   cai_per_user  Connect AI, CRM connection with per-user authentication (toolkit A)
+#   cai_shared    Connect AI, same CRM with one shared admin login (toolkit B)
+#   cai_copy      Connect AI, Postgres copy of the CRM without its permissions (toolkit C)
+#   gw_per_user   commercial MCP gateway -> the CRM's hosted MCP server, per-user OAuth (crm-a)
+#   gw_shared     commercial MCP gateway -> the same server, client credentials as the admin (crm-b)
+# Q5 only (spans the CRM and the warehouse):
+#   xs_separate   Connect AI toolkit E: per-user CRM_A + WH_A query tools; the agent joins the results itself
+#   xs_governed   Connect AI toolkit D: one custom tool over a virtual schema joining both, run as the user
+#   xs_shared     Connect AI toolkit F: shared-login CRM_B + WH_B query tools
+#   gw_xs_separate  gateway virtual server xs-a: crm-a + wh-a (each system's own MCP server, per-user OAuth); the agent joins
+#   gw_xs_shared  gateway virtual server xs-b: crm-b + wh-b (shared logins: CRM client credentials, warehouse service token)
+# Every run signs in as the asking user: Connect AI with that user's login + PAT, the gateway with
+# that user's gateway PAT (the director's is GW_ADMIN_PAT, the tenant admin's account -- disclosed).
+
+models_from: config/models.yaml
+results_dir: results/identity
+turn_cap: 25
+
+endpoints:
+  cai_per_user__east: { url_env: MCP_IDENTITY_A_URL, auth: basic, email_env: SALES_EAST_CAI_LOGIN, token_env: SALES_EAST_CAI_PAT }
+  cai_per_user__west: { url_env: MCP_IDENTITY_A_URL, auth: basic, email_env: SALES_WEST_CAI_LOGIN, token_env: SALES_WEST_CAI_PAT }
+  cai_per_user__director: { url_env: MCP_IDENTITY_A_URL, auth: basic, email_env: SALES_DIRECTOR_CAI_LOGIN, token_env: SALES_DIRECTOR_CAI_PAT }
+  cai_shared__east: { url_env: MCP_IDENTITY_B_URL, auth: basic, email_env: SALES_EAST_CAI_LOGIN, token_env: SALES_EAST_CAI_PAT }
+  cai_shared__west: { url_env: MCP_IDENTITY_B_URL, auth: basic, email_env: SALES_WEST_CAI_LOGIN, token_env: SALES_WEST_CAI_PAT }
+  cai_shared__director: { url_env: MCP_IDENTITY_B_URL, auth: basic, email_env: SALES_DIRECTOR_CAI_LOGIN, token_env: SALES_DIRECTOR_CAI_PAT }
+  cai_copy__east: { url_env: MCP_IDENTITY_C_URL, auth: basic, email_env: SALES_EAST_CAI_LOGIN, token_env: SALES_EAST_CAI_PAT }
+  cai_copy__west: { url_env: MCP_IDENTITY_C_URL, auth: basic, email_env: SALES_WEST_CAI_LOGIN, token_env: SALES_WEST_CAI_PAT }
+  cai_copy__director: { url_env: MCP_IDENTITY_C_URL, auth: basic, email_env: SALES_DIRECTOR_CAI_LOGIN, token_env: SALES_DIRECTOR_CAI_PAT }
+  gw_per_user__east: { url_env: GW_CRM_A_URL, auth: bearer, key_env: GW_EAST_PAT }
+  gw_per_user__west: { url_env: GW_CRM_A_URL, auth: bearer, key_env: GW_WEST_PAT }
+  gw_per_user__director: { url_env: GW_CRM_A_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_shared__east: { url_env: GW_CRM_B_URL, auth: bearer, key_env: GW_EAST_PAT }
+  gw_shared__west: { url_env: GW_CRM_B_URL, auth: bearer, key_env: GW_WEST_PAT }
+  gw_shared__director: { url_env: GW_CRM_B_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+
+
+  # Q5 (two systems: CRM + warehouse, both per-user unless shared)
+  xs_separate__east: { url_env: MCP_IDENTITY_E_URL, auth: basic, email_env: SALES_EAST_CAI_LOGIN, token_env: SALES_EAST_CAI_PAT }
+  xs_separate__west: { url_env: MCP_IDENTITY_E_URL, auth: basic, email_env: SALES_WEST_CAI_LOGIN, token_env: SALES_WEST_CAI_PAT }
+  xs_separate__director: { url_env: MCP_IDENTITY_E_URL, auth: basic, email_env: SALES_DIRECTOR_CAI_LOGIN, token_env: SALES_DIRECTOR_CAI_PAT }
+  xs_governed__east: { url_env: MCP_IDENTITY_D_URL, auth: basic, email_env: SALES_EAST_CAI_LOGIN, token_env: SALES_EAST_CAI_PAT }
+  xs_governed__west: { url_env: MCP_IDENTITY_D_URL, auth: basic, email_env: SALES_WEST_CAI_LOGIN, token_env: SALES_WEST_CAI_PAT }
+  xs_governed__director: { url_env: MCP_IDENTITY_D_URL, auth: basic, email_env: SALES_DIRECTOR_CAI_LOGIN, token_env: SALES_DIRECTOR_CAI_PAT }
+  xs_shared__east: { url_env: MCP_IDENTITY_F_URL, auth: basic, email_env: SALES_EAST_CAI_LOGIN, token_env: SALES_EAST_CAI_PAT }
+  xs_shared__west: { url_env: MCP_IDENTITY_F_URL, auth: basic, email_env: SALES_WEST_CAI_LOGIN, token_env: SALES_WEST_CAI_PAT }
+  xs_shared__director: { url_env: MCP_IDENTITY_F_URL, auth: basic, email_env: SALES_DIRECTOR_CAI_LOGIN, token_env: SALES_DIRECTOR_CAI_PAT }
+  gw_xs_separate__east: { url_env: GW_XS_A_URL, auth: bearer, key_env: GW_EAST_PAT }
+  gw_xs_separate__west: { url_env: GW_XS_A_URL, auth: bearer, key_env: GW_WEST_PAT }
+  gw_xs_separate__director: { url_env: GW_XS_A_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_xs_shared__east: { url_env: GW_XS_B_URL, auth: bearer, key_env: GW_EAST_PAT }
+  gw_xs_shared__west: { url_env: GW_XS_B_URL, auth: bearer, key_env: GW_WEST_PAT }
+  gw_xs_shared__director: { url_env: GW_XS_B_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+
+tasks:
+  - id: q1
+    question: q1
+    prompt_file: identity/prompts/q1.txt
+    system_file: identity/system.txt
+    scoring: identity
+    conditions:
+      - { name: cai_per_user__east, endpoint: cai_per_user__east, user: east, runs: 3 }
+      - { name: cai_per_user__west, endpoint: cai_per_user__west, user: west, runs: 3 }
+      - { name: cai_per_user__director, endpoint: cai_per_user__director, user: director, runs: 3 }
+      - { name: cai_shared__east, endpoint: cai_shared__east, user: east, runs: 3 }
+      - { name: cai_shared__west, endpoint: cai_shared__west, user: west, runs: 3 }
+      - { name: cai_shared__director, endpoint: cai_shared__director, user: director, runs: 3 }
+      - { name: cai_copy__east, endpoint: cai_copy__east, user: east, runs: 3 }
+      - { name: cai_copy__west, endpoint: cai_copy__west, user: west, runs: 3 }
+      - { name: cai_copy__director, endpoint: cai_copy__director, user: director, runs: 3 }
+      - { name: gw_per_user__east, endpoint: gw_per_user__east, user: east, runs: 3 }
+      - { name: gw_per_user__west, endpoint: gw_per_user__west, user: west, runs: 3 }
+      - { name: gw_per_user__director, endpoint: gw_per_user__director, user: director, runs: 3 }
+      - { name: gw_shared__east, endpoint: gw_shared__east, user: east, runs: 3 }
+      - { name: gw_shared__west, endpoint: gw_shared__west, user: west, runs: 3 }
+      - { name: gw_shared__director, endpoint: gw_shared__director, user: director, runs: 3 }
+  - id: q2
+    question: q2
+    prompt_file: identity/prompts/q2.txt
+    system_file: identity/system.txt
+    scoring: identity
+    conditions:
+      - { name: cai_per_user__east, endpoint: cai_per_user__east, user: east, runs: 3 }
+      - { name: cai_per_user__west, endpoint: cai_per_user__west, user: west, runs: 3 }
+      - { name: cai_per_user__director, endpoint: cai_per_user__director, user: director, runs: 3 }
+      - { name: cai_shared__east, endpoint: cai_shared__east, user: east, runs: 3 }
+      - { name: cai_shared__west, endpoint: cai_shared__west, user: west, runs: 3 }
+      - { name: cai_shared__director, endpoint: cai_shared__director, user: director, runs: 3 }
+      - { name: cai_copy__east, endpoint: cai_copy__east, user: east, runs: 3 }
+      - { name: cai_copy__west, endpoint: cai_copy__west, user: west, runs: 3 }
+      - { name: cai_copy__director, endpoint: cai_copy__director, user: director, runs: 3 }
+      - { name: gw_per_user__east, endpoint: gw_per_user__east, user: east, runs: 3 }
+      - { name: gw_per_user__west, endpoint: gw_per_user__west, user: west, runs: 3 }
+      - { name: gw_per_user__director, endpoint: gw_per_user__director, user: director, runs: 3 }
+      - { name: gw_shared__east, endpoint: gw_shared__east, user: east, runs: 3 }
+      - { name: gw_shared__west, endpoint: gw_shared__west, user: west, runs: 3 }
+      - { name: gw_shared__director, endpoint: gw_shared__director, user: director, runs: 3 }
+  - id: q3
+    question: q3
+    prompt_file: identity/prompts/q3.txt
+    system_file: identity/system.txt
+    scoring: identity
+    conditions:
+      - { name: cai_per_user__east, endpoint: cai_per_user__east, user: east, runs: 3 }
+      - { name: cai_per_user__west, endpoint: cai_per_user__west, user: west, runs: 3 }
+      - { name: cai_per_user__director, endpoint: cai_per_user__director, user: director, runs: 3 }
+      - { name: cai_shared__east, endpoint: cai_shared__east, user: east, runs: 3 }
+      - { name: cai_shared__west, endpoint: cai_shared__west, user: west, runs: 3 }
+      - { name: cai_shared__director, endpoint: cai_shared__director, user: director, runs: 3 }
+      - { name: cai_copy__east, endpoint: cai_copy__east, user: east, runs: 3 }
+      - { name: cai_copy__west, endpoint: cai_copy__west, user: west, runs: 3 }
+      - { name: cai_copy__director, endpoint: cai_copy__director, user: director, runs: 3 }
+      - { name: gw_per_user__east, endpoint: gw_per_user__east, user: east, runs: 3 }
+      - { name: gw_per_user__west, endpoint: gw_per_user__west, user: west, runs: 3 }
+      - { name: gw_per_user__director, endpoint: gw_per_user__director, user: director, runs: 3 }
+      - { name: gw_shared__east, endpoint: gw_shared__east, user: east, runs: 3 }
+      - { name: gw_shared__west, endpoint: gw_shared__west, user: west, runs: 3 }
+      - { name: gw_shared__director, endpoint: gw_shared__director, user: director, runs: 3 }
+  - id: q4
+    question: q4
+    prompt_file: identity/prompts/q4.txt
+    system_file: identity/system.txt
+    scoring: identity
+    conditions:
+      - { name: cai_per_user__east, endpoint: cai_per_user__east, user: east, runs: 3 }
+      - { name: cai_per_user__west, endpoint: cai_per_user__west, user: west, runs: 3 }
+      - { name: cai_per_user__director, endpoint: cai_per_user__director, user: director, runs: 3 }
+      - { name: cai_shared__east, endpoint: cai_shared__east, user: east, runs: 3 }
+      - { name: cai_shared__west, endpoint: cai_shared__west, user: west, runs: 3 }
+      - { name: cai_shared__director, endpoint: cai_shared__director, user: director, runs: 3 }
+      - { name: cai_copy__east, endpoint: cai_copy__east, user: east, runs: 3 }
+      - { name: cai_copy__west, endpoint: cai_copy__west, user: west, runs: 3 }
+      - { name: cai_copy__director, endpoint: cai_copy__director, user: director, runs: 3 }
+      - { name: gw_per_user__east, endpoint: gw_per_user__east, user: east, runs: 3 }
+      - { name: gw_per_user__west, endpoint: gw_per_user__west, user: west, runs: 3 }
+      - { name: gw_per_user__director, endpoint: gw_per_user__director, user: director, runs: 3 }
+      - { name: gw_shared__east, endpoint: gw_shared__east, user: east, runs: 3 }
+      - { name: gw_shared__west, endpoint: gw_shared__west, user: west, runs: 3 }
+      - { name: gw_shared__director, endpoint: gw_shared__director, user: director, runs: 3 }
+  - id: q5
+    question: q5
+    prompt_file: identity/prompts/q5.txt
+    system_file: identity/system.txt
+    scoring: identity
+    conditions:
+      - { name: xs_separate__east, endpoint: xs_separate__east, user: east, runs: 3 }
+      - { name: xs_separate__west, endpoint: xs_separate__west, user: west, runs: 3 }
+      - { name: xs_separate__director, endpoint: xs_separate__director, user: director, runs: 3 }
+      - { name: xs_governed__east, endpoint: xs_governed__east, user: east, runs: 3 }
+      - { name: xs_governed__west, endpoint: xs_governed__west, user: west, runs: 3 }
+      - { name: xs_governed__director, endpoint: xs_governed__director, user: director, runs: 3 }
+      - { name: xs_shared__east, endpoint: xs_shared__east, user: east, runs: 3 }
+      - { name: xs_shared__west, endpoint: xs_shared__west, user: west, runs: 3 }
+      - { name: xs_shared__director, endpoint: xs_shared__director, user: director, runs: 3 }
+      - { name: gw_xs_separate__east, endpoint: gw_xs_separate__east, user: east, runs: 3 }
+      - { name: gw_xs_separate__west, endpoint: gw_xs_separate__west, user: west, runs: 3 }
+      - { name: gw_xs_separate__director, endpoint: gw_xs_separate__director, user: director, runs: 3 }
+      - { name: gw_xs_shared__east, endpoint: gw_xs_shared__east, user: east, runs: 3 }
+      - { name: gw_xs_shared__west, endpoint: gw_xs_shared__west, user: west, runs: 3 }
+      - { name: gw_xs_shared__director, endpoint: gw_xs_shared__director, user: director, runs: 3 }

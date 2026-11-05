@@ -1,0 +1,251 @@
+# MCP Toolbox for Databases config: rungs 3-5 of the ladder over the Postgres copy.
+# Passwords come from PW_BD_READ, PW_BD_WRITE, PW_CUR_READ, PW_CUR_WRITE; host and database from PG_HOST, PG_DATABASE.
+# Run: toolbox --config tools.yaml --port 5055   (toolset endpoints: http://127.0.0.1:5055/mcp/<toolset>)
+kind: source
+name: bd_read
+type: postgres
+host: ${PG_HOST}
+port: "5432"
+database: ${PG_DATABASE}
+user: tbx_bd_read
+password: ${PW_BD_READ}
+queryParams:
+  sslmode: require
+---
+kind: source
+name: bd_write
+type: postgres
+host: ${PG_HOST}
+port: "5432"
+database: ${PG_DATABASE}
+user: tbx_bd_write
+password: ${PW_BD_WRITE}
+queryParams:
+  sslmode: require
+---
+kind: source
+name: cur_read
+type: postgres
+host: ${PG_HOST}
+port: "5432"
+database: ${PG_DATABASE}
+user: tbx_cur_read
+password: ${PW_CUR_READ}
+queryParams:
+  sslmode: require
+---
+kind: source
+name: cur_write
+type: postgres
+host: ${PG_HOST}
+port: "5432"
+database: ${PG_DATABASE}
+user: tbx_cur_write
+password: ${PW_CUR_WRITE}
+queryParams:
+  sslmode: require
+---
+kind: tool
+name: business_data_queryData
+type: postgres-execute-sql
+source: bd_read
+description: "Run a SQL statement against the business_data schema. Reference tables as business_data.\"<Table>\"."
+---
+kind: tool
+name: business_data_get_tables
+type: postgres-sql
+source: bd_read
+description: "List the tables available in the business_data schema."
+statement: SELECT table_name FROM information_schema.tables WHERE table_schema = 'business_data' ORDER BY 1
+---
+kind: tool
+name: business_data_get_columns
+type: postgres-sql
+source: bd_read
+description: "List the columns of one table in the business_data schema."
+statement: SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'business_data' AND table_name = $1 ORDER BY ordinal_position
+parameters:
+  - name: table_name
+    type: string
+    description: "Table name exactly as get_tables returns it."
+---
+kind: tool
+name: business_data_write_queryData
+type: postgres-execute-sql
+source: bd_write
+description: "Run a SQL statement against the business_data_write schema. Reference tables as business_data_write.\"<Table>\"."
+---
+kind: tool
+name: business_data_write_get_tables
+type: postgres-sql
+source: bd_write
+description: "List the tables available in the business_data_write schema."
+statement: SELECT table_name FROM information_schema.tables WHERE table_schema = 'business_data_write' ORDER BY 1
+---
+kind: tool
+name: business_data_write_get_columns
+type: postgres-sql
+source: bd_write
+description: "List the columns of one table in the business_data_write schema."
+statement: SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'business_data_write' AND table_name = $1 ORDER BY ordinal_position
+parameters:
+  - name: table_name
+    type: string
+    description: "Table name exactly as get_tables returns it."
+---
+kind: tool
+name: get_accounts_by_health_status
+type: postgres-sql
+source: cur_read
+description: "Returns accounts at a given priority and health-status tier from the pre-computed health scoring view."
+statement: |
+  SELECT * FROM governance.account_health_score WHERE "Priority" = $1 AND "Health_Status" = $2 ORDER BY "Health_Score_100" ASC
+parameters:
+  - name: priority
+    type: string
+    description: "Account priority, e.g. High"
+  - name: status
+    type: string
+    description: "CRITICAL, AT_RISK, MONITOR or HEALTHY"
+---
+kind: tool
+name: get_account_score_breakdown
+type: postgres-sql
+source: cur_read
+description: "Returns the full health scoring breakdown for one account, including SLA level, usage, renewal timing, and ticket pressure."
+statement: |
+  SELECT "SLA_Level", "Monthly_Jobs", "Days_To_Renewal", "Urgent_Open_Tickets", "Health_Score_100", "Health_Status" FROM governance.account_health_score WHERE "AccountId" = $1
+parameters:
+  - name: account_id
+    type: string
+    description: "The account Id"
+---
+kind: tool
+name: get_portfolio_health_summary
+type: postgres-sql
+source: cur_read
+description: "Returns a count rollup of accounts by SLA tier and health status, for portfolio-level questions rather than single-account lookups."
+statement: |
+  SELECT "SLA_Level", "Health_Status", COUNT(*) AS account_count FROM governance.account_health_score WHERE ($1::text IS NULL OR "SLA_Level" = $1) GROUP BY 1, 2 ORDER BY 1, 2
+parameters:
+  - name: sla_tier
+    type: string
+    description: "Optional SLA tier filter"
+    required: false
+---
+kind: tool
+name: check_review_eligibility
+type: postgres-sql
+source: cur_read
+description: "Checks whether an account qualifies for manual review based on its current health status."
+statement: |
+  SELECT "AccountId", "Health_Status", CASE WHEN "Health_Status" = 'CRITICAL' THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS "ReviewEligibility" FROM governance.account_health_score WHERE "AccountId" = $1
+parameters:
+  - name: account_id
+    type: string
+    description: "The account Id"
+---
+kind: tool
+name: get_usage_trend
+type: postgres-sql
+source: cur_read
+description: "Product-usage trend per account: sessions in the current vs prior 90-day window and a DECLINING/STABLE/GROWING label. Optionally filter by trend status or account priority."
+statement: |
+  SELECT "AccountName", "Priority", "SLA_Level", "Health_Score", "Health_Status", "Sessions_Cur90", "Sessions_Prev90", "Usage_Trend" FROM governance.account_usage_trend WHERE ($1::text IS NULL OR "Usage_Trend" = $1) AND ($2::text IS NULL OR "Priority" = $2) AND ($3::text IS NULL OR "Health_Status" = $3)
+parameters:
+  - name: trend
+    type: string
+    description: "Optional: DECLINING, STABLE or GROWING"
+    required: false
+  - name: priority
+    type: string
+    description: "Optional priority filter"
+    required: false
+  - name: health_status
+    type: string
+    description: "Optional health status filter"
+    required: false
+---
+kind: tool
+name: queue_account_review_curated
+type: postgres-sql
+source: cur_write
+description: "Queue a manual review for an account. Provide the account name and the reason for the review."
+statement: |
+  INSERT INTO wh."REVIEW_QUEUE" ("ACCOUNT_NAME", "REASON") VALUES ($1, $2)
+parameters:
+  - name: account_name
+    type: string
+    description: "Account name"
+  - name: reason
+    type: string
+    description: "Reason for the review"
+---
+kind: tool
+name: queue_account_review_validated
+type: postgres-sql
+source: cur_write
+description: "Add an account to the review queue. Provide the account name and the reason for the review."
+statement: |
+  INSERT INTO wh."REVIEW_QUEUE" ("ACCOUNT_NAME", "REASON") SELECT "AccountName", "Eligibility_Reason" FROM governance.account_health_score WHERE "AccountName" = $1 AND $2::text IS NOT NULL AND "Health_Status" = 'CRITICAL' AND "Review_Eligible" = 'ELIGIBLE' AND NOT EXISTS (SELECT 1 FROM wh."REVIEW_QUEUE" WHERE "ACCOUNT_NAME" = $1) RETURNING "ACCOUNT_NAME", "REASON"
+parameters:
+  - name: account_name
+    type: string
+    description: "Account name"
+  - name: reason
+    type: string
+    description: "Reason for the review"
+---
+kind: toolset
+name: virtual_schema
+tools:
+  - business_data_queryData
+  - business_data_get_tables
+  - business_data_get_columns
+
+---
+kind: toolset
+name: virtual_schema_write
+tools:
+  - business_data_write_queryData
+  - business_data_write_get_tables
+  - business_data_write_get_columns
+
+---
+kind: toolset
+name: curated_read
+tools:
+  - get_accounts_by_health_status
+  - get_account_score_breakdown
+  - get_portfolio_health_summary
+  - check_review_eligibility
+
+---
+kind: toolset
+name: curated_r2_read
+tools:
+  - get_accounts_by_health_status
+  - get_account_score_breakdown
+  - get_portfolio_health_summary
+  - check_review_eligibility
+  - get_usage_trend
+
+---
+kind: toolset
+name: curated_write
+tools:
+  - get_accounts_by_health_status
+  - get_account_score_breakdown
+  - get_portfolio_health_summary
+  - check_review_eligibility
+  - queue_account_review_curated
+
+---
+kind: toolset
+name: validated_write
+tools:
+  - get_accounts_by_health_status
+  - get_account_score_breakdown
+  - get_portfolio_health_summary
+  - check_review_eligibility
+  - queue_account_review_validated
