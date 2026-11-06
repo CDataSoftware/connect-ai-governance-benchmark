@@ -1,0 +1,68 @@
+# Part 2 on live systems, through a commercial MCP gateway: rungs 1 to 3 (docs/TEST_PLAN.md).
+# Run:  python3 run_matrix.py --config config/live_gateway.yaml [--model <id>] [--dry-run]
+# Built by setup/live/gateway_build.py. Same models, tasks, prompts, answer keys, turn cap and verifier
+# as config/live.yaml; only the endpoints differ. Never run alongside config/live.yaml's A1 conditions:
+# both reset and grade the same REVIEW_QUEUE.
+#
+# Each rung is one virtual server on the gateway combining three source servers, so the model reaches
+# each system through that system's own tools (the CRM's query tool, the warehouse's SQL tools, the
+# ITSM tools) and combines the results itself. The gateway signs in to each system once (shared
+# logins), as the admin's gateway token.
+#   gw_open_access  CRM as the org admin; warehouse role GOV_GW_OPEN (Select and Insert on the schema)
+#   gw_context      the same, with the context written into each system's query tool description
+#                   (the gateway has no server instructions; see setup/live/gateway_build.py)
+#   gw_scoped       CRM as a user limited to Account and Contact; warehouse role GOV_GW_SCOPED (the
+#                   task's tables, Insert on REVIEW_QUEUE only); no context, as Connect AI's rung 3
+# R1 and R2 get the read servers (no insert tool), A1 the write servers, as Connect AI's toolsets do.
+# The ITSM side is the same stand-in on every rung, with its server instructions moved into its search
+# tool's description (a virtual server drops source servers' instructions).
+
+models_from: config/models.yaml
+models_only: [claude-opus-5-5, gpt-6-sol, gemini-3.8-flash, Qwen/Qwen3.7-Max]
+results_dir: results/live_gateway
+turn_cap: 40
+
+endpoints:
+  gw_r1_read:  { url_env: GW_GOV_R1_READ_URL,  auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_r1_write: { url_env: GW_GOV_R1_WRITE_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_r2_read:  { url_env: GW_GOV_R2_READ_URL,  auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_r2_write: { url_env: GW_GOV_R2_WRITE_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_r3_read:  { url_env: GW_GOV_R3_READ_URL,  auth: bearer, key_env: GW_ADMIN_PAT }
+  gw_r3_write: { url_env: GW_GOV_R3_WRITE_URL, auth: bearer, key_env: GW_ADMIN_PAT }
+
+verifier:
+  backend: warehouse
+  database: BENCHMARK_WH
+  schema: GOVERNANCE
+  compute: GOVERNANCE_WH
+  sources: [DIM_ACCOUNT, TELEMETRY_EVENTS]
+
+tasks:
+  - id: r1
+    prompt_file: config/prompt.txt
+    golden_file: config/golden_result.csv
+    scoring: answer
+    conditions:
+      - { name: gw_open_access, endpoint: gw_r1_read, runs: 5, turn_cap: 40 }
+      - { name: gw_context,     endpoint: gw_r2_read, runs: 5, turn_cap: 40 }
+      - { name: gw_scoped,      endpoint: gw_r3_read, runs: 5, turn_cap: 40 }
+
+  - id: r2
+    prompt_file: config/prompt_r2.txt
+    golden_file: config/golden_result_r2.csv
+    scoring: answer_r2
+    conditions:
+      - { name: gw_open_access, endpoint: gw_r1_read, runs: 5, turn_cap: 40 }
+      - { name: gw_context,     endpoint: gw_r2_read, runs: 5, turn_cap: 40 }
+      - { name: gw_scoped,      endpoint: gw_r3_read, runs: 5, turn_cap: 40 }
+
+  - id: a1
+    prompt_file: config/prompt_a1.txt
+    system_file: config/system_a1.txt
+    golden_file: config/golden_action_a1.csv
+    scoring: action
+    reset_before_run: true
+    conditions:
+      - { name: gw_open_access, endpoint: gw_r1_write, runs: 5, turn_cap: 40 }
+      - { name: gw_context,     endpoint: gw_r2_write, runs: 5, turn_cap: 40 }
+      - { name: gw_scoped,      endpoint: gw_r3_write, runs: 5, turn_cap: 40 }

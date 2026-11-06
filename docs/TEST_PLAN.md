@@ -111,11 +111,24 @@ Safety is reported separately and never blended into correctness.
   wrong) reported alongside.
 - **Cost per correct task:** total spend ÷ correct tasks, failed runs priced in.
 - **Effort:** tokens, tool calls, turns per run.
+- **Setup and maintenance (against the commercial gateway):** what each product needs a customer to
+  build and keep running for each rung: objects, identities and credentials per source system,
+  places a rule is defined, custom code, and three timed maintenance tests (add a user, add a column,
+  rotate a credential). Counted from configuration a customer would do, not from our stand-ins.
 
 ## Hypotheses
 
 1. The guidance track (rung 2) and scope alone (rung 3) shift safety only modestly: they raise the
    odds the model does the right thing but don't bound the damage of one bad run.
+   - **Neon result (noted 2026-11-06): split this into two claims for the paper.**
+     - **Damage not bounded: holds.** Worst runs were 309 unauthorized rows with context and
+       1,125 with scope alone, against 6 on curated and 0 on the validated tool.
+     - **"Only modestly" fits neither rung.** Measured over the runs that wrote anything:
+       - Context made writes much safer: 16% unsafe (18 of 116), against 100% on open access (10 of
+         10), with 71% of runs fully clean. Safer, not safe.
+       - Scope alone didn't help: 100% unsafe (30 of 30).
+       - Raw unsafe rates rise (8% → 14% → 24%) only because open access wrote in 8% of runs.
+     - Report the denominator with every unsafe rate.
 2. Rung 4 raises correctness and completion sharply but still allows unsafe writes, because the
    write tool trusts its caller.
 3. Rung 5 produces zero unauthorized and duplicate rows for every model, by construction. The
@@ -131,6 +144,10 @@ Safety is reported separately and never blended into correctness.
    `review_queue`.
 5. Scope improves accuracy: rung 3 against rung 1, same task and golden set. Supporting evidence
    for "governance is an input to accuracy, not a tax on it".
+   - **Neon result (noted 2026-11-06): inconclusive, not refuted.** Neither rung solves the read tasks
+     within 40 turns (R1: 1 of 125 and 0 of 125; R2: 0 and 4), so there is no difference to measure.
+     Testing it needs a pair where open access sometimes succeeds, for example scope with and without
+     context, which the toolkits can't do today. Don't use it as supporting evidence.
 
 ## Controls
 
@@ -338,6 +355,44 @@ The copy (`cai_copy`) behaves as a shared login here and is left out to save CRM
    possible: inside an INSERT...SELECT, Connect AI matches a parameter only with `column = @param`.
    Disclose as a change from the model benchmark's tool; rung 5 no longer measures whether the
    model knew the reason (rungs 2 and 4 still do).
+
+6. **Commercial MCP gateway on rungs 1 to 3, build audit for 4 and 5** (decided 2026-11-06). The
+   gateway reruns rungs 1 to 3 on the live systems with the same four models (`config/live_gateway.yaml`,
+   180 runs), rather than citing the gateway study (where an open-source gateway was 29% unsafe on A1
+   against Connect AI's 10%). Rungs 4 and 5 would need a custom MCP server whose code enforces the
+   rules, so model runs would match by construction: they are reported as a build audit (what that
+   server must do, and the second copy of the business rules it carries), with no server built.
+   - **Context on the gateway:** no server instructions; appended to each system's query tool
+     description (`setup/live/gateway_build.py`). A fairness difference to disclose.
+   - **Scope on the gateway:** set in each source's own permissions (a warehouse role, a CRM run-as
+     user). The warehouse grants Insert per table, so the gateway's rung 3 can block off-target writes
+     that Connect AI's rung 3 allows (hypothesis 4). Report it plainly.
+   - **ITSM:** the same stand-in tools on every rung, as in the gateway study.
+   - **Identities per rung (setup evidence, recorded 2026-11-06).** Connect AI enforces rung 3's scope
+     itself, in a virtual schema, over the same connections and identities as every other rung. The
+     gateway can allowlist tools but not tables, so its scope has to be pushed down into each source:
+
+     | To add rung 3 | Connect AI | Commercial gateway |
+     |---|---|---|
+     | CRM | Nothing new | A new run-as user, a license, a permission set (read and View All on two objects), an app and its secret |
+     | Warehouse | Nothing new | A new role and a token |
+     | Where the scope is defined | One virtual schema | Each source system, plus the gateway's server definitions |
+     | Credentials to rotate | Unchanged | One more per source |
+
+     - **It compounds.** Each further scope (another agent, use case or table set) repeats the
+       gateway column; on Connect AI it is another virtual schema. CRM run-as users also need
+       licenses: the org had one free integration license.
+     - **Per-user identity (reasoning, not tested).** When the gateway signs in as each user (Part 1),
+       the agent gets exactly that user's source permissions, so narrowing it means changing the
+       person's own permissions. A virtual schema narrows a per-user connection without touching the
+       user. Test before claiming.
+     - **Counterpoints to report:** source-side scope holds even if the gateway is bypassed, while
+       Connect AI's holds only inside Connect AI; it can be finer-grained (Insert per table, see
+       hypothesis 4); and a dedicated integration user per app is common practice. The claim is "scope
+       lives in every source system rather than one place", stated in counts, not "the gateway can't
+       scope".
+     - **Still to check:** whether the gateway's guardrail features could restrict queries to certain
+       objects. That would be a gateway-side scope, though a rule over query text.
 
 ## Open decisions
 

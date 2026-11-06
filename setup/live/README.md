@@ -201,3 +201,47 @@ python3 run_matrix.py --config config/live.yaml                # the four models
 - **Grading:** the verifier resets and reads `GOVERNANCE.REVIEW_QUEUE` over its own key-pair login
   (`GOV_VERIFIER`), never through Connect AI. It watches `GOVERNANCE_WH`'s query history for writes
   that outlive their run.
+
+## The commercial MCP gateway: rungs 1 to 3
+
+The same live systems through a commercial MCP gateway, for the comparison in
+[`../../docs/TEST_PLAN.md`](../../docs/TEST_PLAN.md). Rungs 4 and 5 are compared as a build audit,
+not with model runs.
+
+1. **Warehouse:** run [`gateway_warehouse.sql`](gateway_warehouse.sql) as an account administrator.
+   It creates the warehouse's own MCP server over `GOVERNANCE`, an open role (rungs 1 and 2) and a
+   scoped role (rung 3), and a service user. Then create the two tokens at the end of the file and put
+   them in `.env` (`WH_GW_OPEN_PAT`, `WH_GW_SCOPED_PAT`).
+2. **CRM, rung 3 only:** a run-as user that reads every account but only `Account` and `Contact`,
+   and a second client-credentials app that runs as it. A client-credentials app always runs as one
+   user, and the existing one runs as the admin, who can read every object. The gateway can allowlist
+   tools but not tables, so on the gateway the scope has to come from the CRM's own permissions.
+   - **User:** the CRM's API-only integration license and minimum-access API-only profile.
+   - **Permissions:** a new permission set with read **and View All Records** on `Account` and
+     `Contact`, all their fields, and API Enabled. View All is needed because account sharing in the
+     org is Private (Part 1): without it the new user, who owns no accounts, would see none. Assign
+     the integration permission set license first if the CRM asks for one.
+   - **Don't reuse or edit Part 1's `Benchmark CRM Reader` set.** Its reps depend on it, and adding
+     View All to it would show every account to every rep and break Part 1.
+   - **App:** a new external client app with the same settings as the gateway's existing one: the MCP
+     and refresh-token scopes, client credentials flow enabled and running as the new user, and
+     JWT-based access tokens (the CRM's hosted MCP server rejects opaque tokens).
+   - **`.env`:** put the app's key and secret in `GW_CRM_SCOPED_CLIENT_ID` and
+     `GW_CRM_SCOPED_CLIENT_SECRET`.
+3. **Gateway:** run the build script. It's safe to rerun, and only creates servers named `gov-*`:
+
+   ```
+   python3 setup/live/gateway_build.py --context-from <gateway study>/setup/open_source_gateway/context
+   ```
+
+   Put the URLs it prints in `.env`. The rendered context goes to `build/gateway_context/`.
+   If a new virtual server answers "MCP server not found" although the gateway lists it (seen once,
+   on `gov-r3-write`), run the script again: re-saving makes the gateway load it.
+4. **Run:** `python3 run_matrix.py --config config/live_gateway.yaml`, after the main live run: both
+   grade the same review queue.
+
+How context reaches the model: the gateway has no server instructions, and a virtual server replaces
+its source servers' instructions with a fixed sentence. Tool description overrides do reach the model,
+in full and through a virtual server (tested 2026-11-06 with 9,406 characters). So each system's
+context is appended to its main query tool's description. The ITSM server's own instructions are
+appended to its search tool on every rung, so they aren't lost.
