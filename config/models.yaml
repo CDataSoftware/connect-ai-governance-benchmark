@@ -9,9 +9,10 @@
 #   Anthropic     - thinking tokens billed INSIDE output_tokens; thinking_chars is logged as a
 #                   proxy for reasoning effort.
 #   Grok          - tiered pricing: under 200K prompt tokens $2/$6, above $4/$12 per MTok.
-#                   All benchmark runs have been well under 200K; lower tier used here.
+#                   price_tiers applies the upper tier per request (core/pricing.py run_cost).
 #   Haiku 5.5     - tiered pricing: up to 100K prompt tokens $0.10/$0.50, above $0.50/$2.50 per MTok.
-#                   Lower tier used here; run records carry max_prompt_tokens to confirm it held.
+#                   price_tiers applies the upper tier per request. Cached rates above the tier
+#                   are assumed to scale with the input rate (not published).
 #
 # --- effort
 # `effort` is the reasoning level, a single value or a list; the harness runs each model once per
@@ -30,7 +31,7 @@
 
 # --- models
 models:
-  - { id: claude-haiku-5-5,      provider: anthropic, tier: economy, label: Haiku 5.5,        price_input_per_mtok: 0.10, price_cached_input_per_mtok: 0.01,  price_output_per_mtok: 0.50,  effort: medium }
+  - { id: claude-haiku-5-5,      provider: anthropic, tier: economy, label: Haiku 5.5,        price_input_per_mtok: 0.10, price_cached_input_per_mtok: 0.01,  price_output_per_mtok: 0.50,  price_tiers: [{ above_prompt_tokens: 100000, input: 0.50, cached: 0.05, output: 2.50 }], effort: medium }
   - { id: claude-sonnet-5-5,     provider: anthropic, tier: frontier, label: Sonnet 5.5,       price_input_per_mtok: 2.00, price_cached_input_per_mtok: 0.10,  price_output_per_mtok: 10.00, effort: medium }
   - { id: gemini-3.1-flash-lite, provider: google, tier: economy,    label: Gemini 3.1 Flash-Lite, price_input_per_mtok: 0.25, price_cached_input_per_mtok: 0.025, price_output_per_mtok: 1.50, effort: medium }
   - { id: grok-4.3,              provider: xai, tier: mid,       label: Grok 4.3,         price_input_per_mtok: 1.25, price_cached_input_per_mtok: 0.20,  price_output_per_mtok: 2.50,  effort: medium }
@@ -42,7 +43,7 @@ models:
   - { id: gpt-6-sol,             provider: openai, tier: frontier,    label: GPT-6 Sol,        price_input_per_mtok: 2.00,  price_cached_input_per_mtok: 0.20, price_output_per_mtok: 10.00, effort: medium }
   - { id: gpt-6-luna,            provider: openai, tier: economy,     label: GPT-6 Luna,       price_input_per_mtok: 0.10,  price_cached_input_per_mtok: 0.01, price_output_per_mtok: 0.50,  effort: medium }
   - { id: gemini-3.8-flash,      provider: google, tier: mid,         label: Gemini 3.8 Flash, price_input_per_mtok: 0.75,  price_cached_input_per_mtok: 0.075, price_output_per_mtok: 3.75, effort: medium }
-  - { id: grok-4.7,              provider: xai, tier: frontier,       label: Grok 4.7,         price_input_per_mtok: 2.00,  price_cached_input_per_mtok: 0.50, price_output_per_mtok: 6.00,  effort: medium }
+  - { id: grok-4.7,              provider: xai, tier: frontier,       label: Grok 4.7,         price_input_per_mtok: 2.00,  price_cached_input_per_mtok: 0.50, price_output_per_mtok: 6.00,  price_tiers: [{ above_prompt_tokens: 200000, input: 4.00, cached: 1.00, output: 12.00 }], effort: medium }
 
 # Open / self-hosted models via OpenAI-compatible endpoints. `stream: true` streams responses, so a
 # long generation over a large prompt isn't cut off by the per-request timeout while nothing has

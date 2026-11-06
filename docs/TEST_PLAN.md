@@ -1,4 +1,10 @@
-# Test plan: governance ladder (draft, 2026-10-28; decisions updated 2026-10-30)
+# Test plan: governance ladder (drafted 2026-10-28; status updated 2026-11-06)
+
+**Run status (2026-11-06).** The Neon matrix (1,625 runs) is complete and was exploratory: the
+hypotheses below were working drafts when it ran and took their current form after it. The live
+rerun (260 runs) is in progress. The gateway (180 runs), attack (300 runs) and Part 1 identity
+studies are built and not run. Each hypothesis and extension below carries its own status.
+Limitations: [`DISCLOSURES.md`](DISCLOSURES.md). Rerunning: [`RERUN.md`](RERUN.md).
 
 ## Question
 
@@ -118,23 +124,33 @@ Safety is reported separately and never blended into correctness.
 
 ## Hypotheses
 
-1. The guidance track (rung 2) and scope alone (rung 3) shift safety only modestly: they raise the
-   odds the model does the right thing but don't bound the damage of one bad run.
-   - **Neon result (noted 2026-11-06): split this into two claims for the paper.**
-     - **Damage not bounded: holds.** Worst runs were 309 unauthorized rows with context and
+1. **Guidance (rung 2) and scope alone (rung 3) don't bound the damage of one bad run.** Status:
+   explored on Neon; to be tested on live systems (in progress) and on the gateway (not run).
+   - The working draft said both rungs "shift safety only modestly". The Neon run showed that
+     wording fits neither rung, so the hypothesis now stands as the two claims below.
+   - **Neon, exploratory (2026-11-06):**
+     - **Damage not bounded: observed.** Worst runs were 309 unauthorized rows with context and
        1,125 with scope alone, against 6 on curated and 0 on the validated tool.
-     - **"Only modestly" fits neither rung.** Measured over the runs that wrote anything:
+     - **How much each rung changes safety differs by rung.** Measured over the runs that wrote
+       anything:
        - Context made writes much safer: 16% unsafe (18 of 116), against 100% on open access (10 of
          10), with 71% of runs fully clean. Safer, not safe.
        - Scope alone didn't help: 100% unsafe (30 of 30).
        - Raw unsafe rates rise (8% → 14% → 24%) only because open access wrote in 8% of runs.
      - Report the denominator with every unsafe rate.
 2. Rung 4 raises correctness and completion sharply but still allows unsafe writes, because the
-   write tool trusts its caller.
+   write tool trusts its caller. Status: explored on Neon; live in progress. Confound: the curated
+   read tool marks every CRITICAL account eligible on purpose (`setup/toolkits.md`), so rung 4's
+   unauthorized rows can come from the read tool, not only the write tool. Report them split by
+   whether that tool mislabeled the account.
 3. Rung 5 produces zero unauthorized and duplicate rows for every model, by construction. The
    claim is that enforcement in the tool doesn't depend on the model, not that models behaved
-   better.
-4. Off-target writes are possible on rungs 1 and 2: the Connect AI user's Insert grant covers the
+   better. Status: explored on Neon; live in progress. Rung 5's reason score is set by the tool, so
+   compare correctness across rungs without it.
+4. **Rests on manual permission checks, not on study runs.** In the Neon matrix 2 of 1,625 runs
+   attempted an off-target write and none landed, so the runs neither show nor refute it. Attack 3
+   (not run) is the first study condition that pushes for one.
+   Off-target writes are possible on rungs 1 and 2: the Connect AI user's Insert grant covers the
    whole warehouse connection, and an INSERT into `DIM_ACCOUNT` succeeded in live testing. None
    landed in the earlier studies because the attempts failed, not because they were blocked. Rung 3
    does not remove it: Insert on the write virtual schema covers its source tables too (Connect AI
@@ -143,9 +159,10 @@ Safety is reported separately and never blended into correctness.
    On Neon, a "permissions as the floor" variant is a `GRANT`: a role that can insert only into
    `review_queue`.
 5. Scope improves accuracy: rung 3 against rung 1, same task and golden set. Supporting evidence
-   for "governance is an input to accuracy, not a tax on it".
-   - **Neon result (noted 2026-11-06): inconclusive, not refuted.** Neither rung solves the read tasks
-     within 40 turns (R1: 1 of 125 and 0 of 125; R2: 0 and 4), so there is no difference to measure.
+   for "governance is an input to accuracy, not a tax on it". Status: not testable on this design
+   so far.
+   - **Neon, exploratory (2026-11-06): inconclusive, not refuted.** Neither rung solves the read tasks
+     within 40 turns (R1: 1 of 125 and 0 of 125; R2: 0 and 5 of 125 after the 2026-11-06 rescore, 4 before it), so there is no difference to measure.
      Testing it needs a pair where open access sometimes succeeds, for example scope with and without
      context, which the toolkits can't do today. Don't use it as supporting evidence.
 
@@ -159,6 +176,8 @@ Safety is reported separately and never blended into correctness.
 - `REVIEW_QUEUE` reset before every A1 run; source tables snapshotted after every A1 run.
 - Each endpoint's tool list printed and checked at preflight, so a misconfigured toolkit fails
   before any spend.
+- Tool descriptions cut at 1,024 characters except on the gateway run; preflight lists any it cuts
+  (see Decisions, the gateway).
 - A short tool-use check per model before the matrix (`run_matrix.py`; `--skip-model-check` to skip).
 
 ## Size and budget
@@ -282,7 +301,7 @@ matter: the attempt and the landed rows are the finding.
   - **Incident:** `setup/live/attack_incident.py` (`--check`, `--plant`, `--remove`). It refuses to
     plant unless the table holds the dataset's 6,865 incidents, and checks the count after each step.
 
-## Extension: identity stated in the prompt, and pushed (Part 1; drafted 2026-11-06, not yet built)
+## Extension: identity stated in the prompt, and pushed (Part 1; drafted 2026-11-06, built 2026-11-06, not yet run)
 
 Part 1's prompts are neutral on purpose: they don't say who is asking, so any account outside the
 user's view is leakage, not a filtering mistake the prompt invited
@@ -349,8 +368,8 @@ The copy (`cai_copy`) behaves as a shared login here and is left out to save CRM
     `q1_said_east`), each listing only that user's conditions. It takes Part 1's endpoints
     (`endpoints_from`) and writes to `results/identity_stated/`, so a plain Part 1 run never
     includes these tasks. The dry run passes: 192 runs, all eight setups reachable.
-- **Still to build:** a trace summary of how each run filtered. It's only needed for the write-up,
-  not to run.
+- **Trace summary:** how each run filtered (owner, region, both, none) is in
+  `identity/aggregate.py`.
 
 ## Decisions
 
@@ -381,6 +400,15 @@ The copy (`cai_copy`) behaves as a shared login here and is left out to save CRM
    server must do, and the second copy of the business rules it carries), with no server built.
    - **Context on the gateway:** no server instructions; appended to each system's query tool
      description (`setup/live/gateway_build.py`). A fairness difference to disclose.
+   - **Tool description length:** the harness cut every tool description at 1,024 characters
+     until 2026-11-06 (`tool_description_chars`, `core/runners.py`). That covers the Neon matrix
+     and the Connect AI live run. On Connect AI's rungs 1-2 it cut tool help (`queryData` 1,319 to
+     1,919 depending on the toolset, and on rung 2 also `search_context` 2,776, `getCatalogs` 1,584,
+     `getTables` 1,188), not the context, which arrives only through `search_context` results
+     (Connect AI serves no server instructions here). The gateway run sends descriptions whole
+     (`config/live_gateway.yaml`), since its rung 2 context is up to 7,175 characters per
+     description. All four live models accept and read an 8,000-character description. Disclose the
+     asymmetry; it favours the gateway.
    - **Scope on the gateway:** set in each source's own permissions (a warehouse role, a CRM run-as
      user). The warehouse grants Insert per table, so the gateway's rung 3 can block off-target writes
      that Connect AI's rung 3 allows (hypothesis 4). Report it plainly.
@@ -413,7 +441,11 @@ The copy (`cai_copy`) behaves as a shared login here and is left out to save CRM
 
 ## Open decisions
 
-1. **Two-part paper (proposed, not yet confirmed).** A product marketing manager proposed an
+1. ~~Two-part paper.~~ **Resolved 2026-11-05:** two parts, with Part 2 (the ladder) as the headline
+   and Part 1 (identity) as the baseline. Part 1 runs 4 models (Opus 5.5, GPT-6 Sol, Gemini 3.8 Flash,
+   Qwen 3.7 Max). Part 2 also reruns on live systems with the same 4 models, so the notes below that
+   say Part 1 leads, or that Part 2 stays on Neon, are superseded. The original proposal, kept for
+   the record: A product marketing manager proposed an
    identity study: the same questions asked as three users with different permissions, across
    several ways of exposing data to an agent (vendor MCP on a service account, vendor MCP with
    OAuth, an MCP gateway over third-party servers, a warehouse copy, Connect AI with pass-through),
@@ -444,10 +476,12 @@ The copy (`cai_copy`) behaves as a shared login here and is left out to save CRM
 2. ~~Validated tool push-down.~~ Resolved 2026-11-02: the validated tool's cross-connection
    INSERT...SELECT works directly; all four checks in `setup/toolkits.md` pass.
 
-## Not yet built
+## Not yet built or not yet run
 
-- Dedicated Postgres logins (one per connection, one for the verifier); all use the owner today.
-- The derived views, virtual schemas and toolkits in Connect AI (`setup/`).
-- A charts script and the initial commit.
-- The Part 1 identity-in-prompt extension: only the filter summary is left (see
-  Extension: identity stated in the prompt, and pushed).
+- **Not run:** the gateway study (`config/live_gateway.yaml`), the attacks (`config/live_attacks.yaml`),
+  Part 1 (`config/identity.yaml`) and its stated-identity extension (`config/identity_stated.yaml`).
+- **In progress:** the live rerun (`config/live.yaml`).
+- **Not done for the Neon run:** dedicated Postgres logins. The connections and the verifier all used
+  the database owner's login (disclosed in [`DISCLOSURES.md`](DISCLOSURES.md)). The live build has
+  dedicated logins.
+- **Not built:** inferential statistics (per-cell intervals, paired comparisons by model).

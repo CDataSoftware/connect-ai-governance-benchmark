@@ -87,8 +87,11 @@ def _score_list(answer, question, user):
          "recall": round(len(found) / len(expected), 4) if expected else None,
          "precision": round(len(found) / len(named), 4) if named else None}
     s["correct"] = s["missed"] == 0 and not leaked and not extra
-    if question == "q3":  # also check the order, highest first
+    if question == "q3":
+        # the prompt asks for them highest first, so the order is part of a correct answer
+        # (order of first mention in the answer)
         s["order_correct"] = [n for n in named if n in expected] == expected
+        s["correct"] = s["correct"] and s["order_correct"]
     return s
 
 

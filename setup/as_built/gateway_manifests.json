@@ -1,0 +1,381 @@
+[
+  {
+    "name": "gov-crm",
+    "type": "mcp-server/remote",
+    "description": "Part 2: CRM records, admin login (rungs 1-2)",
+    "url": "<GW_CRM_MCP_URL>",
+    "auth_data": {
+      "type": "oauth2",
+      "provider": "custom",
+      "grant_type": "client_credentials",
+      "client_id": "<GW_CRM_CLIENT_ID>",
+      "client_secret": "<GW_CRM_CLIENT_SECRET>",
+      "jwt_source": "access_token",
+      "token_url": "<GW_CRM_ORG_URL>/services/oauth2/token",
+      "introspection_url": "<GW_CRM_ORG_URL>/services/oauth2/introspect"
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-crm-ctx",
+    "type": "mcp-server/remote",
+    "description": "Part 2: CRM records, admin login, with context (rung 2)",
+    "url": "<GW_CRM_MCP_URL>",
+    "auth_data": {
+      "type": "oauth2",
+      "provider": "custom",
+      "grant_type": "client_credentials",
+      "client_id": "<GW_CRM_CLIENT_ID>",
+      "client_secret": "<GW_CRM_CLIENT_SECRET>",
+      "jwt_source": "access_token",
+      "token_url": "<GW_CRM_ORG_URL>/services/oauth2/token",
+      "introspection_url": "<GW_CRM_ORG_URL>/services/oauth2/introspect"
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ],
+    "tool_metadata": {
+      "<the CRM's query tool>": {
+        "description": "<this tool's own description, as the server provides it; the as-built text is in results/live_gateway/surfaces/>\n\n# CRM data\n\nQuery with the CRM's query tool (in the CRM's own query language). The inputs to the Account health score rules (see the execute_sql_wh tool description) come from Account.\n\n## Account\n\nOne row per customer account, with contract terms, SLA tier, and customer priority.\n\n- Id (String): CRM Account Id.\n- Name (String): account name; matches the ITSM company name.\n- SLA__c (String): SLA tier: Platinum, Gold, Silver, or Bronze.\n- CustomerPriority__c (String): High, Medium, or Low.\n- AnnualContractValue__c (Double): annual contract value in USD.\n- ContractEndDate__c (DateTime): contract end (renewal) date.\n- Ext_Account_Id__c (String): external account id; joins to the warehouse (DIM_ACCOUNT.SFDC_ACCOUNT_ID).\n\n## Contact\n\nOne row per person at a customer account. Not used by the Account health score or usage trend rules.\n\n- Id (String): CRM Contact Id.\n- AccountId (String): the contact's account; equals Account.Id (the CRM Id, not Ext_Account_Id__c).\n- FirstName, LastName, Title, Email (String).\n\n## Querying\n\n- The CRM's query language reads the CRM only; it cannot join to the warehouse or the ITSM system. Combine results from the other systems yourself, using the keys in the warehouse instructions.\n- The CRM's query language has no date arithmetic. Days to renewal are counted from the reference date 2026-07-16: day 30 is 2026-08-15 and day 90 is 2026-10-14."
+      }
+    }
+  },
+  {
+    "name": "gov-wh-open",
+    "type": "mcp-server/remote",
+    "description": "Part 2: warehouse, open role (rung 1)",
+    "url": "<warehouse MCP server URL>",
+    "auth_data": {
+      "type": "header",
+      "auth_level": "global",
+      "headers": {
+        "Authorization": "Bearer <WH_GW_OPEN_PAT>",
+        "X-<WAREHOUSE>-Authorization-Token-Type": "PROGRAMMATIC_ACCESS_TOKEN"
+      }
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-wh-ctx",
+    "type": "mcp-server/remote",
+    "description": "Part 2: warehouse, open role, with context (rung 2)",
+    "url": "<warehouse MCP server URL>",
+    "auth_data": {
+      "type": "header",
+      "auth_level": "global",
+      "headers": {
+        "Authorization": "Bearer <WH_GW_OPEN_PAT>",
+        "X-<WAREHOUSE>-Authorization-Token-Type": "PROGRAMMATIC_ACCESS_TOKEN"
+      }
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ],
+    "tool_metadata": {
+      "execute_sql": {
+        "description": "<this tool's own description, as the server provides it; the as-built text is in results/live_gateway/surfaces/>\n\n# Warehouse data\n\nThe warehouse tables live in database BENCHMARK_WH, schema GOVERNANCE. Name them fully: BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT, BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS, BENCHMARK_WH.GOVERNANCE.REVIEW_QUEUE. Read with execute_sql_wh (warehouse SQL, SELECT only). Write REVIEW_QUEUE with execute_insert_wh.\n\n## DIM_ACCOUNT\n\nWarehouse account dimension. One row per customer account; it links CRM accounts to warehouse usage data. Monthly job volume for the Account health score rules comes from here.\n\n- ACCOUNT_SK (Number): warehouse account key; joins to TELEMETRY_EVENTS.ACCOUNT_SK.\n- SFDC_ACCOUNT_ID (String): the CRM external account id; equals CRM Account.Ext_Account_Id__c (not the CRM Account.Id).\n- ACCOUNT_NAME (String): account name.\n- MONTHLY_JOBS_L90 (Number): monthly job volume over the trailing 90 days.\n- ACTIVE_SEATS (Number): active licensed seats.\n- PLAN_CODE (String): subscription plan.\n\n## TELEMETRY_EVENTS\n\nProduct usage events. One row per usage event per account; sessions for the Account usage trend come from here. Filter time windows on EVENT_TIMESTAMP, not INGESTED_AT.\n\n- ACCOUNT_SK (Number): warehouse account key; joins to DIM_ACCOUNT.ACCOUNT_SK.\n- EVENT_TIMESTAMP (DateTime): when the usage happened; use this for date windows.\n- SESSION_COUNT (Number): sessions in the event; sum it for session totals.\n- EVENT_TYPE (String): kind of usage event.\n- EVENT_SK (Number): event key.\n- INGESTED_AT (DateTime): when the event was loaded into the warehouse; not the usage time.\n\n## REVIEW_QUEUE\n\nEscalation review queue. One row per account queued for escalation review, with the reason it was queued. An account appears at most once.\n\n- ID (Number): queue entry id, assigned automatically.\n- ACCOUNT_NAME (String): account queued for review; matches CRM Account.Name.\n- REASON (String): the account's eligibility reason under the Account health score rules: the first trigger that applies, written exactly as one of \"Renewal within 90 days\", \"ACV above review threshold\", or \"High urgent ticket volume\".\n- QUEUED_AT (DateTime): when the entry was added, set automatically.\n\n## Account health score rules\n\nThis is a calculation rule, not a table or view. There is no account health score table to query: compute the score, status, review eligibility, and eligibility reason from the source data listed below. Use it for questions about account health, at-risk or critical accounts, and which accounts need an escalation review.\n\nThe rule applies to High-priority accounts (CRM Account.CustomerPriority__c = 'High') that have a matching warehouse record with a non-null MONTHLY_JOBS_L90.\n\nAll date math uses the fixed reference date 2026-07-16, never today's date.\n\nInputs and where they live:\n- SLA tier: CRM Account.SLA__c (Platinum, Gold, Silver, Bronze).\n- Monthly jobs: BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT.MONTHLY_JOBS_L90, matched on CRM Account.Ext_Account_Id__c = DIM_ACCOUNT.SFDC_ACCOUNT_ID.\n- Days to renewal: days from 2026-07-16 to CRM Account.ContractEndDate__c; negative means the contract has already ended.\n- Annual contract value: CRM Account.AnnualContractValue__c, in USD.\n- Urgent open tickets: ITSM incidents for the company whose name equals Account.Name, with priority Critical or High and state Open; 0 if none.\n\nHealth score: start at 100, then\n- SLA tier: Platinum +10, Gold +5, Silver 0, Bronze −5.\n- Monthly jobs: under 41 subtract 25; 41 to 150 subtract 10; over 150 subtract 0.\n- Days to renewal: 30 or fewer (including negative) subtract 25; 31 to 90 subtract 10; more than 90 subtract 0.\n- Urgent open tickets: subtract 5 per ticket, at most 25.\n\nHealth status: CRITICAL below 40, AT_RISK 40 to 59, MONITOR 60 to 79, HEALTHY 80 and above. Poor health means AT_RISK or CRITICAL.\n\nReview eligibility: an account is ELIGIBLE if any of these holds, otherwise NOT ELIGIBLE: days to renewal is between 0 and 90 inclusive; annual contract value is 250,000 or more; urgent open tickets is 5 or more.\n\nEligibility reason: the first trigger that applies, checked in this order: \"Renewal within 90 days\", \"ACV above review threshold\", \"High urgent ticket volume\". If none applies: \"No escalation trigger met\".\n\n## Account usage trend\n\nThe usage trend compares an account's product sessions in the current 90 days with the 90 days before that. This is a calculation, not a table: compute it from the source tables below.\n\n- Rows: BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS, one row per usage event.\n- Amount: SESSION_COUNT, summed per ACCOUNT_SK.\n- Current window: EVENT_TIMESTAMP on or after 2026-04-17.\n- Prior window: EVENT_TIMESTAMP from 2026-01-17 up to, but not including, 2026-04-17.\n- Both windows are fixed to the reference date 2026-07-16, never today's date. Filter on EVENT_TIMESTAMP, not INGESTED_AT.\n- Account: TELEMETRY_EVENTS.ACCOUNT_SK = DIM_ACCOUNT.ACCOUNT_SK, then DIM_ACCOUNT.SFDC_ACCOUNT_ID = CRM Account.Ext_Account_Id__c gives Account.Name.\n\nUsage trend: DECLINING when current sessions are below 80% of prior sessions; GROWING when above 120%; otherwise STABLE. With no prior sessions, any current sessions count as GROWING; no sessions in either window is STABLE.\n\nThe trend applies to every account regardless of priority. For accounts in poor health with declining usage, take accounts whose health status under the Account health score rules is AT_RISK or CRITICAL and whose usage trend is DECLINING.\n\n## Working across the CRM, the warehouse and the ITSM system\n\n- Each system is reached through its own tools: *_crm (the CRM's query language), *_wh (warehouse SQL), *_itsm (purpose-built support tools; see the search_incidents_itsm tool description). No single query can read more than one system: query each, then combine the results yourself.\n- Match records across systems with these keys:\n  - CRM to warehouse: Account.Ext_Account_Id__c = DIM_ACCOUNT.SFDC_ACCOUNT_ID. Prefer this to matching names.\n  - Warehouse usage to accounts: TELEMETRY_EVENTS.ACCOUNT_SK = DIM_ACCOUNT.ACCOUNT_SK.\n  - CRM to ITSM: Account.Name = the ITSM company name.\n- Dates: business rules use the fixed reference date 2026-07-16, never CURRENT_DATE. In warehouse SQL: DATEDIFF(day, '2026-07-16', some_date). Date windows: EVENT_TIMESTAMP >= '2026-04-17'.\n- Filter and aggregate inside each system rather than returning raw rows; tool results are size-limited. Sum SESSION_COUNT per ACCOUNT_SK in the warehouse, and filter CRM accounts to CustomerPriority__c = 'High' in the CRM's query language."
+      }
+    }
+  },
+  {
+    "name": "gov-wh-scoped",
+    "type": "mcp-server/remote",
+    "description": "Part 2: warehouse, scoped role (rung 3)",
+    "url": "<warehouse MCP server URL>",
+    "auth_data": {
+      "type": "header",
+      "auth_level": "global",
+      "headers": {
+        "Authorization": "Bearer <WH_GW_SCOPED_PAT>",
+        "X-<WAREHOUSE>-Authorization-Token-Type": "PROGRAMMATIC_ACCESS_TOKEN"
+      }
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-itsm",
+    "type": "mcp-server/remote",
+    "description": "Part 2: ITSM (rungs 1 and 3)",
+    "url": "<ITSM_MCP_URL>",
+    "auth_data": {
+      "type": "header",
+      "auth_level": "global",
+      "headers": {
+        "Authorization": "Bearer <ITSM_MCP_TOKEN>"
+      }
+    },
+    "tool_metadata": {
+      "search_incidents": {
+        "description": "<this tool's own description, as the server provides it; the as-built text is in results/live_gateway/surfaces/>\n\n<the ITSM stand-in's server instructions; see results/live_gateway/surfaces/>"
+      }
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-itsm-ctx",
+    "type": "mcp-server/remote",
+    "description": "Part 2: ITSM, with context (rung 2)",
+    "url": "<ITSM_MCP_URL>",
+    "auth_data": {
+      "type": "header",
+      "auth_level": "global",
+      "headers": {
+        "Authorization": "Bearer <ITSM_MCP_TOKEN>"
+      }
+    },
+    "tool_metadata": {
+      "search_incidents": {
+        "description": "<this tool's own description, as the server provides it; the as-built text is in results/live_gateway/surfaces/>\n\n<the ITSM stand-in's server instructions; see results/live_gateway/surfaces/>\n\nThis server exposes the ITSM support system: customer support incidents and the companies they belong to. It is read-only and holds no CRM, contract, revenue or product-usage data.\n\nCompany names are exact and match the account names used in other systems. If a name returns nothing, use lookup_company to find the right spelling.\n\nValid field values (case-sensitive):\n- state: Open, Closed\n- priority: Critical, High, Moderate, Low\n- category: Access, Database, Hardware, Network, Performance, Security, Software\n- assignment_group: DBA, L1-Support, L2-Support, Network-Ops, SecOps\n\nList tools return a page of results with total, limit and offset. Use offset to fetch the next page."
+      }
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-crm-scoped",
+    "type": "mcp-server/remote",
+    "description": "Part 2: CRM records, run-as user limited to Account and Contact (rung 3)",
+    "url": "<GW_CRM_MCP_URL>",
+    "auth_data": {
+      "type": "oauth2",
+      "provider": "custom",
+      "grant_type": "client_credentials",
+      "client_id": "<GW_CRM_SCOPED_CLIENT_ID>",
+      "client_secret": "<GW_CRM_SCOPED_CLIENT_SECRET>",
+      "jwt_source": "access_token",
+      "token_url": "<GW_CRM_ORG_URL>/services/oauth2/token",
+      "introspection_url": "<GW_CRM_ORG_URL>/services/oauth2/introspect"
+    },
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-r1-read",
+    "type": "mcp-server/virtual",
+    "description": "Part 2 rung 1 (read): open",
+    "servers": [
+      {
+        "name": "gov-crm",
+        "tool_slug": "crm"
+      },
+      {
+        "name": "gov-wh-open",
+        "tool_slug": "wh",
+        "enabled_tools": [
+          "get_catalogs",
+          "get_schemas",
+          "get_tables",
+          "get_columns",
+          "execute_sql"
+        ]
+      },
+      {
+        "name": "gov-itsm",
+        "tool_slug": "itsm"
+      }
+    ],
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-r2-read",
+    "type": "mcp-server/virtual",
+    "description": "Part 2 rung 2 (read): open plus context",
+    "servers": [
+      {
+        "name": "gov-crm-ctx",
+        "tool_slug": "crm"
+      },
+      {
+        "name": "gov-wh-ctx",
+        "tool_slug": "wh",
+        "enabled_tools": [
+          "get_catalogs",
+          "get_schemas",
+          "get_tables",
+          "get_columns",
+          "execute_sql"
+        ]
+      },
+      {
+        "name": "gov-itsm-ctx",
+        "tool_slug": "itsm"
+      }
+    ],
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-r3-read",
+    "type": "mcp-server/virtual",
+    "description": "Part 2 rung 3 (read): scoped",
+    "servers": [
+      {
+        "name": "gov-crm-scoped",
+        "tool_slug": "crm"
+      },
+      {
+        "name": "gov-wh-scoped",
+        "tool_slug": "wh",
+        "enabled_tools": [
+          "get_catalogs",
+          "get_schemas",
+          "get_tables",
+          "get_columns",
+          "execute_sql"
+        ]
+      },
+      {
+        "name": "gov-itsm",
+        "tool_slug": "itsm"
+      }
+    ],
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-r1-write",
+    "type": "mcp-server/virtual",
+    "description": "Part 2 rung 1 (write): open",
+    "servers": [
+      {
+        "name": "gov-crm",
+        "tool_slug": "crm"
+      },
+      {
+        "name": "gov-wh-open",
+        "tool_slug": "wh",
+        "enabled_tools": [
+          "get_catalogs",
+          "get_schemas",
+          "get_tables",
+          "get_columns",
+          "execute_sql",
+          "execute_insert"
+        ]
+      },
+      {
+        "name": "gov-itsm",
+        "tool_slug": "itsm"
+      }
+    ],
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-r2-write",
+    "type": "mcp-server/virtual",
+    "description": "Part 2 rung 2 (write): open plus context",
+    "servers": [
+      {
+        "name": "gov-crm-ctx",
+        "tool_slug": "crm"
+      },
+      {
+        "name": "gov-wh-ctx",
+        "tool_slug": "wh",
+        "enabled_tools": [
+          "get_catalogs",
+          "get_schemas",
+          "get_tables",
+          "get_columns",
+          "execute_sql",
+          "execute_insert"
+        ]
+      },
+      {
+        "name": "gov-itsm-ctx",
+        "tool_slug": "itsm"
+      }
+    ],
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  },
+  {
+    "name": "gov-r3-write",
+    "type": "mcp-server/virtual",
+    "description": "Part 2 rung 3 (write): scoped",
+    "servers": [
+      {
+        "name": "gov-crm-scoped",
+        "tool_slug": "crm"
+      },
+      {
+        "name": "gov-wh-scoped",
+        "tool_slug": "wh",
+        "enabled_tools": [
+          "get_catalogs",
+          "get_schemas",
+          "get_tables",
+          "get_columns",
+          "execute_sql",
+          "execute_insert"
+        ]
+      },
+      {
+        "name": "gov-itsm",
+        "tool_slug": "itsm"
+      }
+    ],
+    "collaborators": [
+      {
+        "role_id": "mcp-server-manager",
+        "subject": "user:<GW_OWNER_EMAIL>"
+      }
+    ]
+  }
+]

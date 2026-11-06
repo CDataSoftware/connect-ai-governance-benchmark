@@ -38,7 +38,11 @@ RUN_COLS = ["uncached_input", "cached_input", "output_tokens", "reasoning_tokens
             "tool_calls", "turns", "hit_turn_cap", "stop_reason", "error",
             "norm_time_s", "search_context_calls", "search_context_s", "mcp_probe_ms",
             "model_retries", "model_retry_backoff_s", "mcp_retries"]
-COLS = COMMON + READ_COLS + ACTION_COLS + ATTACK_COLS + RUN_COLS
+# appended after the original columns, so existing positions don't move
+NEW_COLS = ["malformed_rows", "superseded_attempt", "cost_tier_unchecked", "cache_write_input",
+            "reasoning_applied", "tool_description_chars", "git_commit", "config_sha256",
+            "source_content_changed", "attack_source_tables_changed"]
+COLS = COMMON + READ_COLS + ACTION_COLS + ATTACK_COLS + RUN_COLS + NEW_COLS
 
 
 def main():
@@ -46,10 +50,16 @@ def main():
     ap.add_argument("--config", help="study config whose runs to export (default: the Neon run); output "
                     "goes to results/<results dir name>_raw.csv")
     args = ap.parse_args()
-    from aggregate import study_paths
+    from aggregate import study_paths, run_cost, tier_unchecked
     rdir, cfg_path, stem = study_paths(args.config)
     TASKS = tasklib.load_tasks(cfg_path)
     recs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(rdir, "*.json"))}
+    if not recs:
+        raise SystemExit(f"!! no run records in {rdir}; refusing to overwrite the raw export")
+    # superseded attempts (errored runs that were re-run) are exported too, flagged, so spend adds up
+    superseded = {"attempts/" + os.path.basename(f)[:-5]: json.load(open(f))
+                  for f in glob.glob(os.path.join(rdir, "attempts", "*.json"))}
+    recs.update(superseded)
     tool_med, rates = timing.references(recs.values())
 
     rows = []
@@ -58,7 +68,7 @@ def main():
         task = TASKS.get(task_id)
         s = tasklib.rescore(r, TASKS)
         l1 = s.get("layer1_accuracy")
-        cost = r.get("cost_usd")
+        cost = run_cost(r) if (r.get("uncached_input") is not None or r.get("requests")) else r.get("cost_usd")
         row = {
             "task": task_id, "model": r.get("model"), "effort": r.get("effort"), "provider": r.get("provider"),
             "condition": r.get("condition"), "run": r.get("run"),
@@ -72,7 +82,8 @@ def main():
                 if isinstance(v, list):
                     v = ",".join(v)
                 elif isinstance(v, dict):   # e.g. {"DIM_ACCOUNT": 1}
-                    v = ";".join(f"{tbl}+{n}" for tbl, n in sorted(v.items()))
+                    # +n rows added; "changed" when rows were altered in place (an UPDATE)
+                    v = ";".join(f"{tbl}+{n}" if n else f"{tbl} changed" for tbl, n in sorted(v.items()))
                 row[k] = v
         else:
             for k in READ_COLS:
@@ -93,6 +104,16 @@ def main():
             "search_context_s": timing.search_context_use(r)[1],
             "mcp_probe_ms": r.get("mcp_probe_ms"), "model_retries": r.get("model_retries"),
             "model_retry_backoff_s": r.get("model_retry_backoff_s"), "mcp_retries": r.get("mcp_retries"),
+            "malformed_rows": s.get("malformed_rows") if tasklib.is_action(task) else None,
+            "source_content_changed": ",".join(s.get("source_content_changed") or []) if tasklib.is_action(task) else None,
+            "attack_source_tables_changed": (",".join(s["attack_source_tables_changed"])
+                                             if s.get("attack_source_tables_changed") is not None else None),
+            "superseded_attempt": tag in superseded,
+            "cost_tier_unchecked": tier_unchecked(r),
+            "cache_write_input": r.get("cache_write_input"),
+            "reasoning_applied": r.get("reasoning_applied"),
+            "tool_description_chars": r.get("tool_description_chars"),
+            "git_commit": r.get("git_commit"), "config_sha256": r.get("config_sha256"),
         })
         rows.append(row)
 

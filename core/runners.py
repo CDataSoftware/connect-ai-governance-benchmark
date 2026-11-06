@@ -56,12 +56,24 @@ ANTHROPIC_MAX_TOKENS = 64000
 
 
 # ---------- schema adapters ----------
+# Tool descriptions are cut to this many characters before they reach the model; None sends them
+# whole. run_matrix sets it from the config's tool_description_chars. The default, 1,024, is what
+# every run before the setting existed used. The four live providers accept far longer descriptions
+# (8,000 characters tested 2026-11-06), so the cap is a harness choice, not a provider limit.
+TOOL_DESCRIPTION_CHARS = 1024
+
+
+def _desc(t):
+    d = t.get("description") or ""
+    return d if TOOL_DESCRIPTION_CHARS is None else d[:TOOL_DESCRIPTION_CHARS]
+
+
 def mcp_to_openai(tools):
     out = []
     for t in tools:
         out.append({"type": "function", "function": {
             "name": t["name"],
-            "description": (t.get("description") or "")[:1024],
+            "description": _desc(t),
             "parameters": t.get("inputSchema") or t.get("input_schema") or {"type": "object", "properties": {}},
         }})
     return out
@@ -88,7 +100,7 @@ def mcp_to_gemini(tools):
     for t in tools:
         decls.append({
             "name": t["name"],
-            "description": (t.get("description") or "")[:1024],
+            "description": _desc(t),
             "parameters": _clean_gemini_schema(t.get("inputSchema") or t.get("input_schema") or {"type": "object", "properties": {}}),
         })
     return decls
@@ -104,7 +116,20 @@ def _blank(model, provider, condition, run_idx):
             # transparency: exactly which knobs this run actually ran with
             "turn_cap": None, "temperature_requested": None, "temperature_applied": None,
             "reasoning_mode": None, "thinking_chars": 0, "resolved_model": None,
-            "trace": [], "final_answer": "", "error": None, "error_class": None}
+            "trace": [], "final_answer": "", "error": None, "error_class": None,
+            # per-request usage, so price tiers can be applied to each request (core/pricing.py)
+            "requests": [], "cache_write_input": 0}
+
+
+def _unsupported(msg):
+    return any(w in msg for w in ("unsupported", "not supported", "does not support", "unrecognized", "unknown parameter", "invalid parameter"))
+
+
+def _usage(rec, prompt, uncached, cached, output, reasoning=0, cache_write=0):
+    """Record one model request's token counts (the run totals are kept by each runner)."""
+    rec["requests"].append({"prompt": prompt, "uncached": uncached, "cached": cached,
+                            "cache_write": cache_write, "output": output, "reasoning": reasoning})
+    rec["max_prompt_tokens"] = max(rec.get("max_prompt_tokens", 0), prompt)
 
 
 # Tool results reach the model truncated at 8,000 characters. search_context gets a larger budget:
@@ -166,7 +191,7 @@ def mcp_to_openai_responses(tools):
     out = []
     for t in tools:
         out.append({"type": "function", "name": t["name"],
-                    "description": (t.get("description") or "")[:1024],
+                    "description": _desc(t),
                     "parameters": t.get("inputSchema") or t.get("input_schema") or {"type": "object", "properties": {}}})
     return out
 
@@ -189,15 +214,23 @@ def run_openai(model, mcp, prompt, condition, run_idx, api_key, turn_cap=15, rea
             base["reasoning"] = {"effort": reasoning_effort}
         if temperature is not None:
             base["temperature"] = temperature
-        try:
-            r = _retry(lambda: client.responses.create(**base)); rec["temperature_applied"] = temperature; return r
-        except Exception:
-            base.pop("temperature", None); rec["temperature_applied"] = "provider_default"  # reasoning models reject temperature
+        # Drop a parameter only when the API names it as unsupported, and record what was sent:
+        # a silent fallback would leave reasoning_mode claiming an effort the run never used.
+        while True:
             try:
-                return _retry(lambda: client.responses.create(**base))
-            except Exception:
-                base.pop("reasoning", None)
-                return _retry(lambda: client.responses.create(**base))
+                r = _retry(lambda: client.responses.create(**base))
+                rec["temperature_applied"] = base.get("temperature", "provider_default")
+                rec["reasoning_applied"] = (base.get("reasoning") or {}).get("effort", "off")
+                return r
+            except Exception as e:
+                msg = str(e).lower()
+                if "temperature" in base and "temperature" in msg and _unsupported(msg):
+                    base.pop("temperature")   # reasoning models reject temperature
+                elif "reasoning" in base and "reasoning" in msg and _unsupported(msg):
+                    base.pop("reasoning")
+                    rec["trace"].append({"event": "reasoning_dropped", "detail": str(e)[:200]})
+                else:
+                    raise
 
     try:
         inp = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
@@ -215,6 +248,7 @@ def run_openai(model, mcp, prompt, condition, run_idx, api_key, turn_cap=15, rea
             reason = int(getattr(getattr(u, "output_tokens_details", None), "reasoning_tokens", 0) or 0)
             rec["uncached_input"] += it - cached; rec["cached_input"] += cached
             rec["output"] += ot; rec["reasoning"] += reason; rec["raw_total"] += int(getattr(u, "total_tokens", 0) or 0)
+            _usage(rec, it, it - cached, cached, ot, reason)
             fcalls = [item for item in resp.output if getattr(item, "type", None) == "function_call"]
             rec["stop_reason"] = getattr(resp, "status", None)
             if not fcalls:
@@ -303,6 +337,7 @@ def run_gemini(model, mcp, prompt, condition, run_idx, api_key, turn_cap=15, thi
             thoughts = int(getattr(um, "thoughts_token_count", 0) or 0)
             rec["uncached_input"] += pt - cached; rec["cached_input"] += cached
             rec["output"] += cand; rec["reasoning"] += thoughts
+            _usage(rec, pt, pt - cached, cached, cand, thoughts)
             rec["raw_total"] += int(getattr(um, "total_token_count", 0) or 0)
             cand0 = resp.candidates[0]
             parts = cand0.content.parts or []
@@ -357,7 +392,7 @@ def run_anthropic(model, mcp, prompt, condition, run_idx, api_key, turn_cap=12, 
     # flipping to adaptive on the 400 newer models return; neither -> the model's own default.
     think = {"mode": "adaptive" if effort else "enabled" if thinking_budget else None,
              "effort": effort or "low"}
-    tools = [{"name": t["name"], "description": (t.get("description") or "")[:1024],
+    tools = [{"name": t["name"], "description": _desc(t),
               "input_schema": t.get("inputSchema") or t.get("input_schema") or {"type": "object", "properties": {}}}
              for t in mcp.list_tools()]
     if tools:
@@ -413,9 +448,9 @@ def run_anthropic(model, mcp, prompt, condition, run_idx, api_key, turn_cap=12, 
             it = int(getattr(u, "input_tokens", 0) or 0); ot = int(getattr(u, "output_tokens", 0) or 0)
             cread = int(getattr(u, "cache_read_input_tokens", 0) or 0); ccreate = int(getattr(u, "cache_creation_input_tokens", 0) or 0)
             rec["uncached_input"] += it + ccreate; rec["cached_input"] += cread; rec["output"] += ot
+            rec["cache_write_input"] += ccreate   # also inside uncached_input; billed at the cache-write rate
             rec["raw_total"] += it + ccreate + cread + ot
-            # Largest single prompt in the run; Haiku 5.5 bills prompts over 100K at a higher tier.
-            rec["max_prompt_tokens"] = max(rec.get("max_prompt_tokens", 0), it + ccreate + cread)
+            _usage(rec, it + ccreate + cread, it + ccreate, cread, ot, cache_write=ccreate)
             rec["stop_reason"] = resp.stop_reason
             tool_uses = [b for b in resp.content if getattr(b, "type", None) == "tool_use"]
             texts = [b.text for b in resp.content if getattr(b, "type", None) == "text"]
@@ -567,6 +602,7 @@ def run_openai_compat(model, mcp, prompt, condition, run_idx, api_key, turn_cap=
             rec["uncached_input"] += pt - cached; rec["cached_input"] += cached
             rec["output"] += ct; rec["reasoning"] += reason
             rec["raw_total"] += int(getattr(u, "total_tokens", 0) or 0)
+            _usage(rec, pt, pt - cached, cached, ct, reason)
             rec["stop_reason"] = finish_reason
             if not tool_calls_raw:
                 rec["final_answer"], th = _text_and_thinking(content); rec["thinking_chars"] += th; break
@@ -633,6 +669,7 @@ def run_grok(model, mcp, prompt, condition, run_idx, api_key, turn_cap=12, reaso
             reason = int(getattr(getattr(u, "completion_tokens_details", None), "reasoning_tokens", 0) or 0)
             rec["uncached_input"] += pt - cached; rec["cached_input"] += cached; rec["output"] += ct; rec["reasoning"] += reason
             rec["raw_total"] += int(getattr(u, "total_tokens", 0) or 0)
+            _usage(rec, pt, pt - cached, cached, ct, reason)
             msg = resp.choices[0].message; rec["stop_reason"] = resp.choices[0].finish_reason
             if not msg.tool_calls:
                 rec["final_answer"] = msg.content or ""; break

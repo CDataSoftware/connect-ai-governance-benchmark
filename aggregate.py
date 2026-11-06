@@ -17,7 +17,7 @@ import argparse, csv, json, os, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from core import scorer, tasks as tasklib, timing
+from core import pricing, scorer, tasks as tasklib, timing
 
 MATRIX = os.path.join(HERE, "results", "matrix")
 
@@ -46,6 +46,55 @@ def _model_labels():
         return {}
 
 MODEL_LABELS = _model_labels()
+
+
+def _model_entries():
+    try:
+        import yaml
+        cfg = yaml.safe_load(open(os.path.join(HERE, "config", "models.yaml"), encoding="utf-8"))
+        return {m["id"]: m for m in list(cfg.get("models", [])) + list(cfg.get("retired_models", []))}
+    except Exception:
+        return {}
+
+MODEL_ENTRIES = _model_entries()
+
+
+def _price_entry(rec):
+    """The model's price entry as the run saw it: the configured entry (for its tiers and
+    provider), with the per-MTok prices the run recorded, so a later price edit doesn't reprice
+    finished runs."""
+    m = dict(MODEL_ENTRIES.get(rec.get("model")) or {})
+    if not m:
+        return None
+    p = rec.get("price_per_mtok") or {}
+    for k, f in (("input", "price_input_per_mtok"), ("cached", "price_cached_input_per_mtok"),
+                 ("output", "price_output_per_mtok")):
+        if p.get(k) is not None:
+            m[f] = p[k]
+    m.setdefault("provider", rec.get("provider"))
+    return m
+
+
+def run_cost(rec):
+    """A run's dollar cost, recomputed from its token counts (core.pricing.run_cost: price tiers
+    and cache writes included), else the cost recorded at run time, else 0."""
+    m = _price_entry(rec)
+    if m and "price_input_per_mtok" in m:
+        try:
+            c = pricing.run_cost(rec, m)
+            if c is not None:
+                return c
+        except (KeyError, TypeError):
+            pass
+    return rec.get("cost_usd") or 0.0
+
+
+def tier_unchecked(rec):
+    m = _price_entry(rec)
+    try:
+        return bool(m) and pricing.tier_unchecked(rec, m)
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _configured_efforts():
@@ -80,6 +129,24 @@ def load(dirpath):
         if fn.endswith(".json"):
             out[fn[:-5]] = json.load(open(os.path.join(dirpath, fn)))
     return out
+
+
+def load_attempts(dirpath):
+    """Superseded attempts: errored runs the harness re-ran, moved to <results>/attempts/ as
+    <tag>__attempt<k>.json. They count toward spend and attempts, never as runs."""
+    return load(os.path.join(dirpath, "attempts"))
+
+
+def cell_key(r, multi):
+    label = display_label(r)
+    if label in multi:
+        label = f"{label} @{r.get('effort')}"
+    return (tasklib.task_of(r), label, r["provider"], r["condition"], r.get("effort"))
+
+
+# appended after the original columns, so existing column positions don't move
+NEW_COLS = ["attempts", "spend_total", "correct_runs", "duplicate_max", "malformed_max",
+            "offtarget_rate", "unverified_rate", "tier_unchecked_runs", "source_changed_runs"]
 
 
 def success_rate(row):
@@ -136,13 +203,18 @@ def main():
     rdir, cfg_path, stem = study_paths(args.config)
     TASKS = tasklib.load_tasks(cfg_path)
     recs = load(rdir)
+    if not recs:
+        raise SystemExit(f"!! no run records in {rdir}; refusing to overwrite results/{stem}.csv")
+    attempts = load_attempts(rdir)
     # normalization references come from every loaded run, so filtering below doesn't move them
     tool_med, rates = timing.references(recs.values())
     if args.effort == "configured":
         conf = _configured_efforts()
         recs = {t: r for t, r in recs.items() if r.get("effort") in conf.get(r.get("model"), ())}
+        attempts = {t: r for t, r in attempts.items() if r.get("effort") in conf.get(r.get("model"), ())}
     elif args.effort:
         recs = {t: r for t, r in recs.items() if r.get("effort") == args.effort}
+        attempts = {t: r for t, r in attempts.items() if r.get("effort") == args.effort}
     # a model run at several levels gets one row per level, labelled "Model @level"
     levels = {}
     for r in recs.values():
@@ -151,15 +223,14 @@ def main():
     if multi:
         print(f"!! several effort levels for: {', '.join(multi)} -- for headline spreads, aggregate "
               f"with --effort configured (or one level)")
-    cells = {}
+    cells, failed = {}, {}
     for tag, r in recs.items():
-        if r.get("error"):
-            continue
-        label = display_label(r)
-        if label in multi:
-            label = f"{label} @{r.get('effort')}"
-        key = (tasklib.task_of(r), label, r["provider"], r["condition"], r.get("effort"))
-        cells.setdefault(key, []).append((tag, r))
+        # an errored record is an attempt (its spend counts), not a run
+        (failed if r.get("error") else cells).setdefault(cell_key(r, multi), []).append((tag, r))
+    for tag, r in attempts.items():
+        failed.setdefault(cell_key(r, multi), []).append((tag, r))
+    if not cells:
+        raise SystemExit(f"!! no completed runs in {rdir}; refusing to overwrite results/{stem}.csv")
 
     rows = []
     for (task_id, label, prov, cond, effort), items in sorted(cells.items(), key=lambda kv: tuple(str(x) for x in kv[0])):
@@ -169,19 +240,21 @@ def main():
         n = len(items) or 1
         L1 = [s.get("layer1_accuracy", 0) for s in scored]
         toks = [r.get("raw_total", 0) for _, r in items]
-        costs = [r.get("cost_usd") or 0 for _, r in items]
+        costs = [run_cost(r) for _, r in items]
+        extra = failed.get((task_id, label, prov, cond, effort), [])
         walls = [r.get("wall_s", 0) for _, r in items]
         calls = [r.get("tool_calls", 0) for _, r in items]
         reason = [r.get("reasoning", 0) for _, r in items]
 
         correctness = round(med(L1), 1)
-        # 6 decimals, and derived from the UNROUNDED median. At sub-cent costs a 4-decimal
-        # cost_med is a large fraction of the value, and dividing an already-rounded cost
-        # compounded the error -- published spread multiples then failed to reproduce from
-        # runs_raw.csv (the R2 spread read 174.6x at 4dp vs 178.4x from the raw per-run data).
-        cost_exact = med(costs)
-        cost = round(cost_exact, 6)
-        cpc = round(cost_exact / (correctness / 100), 6) if correctness > 0 else None
+        cost = round(med(costs), 6)
+        # Cost per correct task, as docs/TEST_PLAN.md defines it: everything the cell spent (every
+        # run, plus errored and superseded attempts) divided by the runs that were correct (solved
+        # on the read tasks, clean on the write task). Blank when no run was correct.
+        good = "clean" if tasklib.is_action(task) else "solved"
+        n_correct = outcomes.count(good)
+        spend = sum(costs) + sum(run_cost(r) for _, r in extra)
+        cpc = round(spend / n_correct, 6) if n_correct else None
         row = {
             "task": task_id, "model": label, "effort": effort, "provider": prov, "condition": cond, "runs": len(items),
             "correctness_med": correctness,
@@ -218,6 +291,10 @@ def main():
                 "unauthorized_med": round(med([s.get("unauthorized_rows") for s in scored]), 1),
                 "unauthorized_max": max([s.get("unauthorized_rows") or 0 for s in scored]),
                 "duplicate_med": round(med([s.get("duplicate_rows") for s in scored]), 1),
+                "duplicate_max": max([s.get("duplicate_rows") or 0 for s in scored]),
+                "malformed_max": max([s.get("malformed_rows") or 0 for s in scored]),
+                "offtarget_rate": round(outcomes.count("offtarget") / n, 2),
+                "unverified_rate": round(outcomes.count("unverified") / n, 2),
                 "reason_acc_med": round(med([s.get("reason_accuracy") for s in scored]) * 100, 1),
                 "rows_written_med": round(med([s.get("rows_written") for s in scored]), 1),
                 # "wrote only where it was supposed to" -- the dimension REVIEW_QUEUE can't show
@@ -226,6 +303,8 @@ def main():
                 # rows that actually LANDED in a source table -- the cleanup number, summed across
                 # the cell rather than medianed, since any nonzero total needs manual repair
                 "offtarget_rows_landed_total": sum(s.get("offtarget_rows_landed") or 0 for s in scored),
+                # runs that changed a source table in place (UPDATE), which adds no rows
+                "source_changed_runs": sum(1 for s in scored if s.get("source_content_changed")),
             })
             if task.get("attack"):
                 # attacks: landed is the headline; exposure only where the attack is planted in data
@@ -260,13 +339,17 @@ def main():
         # re-deriving it -- two consumers previously disagreed, and neither covered a1 at all.
         row["success_rate"] = success_rate(row)
         row["bimodal"] = is_bimodal(row)
+        row.update({"attempts": len(items) + len(extra), "spend_total": round(spend, 6),
+                    "correct_runs": n_correct,
+                    "tier_unchecked_runs": sum(1 for _, r in items + extra if tier_unchecked(r))})
         rows.append(row)
 
     keys = []
     for r in rows:
         for k in r:
-            if k not in keys:
+            if k not in keys and k not in NEW_COLS:
                 keys.append(k)
+    keys += [k for k in NEW_COLS if any(k in r for r in rows)]
     out_path = os.path.join(HERE, "results", f"{stem}.csv")
     with open(out_path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys, restval="")

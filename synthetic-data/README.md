@@ -13,7 +13,13 @@ single lookup.
 | `warehouse_telemetry_events.csv` | Cloud warehouse | 21,003 | Product usage / telemetry |
 | `itsm_companies.csv` | ITSM | 1,200 | Company records |
 | `itsm_incidents.csv` | ITSM | 6,865 | Support incidents |
-| `golden_result.csv` | — | 50 | Frozen expected answer (the scoring target) |
+
+The answer keys the scorer uses are in `config/`, not here: `config/golden_result.csv` (R1, 50
+rows), `config/golden_result_r2.csv` (R2, 44) and `config/golden_action_a1.csv` (A1, 21).
+`make_goldens.py` rebuilds them from the CSVs above and checks R1 matches exactly.
+`legacy/golden_result_v1.csv` is an earlier copy of the R1 key, kept for provenance only. It
+records eligibility as True/False and reasons as free text, which the current scorer does not
+read, so don't score against it.
 
 The golden set derives from a health-score formula (`100 + sla_bonus - usage_pen -
 renewal_pen - urgent_pen`; bands: <40 CRITICAL, <60 AT_RISK, <80 MONITOR, >=80 HEALTHY) and

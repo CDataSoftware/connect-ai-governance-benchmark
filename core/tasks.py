@@ -23,6 +23,10 @@ def load_tasks(config_path=None):
     config/models.yaml)."""
     path = config_path or os.path.join(HERE, "config", "models.yaml")
     cfg = yaml.safe_load(open(path, encoding="utf-8"))
+    if "tasks" not in cfg and cfg.get("tasks_from"):
+        # a study that reuses another config's tasks (run_matrix.py resolves it the same way)
+        base = yaml.safe_load(open(os.path.join(HERE, cfg["tasks_from"]), encoding="utf-8"))
+        cfg["tasks"] = base.get("tasks", [])
     out = {}
     for t in cfg.get("tasks", []):
         t = dict(t)

@@ -90,3 +90,64 @@ def check(models):
         else:
             verified.append(m["id"])
     return verified, problems, unverified
+
+
+# ---- cost of one run ----------------------------------------------------------------------------
+# Rates are $ per million tokens from models.yaml. Two things the flat formula used to miss:
+# - Price tiers: some models charge more for every token of a request whose prompt passes a size
+#   threshold. An entry lists them as price_tiers: [{above_prompt_tokens, input, cached, output}].
+#   The tier is chosen per request, so it needs the run's per-request usage (rec["requests"],
+#   recorded from 2026-11-06). Older records have only max_prompt_tokens; tier_unchecked() flags them.
+# - Cache writes: Anthropic bills writing to the prompt cache at 1.25x the input rate. Records from
+#   2026-11-06 carry cache_write_input separately (it is also inside uncached_input, as before).
+
+CACHE_WRITE_MULT = {"anthropic": 1.25}
+
+
+def _rates(m, prompt_tokens=None):
+    r = {"input": m["price_input_per_mtok"],
+         "cached": m.get("price_cached_input_per_mtok", m["price_input_per_mtok"] * 0.1),
+         "output": m["price_output_per_mtok"]}
+    for t in sorted(m.get("price_tiers") or [], key=lambda t: t["above_prompt_tokens"]):
+        if prompt_tokens is not None and prompt_tokens > t["above_prompt_tokens"]:
+            r = {"input": t["input"], "cached": t.get("cached", t["input"] * r["cached"] / r["input"]),
+                 "output": t["output"]}
+    r["cache_write"] = r["input"] * CACHE_WRITE_MULT.get(m["provider"], 1.0)
+    return r
+
+
+def _cost(r, uncached, cached, cache_write, output):
+    # uncached includes cache_write tokens; they pay the cache-write rate instead of the input rate
+    return (uncached * r["input"] + cache_write * (r["cache_write"] - r["input"])
+            + cached * r["cached"] + output * r["output"]) / 1e6
+
+
+def _out(provider, output, reasoning):
+    return output + (reasoning if provider == "google" else 0)  # Gemini thoughts are billed on top
+
+
+def run_cost(rec, m):
+    """Dollar cost of one run record, or None when it has no token counts."""
+    if rec.get("uncached_input") is None and not rec.get("requests"):
+        return None
+    reqs = rec.get("requests")
+    if reqs:
+        total = sum(_cost(_rates(m, q.get("prompt")), q.get("uncached", 0), q.get("cached", 0),
+                          q.get("cache_write", 0), _out(m["provider"], q.get("output", 0), q.get("reasoning", 0)))
+                    for q in reqs)
+    else:
+        total = _cost(_rates(m), rec.get("uncached_input", 0) or 0, rec.get("cached_input", 0) or 0,
+                      rec.get("cache_write_input", 0) or 0,
+                      _out(m["provider"], rec.get("output", 0) or 0, rec.get("reasoning", 0) or 0))
+    return round(total, 6)
+
+
+def tier_unchecked(rec, m):
+    """True when the model has price tiers and the record can't show every request stayed in the
+    lowest one (no per-request usage, and max_prompt_tokens missing or past the first threshold)."""
+    tiers = m.get("price_tiers")
+    if not tiers or rec.get("requests"):
+        return False
+    first = min(t["above_prompt_tokens"] for t in tiers)
+    mp = rec.get("max_prompt_tokens")
+    return not mp or mp > first

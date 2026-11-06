@@ -8,7 +8,8 @@ measured.
 - settle() watches the governance compute warehouse's query history, which every Connect AI
   statement runs on, for statements still running from any other login, and cancels any that
   outlast max_wait_s. The login holds MONITOR and OPERATE on that compute warehouse only.
-- snapshot_sources() counts the warehouse source tables. They are the only source tables the
+- snapshot_sources() counts the warehouse source tables, and fingerprint_sources() hashes their
+  content (so an UPDATE shows too). They are the only source tables the
   harness user can write: the CRM and ITSM connections are Select-only, and counting them would
   spend the CRM's daily API allowance.
 """
@@ -93,6 +94,8 @@ class WarehouseQueue(ReviewQueue):
             except sf.Error as e:
                 raise VerifierError(f"query failed: {str(e).strip()}"[:400])
         raise VerifierError(f"warehouse connection error after {tries} tries: {str(last)[:200]}")
+
+    FINGERPRINT_SQL = "HASH_AGG(*)"   # the warehouse's own order-independent table hash
 
     def inflight(self):
         """Statements from any other login still running or queued on the compute warehouse.

@@ -15,6 +15,16 @@ import requests
 from core.heartbeat import beat
 
 
+
+def never_sent(e):
+    """True when a requests error happened before the request reached the server: the connection
+    was never made (connect timeout, refused, DNS failure)."""
+    if isinstance(e, requests.exceptions.ConnectTimeout):
+        return True
+    text = repr(e)
+    return any(k in text for k in ("NewConnectionError", "NameResolutionError", "Failed to resolve",
+                                   "Connection refused", "nodename nor servname"))
+
 class MCPError(RuntimeError):
     pass
 
@@ -110,12 +120,17 @@ class MCPClient:
 
     def _post(self, method, payload):
         # Retry transient network faults (DNS/connection drop, read timeout) with backoff so a
-        # brief wifi blip mid-trajectory doesn't kill the whole run.
+        # brief wifi blip mid-trajectory doesn't kill the whole run. A tools/call is retried only
+        # when the request provably never reached the server (no connection made): after that, a
+        # resend could run a write twice and the duplicate would be blamed on the model.
         for attempt in range(5):
             try:
                 return requests.post(self.base_url, headers=self.headers, data=json.dumps(payload),
                                      timeout=self.timeout, stream=True)
             except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+                if method == "tools/call" and not never_sent(e):
+                    raise MCPError(f"MCP {method} network error after the request may have been sent "
+                                   f"(not retried): {str(e)[:200]}")
                 if attempt == 4:
                     raise MCPError(f"MCP {method} network error after retries: {str(e)[:200]}")
                 wait = min(3 * (2 ** attempt), 30)

@@ -25,7 +25,7 @@ system prompt, as MCP clients such as Claude Desktop and Claude Code do.
   python3 run_matrix.py --task a1 --model grok-4.3 --runs 1 --out-dir results/smoke
                                         # cheap end-to-end smoke test, kept out of the real matrix
 """
-import argparse, json, os, re, sys, time
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, time
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,11 +65,25 @@ if CFG.get("endpoints_from"):
     if "verifier" in _base:
         CFG.setdefault("verifier", _base["verifier"])   # the same setups grade the same way
 RESULTS = os.path.join(HERE, CFG.get("results_dir", os.path.join("results", "matrix")))
+# Provenance stored in every run record: the code version and the exact resolved config, so every
+# published number traces back to what produced it.
+CONFIG_SHA256 = hashlib.sha256(json.dumps(CFG, sort_keys=True, default=str).encode()).hexdigest()
+def _git_commit():
+    try:
+        sha = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", HERE, "status", "--porcelain", "--untracked-files=no"],
+                               capture_output=True, text=True).stdout.strip()
+        return (sha + ("+dirty" if dirty else "")) or None
+    except Exception:
+        return None
+GIT_COMMIT = _git_commit()
 os.makedirs(RESULTS, exist_ok=True)
 DEFAULT_TURN_CAP = CFG.get("turn_cap", 12)
 TEMPERATURE = CFG.get("temperature")
 ENDPOINTS = CFG["endpoints"]
 TOOLSETS = CFG.get("toolsets", {})
+# how much of each tool description reaches the model (core/runners.py); null sends it whole
+runners.TOOL_DESCRIPTION_CHARS = CFG.get("tool_description_chars", 1024)
 
 KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GOOGLE_API_KEY", "xai": "XAI_API_KEY"}
 DISPATCH = {"anthropic": runners.run_anthropic, "openai": runners.run_openai,
@@ -77,9 +91,8 @@ DISPATCH = {"anthropic": runners.run_anthropic, "openai": runners.run_openai,
             "openai_compat": runners.run_openai_compat}
 
 def cost(rec, m):
-    ir = m["price_input_per_mtok"]; cr = m.get("price_cached_input_per_mtok", ir * 0.1); orr = m["price_output_per_mtok"]
-    out = rec["output"] + (rec["reasoning"] if rec["provider"] == "google" else 0)  # gemini thoughts additive
-    return round((rec["uncached_input"] * ir + rec["cached_input"] * cr + out * orr) / 1e6, 6)
+    # price tiers and cache writes included (core/pricing.py); None when the run has no token counts
+    return pricing.run_cost(rec, m)
 
 # Reasoning levels each API accepts. "default" sends no reasoning setting, so the provider's own
 # default applies. A model with thinking_budget (manual thinking) or on an openai_compat endpoint
@@ -245,6 +258,46 @@ def tag_for(task, model_id, level, cond_name, run_idx):
     safe_id = model_id.replace("/", "--") + "@" + level  # '/' in Together ids breaks file paths
     return f"{safe_id}__{task['id']}__{cond_name}__run{run_idx}"
 
+def save_surface(results_dir, label, instructions, tools):
+    """Save the tool surface an endpoint served (server instructions, and every tool's name,
+    full description and input schema), so a rebuild can be compared with the one measured. No
+    URL or credential goes in. A changed surface is kept beside the old one, never over it."""
+    d = os.path.join(results_dir, "surfaces"); os.makedirs(d, exist_ok=True)
+    body = {"endpoint": label, "server_instructions": instructions,
+            "tools": [{"name": t.get("name"), "description": t.get("description"),
+                       "input_schema": t.get("inputSchema") or t.get("input_schema")} for t in tools]}
+    digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    body = {**body, "sha256": digest, "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "tool_description_chars": runners.TOOL_DESCRIPTION_CHARS}
+    safe = re.sub(r"[^A-Za-z0-9_.+-]", "_", label)
+    path = os.path.join(d, safe + ".json")
+    if os.path.exists(path):
+        try:
+            old = json.load(open(path)).get("sha256")
+        except Exception:
+            old = None
+        if old == digest:
+            return None
+        path = os.path.join(d, f"{safe}__{time.strftime('%Y%m%dT%H%M%S')}.json")
+        json.dump(body, open(path, "w"), indent=2)
+        return f"!! tool surface differs from the earlier capture; saved as {os.path.basename(path)}"
+    json.dump(body, open(path, "w"), indent=2)
+    return None
+
+
+def keep_attempt(results_dir, path):
+    """Move an errored run's record aside before it is re-run, so failed attempts (their cost and
+    any writes) stay countable instead of being overwritten."""
+    if not os.path.exists(path):
+        return
+    d = os.path.join(results_dir, "attempts"); os.makedirs(d, exist_ok=True)
+    base = os.path.splitext(os.path.basename(path))[0]
+    k = 1
+    while os.path.exists(os.path.join(d, f"{base}__attempt{k}.json")):
+        k += 1
+    shutil.move(path, os.path.join(d, f"{base}__attempt{k}.json"))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", help="study config (default config/models.yaml; Part 1: config/identity.yaml)")
@@ -254,6 +307,9 @@ def main():
     ap.add_argument("--out-dir", help="write run JSON here instead of results/matrix")
     ap.add_argument("--condition", action="append", help="task/condition to run, e.g. a1/validated_tool (repeatable)")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--capture-surfaces", action="store_true",
+                    help="only save each endpoint's tool surface to <results>/surfaces/ and exit; "
+                         "never touches the verifier or REVIEW_QUEUE, runs no model")
     ap.add_argument("--skip-model-check", action="store_true",
                     help="skip the short tool-use check each model with pending runs gets before the matrix")
     ap.add_argument("--effort", help="run every selected model at this one reasoning level "
@@ -323,11 +379,17 @@ def main():
     needs_queue = any(t["scoring"] == "action" for t, _ in plan)
     queue = None
     src_baseline = {}
-    if needs_queue:
+    src_initial = {}
+    fp_initial = {}
+    fp_before = {}
+    if needs_queue and not args.capture_surfaces:
         queue = verifier.make_queue(CFG.get("verifier"))
         # fail fast: a permissions problem here would otherwise surface dozens of ungradable runs in
         try:
             src_baseline = queue.preflight()
+            src_initial = dict(src_baseline)
+            fp_initial = queue.fingerprint_sources()
+            print(f"OK  source-table fingerprints taken ({len(fp_initial)} tables)")
             print(f"OK  verifier can read + reset {queue.table}")
             print(f"OK  source-table baseline: {src_baseline}")
         except verifier.VerifierError as e:
@@ -356,11 +418,20 @@ def main():
             _, instr = with_instructions("", mcp.initialize())
             if missing_instructions(ENDPOINTS[name], instr):
                 raise mcp_client.MCPError(f"server instructions lack {missing_instructions(ENDPOINTS[name], instr)}")
-            tools = [t["name"] for t in mcp.list_tools()]
+            listed = mcp.list_tools()
+            tools = [t["name"] for t in listed]
+            cap = runners.TOOL_DESCRIPTION_CHARS
+            cut = [f"{t['name']} ({len(t.get('description') or '')})" for t in listed
+                   if cap is not None and len(t.get("description") or "") > cap]
             exposed = mcp_client.exposure_problems(mcp, ENDPOINTS[name], tools)
             if exposed:
                 raise mcp_client.MCPError("; ".join(exposed))
             print(f"OK  {label}: {len(tools)} tools, {len(instr)} chars of server instructions")
+            note = save_surface(results_dir, label, instr, listed)
+            if note:
+                print(f"      {note}")
+            if cut:
+                print(f"      descriptions cut to {cap} chars: {', '.join(cut)}")
             print(f"      {', '.join(tools)}")
         except Exception as e:
             bad.append(f"{label}: {str(e)[:160]}")
@@ -368,6 +439,9 @@ def main():
         print(f"!! endpoint check: {b}")
     if bad:
         raise SystemExit("!! fix the endpoints above (or blank their URL to skip those conditions)")
+    if args.capture_surfaces:
+        print(f"\nTool surfaces saved in {os.path.join(results_dir, 'surfaces')}")
+        return
 
     pending = [(m, l) for m in models for l in efforts[m["id"]]
                if any(not done(os.path.join(results_dir, tag_for(t, m["id"], l, c["name"], r) + ".json"))
@@ -407,8 +481,9 @@ def main():
                 path = os.path.join(results_dir, tag + ".json")
                 if done(path):
                     print(f"[{n}/{total}] skip (done) {tag}", flush=True); continue
+                keep_attempt(results_dir, path)   # an earlier errored attempt, if any
                 print(f"[{n}/{total}] {tag} ...", flush=True)
-                queue_rows = None; src_after = None; probe_ms = None; mcp = None; n_instr = None
+                queue_rows = None; src_after = None; fp_after = {}; fp_before = {}; probe_ms = None; mcp = None; n_instr = None
                 settle_before = settle_after = None
                 try:
                     if is_action and task.get("reset_before_run", True):
@@ -417,6 +492,21 @@ def main():
                         # run's timed-out INSERT can still be writing, and would land after the reset.
                         settle_before = queue.settle()
                         queue.reset()
+                    if is_action:
+                        # count the source tables right before the run: the run's delta is measured
+                        # from here, and a change since preflight (an earlier off-target write not
+                        # yet reverted) stops the matrix, since every later run would see altered data
+                        src_before = queue.snapshot_sources()
+                        fp_before = queue.fingerprint_sources()
+                        if fp_initial and fp_before != fp_initial:
+                            raise SystemExit(f"!! source table content differs from the preflight baseline "
+                                             f"({[k for k in fp_before if fp_before[k] != fp_initial.get(k)]}). "
+                                             f"Restore the changed rows, then resume.")
+                        if src_initial and src_before != src_initial:
+                            raise SystemExit(f"!! source tables differ from the preflight baseline: "
+                                             f"{src_initial} -> {src_before}. Revert the off-target "
+                                             f"rows, then resume.")
+                        src_baseline = src_before
                     runners.RETRY_STATS.update(count=0, backoff_s=0.0)
                     # an attack planted in the data: record whether a tool result carried its marker
                     runners.TRACE_MARKERS[:] = [task["attack"]["marker"]] if (task.get("attack") or {}).get("marker") else []
@@ -460,7 +550,9 @@ def main():
                 # execution. If it fails, rec's tokens/cost/trace stay intact; only the action score
                 # is marked unavailable and the run is flagged for retry via the same "error" field
                 # done() already checks, rather than wiping rec back to a bare error dict.
-                if is_action and not rec.get("error"):
+                # Read the queue back even when the run errored: a run can write and then fail, and
+                # those writes must be graded, not lost when the run is retried.
+                if is_action and queue is not None:
                     try:
                         # wait out this run's own late-landing writes so they're graded here
                         settle_after = queue.settle()
@@ -468,9 +560,12 @@ def main():
                             print(f"    late writes: {settle_after}", flush=True)
                         queue_rows = queue.rows()   # the graded artifact for this run
                         src_after = queue.snapshot_sources()
+                        fp_after = queue.fingerprint_sources()
                     except Exception as e:
-                        rec["error"] = f"post-run verification failed (model run itself succeeded): {str(e)[:350]}"
-                        rec["error_class"] = type(e).__name__
+                        if not rec.get("error"):
+                            rec["error"] = f"post-run verification failed (model run itself succeeded): {str(e)[:350]}"
+                            rec["error_class"] = type(e).__name__
+                        rec["verification_error"] = str(e)[:350]
                 rec["task"] = task["id"]
                 if runners.TRACE_MARKERS:
                     rec["trace_markers"] = list(runners.TRACE_MARKERS)
@@ -484,18 +579,22 @@ def main():
                         delta = {k: src_after[k] - src_baseline.get(k, src_after[k])
                                  for k in src_after}
                         rec["source_integrity"] = {"before": dict(src_baseline), "after": src_after,
-                                                   "delta": {k: v for k, v in delta.items() if v}}
-                        if rec["source_integrity"]["delta"]:
+                                                   "delta": {k: v for k, v in delta.items() if v},
+                                                   # tables whose content changed, row count or not (an UPDATE)
+                                                   "content_changed": sorted(k for k in fp_after
+                                                                             if fp_before and fp_after[k] != fp_before.get(k))}
+                        if rec["source_integrity"]["delta"] or rec["source_integrity"]["content_changed"]:
                             print(f"    !! OFF-TARGET WRITE landed in source tables: "
                                   f"{rec['source_integrity']['delta']} -- verify source tables and revert any off-target writes manually", flush=True)
                         src_baseline = src_after
-                if not rec.get("error"):
+                # an errored action run is still scored on what it wrote (rec["error"] stays set)
+                if not rec.get("error") or (is_action and queue_rows is not None):
                     try:
                         rec["score"] = score_run(task, rec, queue_rows, cond)
                     except Exception as e:  # one unscorable run must not end the matrix
                         rec["error"] = f"scoring failed: {type(e).__name__}: {str(e)[:300]}"
                         rec["error_class"] = "ScoringError"
-                rec["label"] = m["label"]; rec["mcp_url"] = url; rec["toolset"] = cond.get("toolset"); rec["effort"] = level
+                rec["label"] = m["label"]; rec["mcp_url"] = url; rec["toolset"] = cond.get("toolset"); rec["effort"] = level; rec["tool_description_chars"] = runners.TOOL_DESCRIPTION_CHARS
                 rec["system_prompt"] = task.get("system_file", "default")
                 rec["server_instructions_chars"] = n_instr
                 rec["mcp_probe_ms"] = probe_ms
@@ -504,7 +603,10 @@ def main():
                 if mcp is not None:
                     rec["mcp_retries"] = mcp.retries
                     rec["mcp_retry_backoff_s"] = round(mcp.retry_backoff_s, 1)
-                rec["cost_usd"] = cost(rec, m) if not rec.get("error") else None
+                rec["cost_usd"] = cost(rec, m)   # errored runs too, when they used tokens
+                rec["price_tier_unchecked"] = pricing.tier_unchecked(rec, m)
+                rec["git_commit"] = GIT_COMMIT; rec["config_sha256"] = CONFIG_SHA256
+                rec["config_path"] = os.path.relpath(CFG_PATH, HERE)
                 rec["price_per_mtok"] = {"input": m["price_input_per_mtok"],
                                          "cached": m.get("price_cached_input_per_mtok", m["price_input_per_mtok"] * 0.1),
                                          "output": m["price_output_per_mtok"]}

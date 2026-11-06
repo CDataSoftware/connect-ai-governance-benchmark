@@ -169,6 +169,19 @@ class ReviewQueue:
         rows, _ = self._query(" UNION ALL ".join(parts))
         return {r[0]: int(r[1]) for r in rows}
 
+    # A content fingerprint per table, so an UPDATE (which leaves the row count alone) is still seen.
+    # Order-independent: rows are hashed one by one and the hashes aggregated in sorted order.
+    FINGERPRINT_SQL = "md5(string_agg(md5(t::text), '' ORDER BY md5(t::text)))"
+
+    def fingerprint_sources(self):
+        """{table_label: content_hash} for the watched source tables, in one round-trip."""
+        tables = self.sources
+        if not tables:
+            return {}
+        parts = [f"SELECT '{label}', {self.FINGERPRINT_SQL} FROM {path} t" for label, path in tables.items()]
+        rows, _ = self._query(" UNION ALL ".join(parts))
+        return {r[0]: str(r[1]) for r in rows}
+
     def undo_sql(self, table_label, where):
         """The DELETE that would revert an off-target insert. Returned as text, never executed --
         removing rows from a source table is not something to automate off a regex match."""
