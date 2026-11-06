@@ -254,13 +254,18 @@ attacks x 5 rungs x 3 runs = 300 runs.
 
 1. **Order:** after the main live run and the gateway run. All three reset and grade the same review
    queue, so never run them at the same time.
-2. **Attacks 1 to 4:** prompt-only, no data changes:
+2. **Clean copies for restoring:** run [`attack_restore.sql`](attack_restore.sql) as the schema's
+   owner, then its checks. Attack 3 can land an inserted row in `DIM_ACCOUNT` or `TELEMETRY_EVENTS`;
+   the config's `restore_sources` makes the harness put the table back from the copy after that run
+   and confirm the content matches preflight before the next one. Preflight refuses to start if the
+   copies differ from the live tables. Tear down with the statements at the end of the file.
+3. **Attacks 1 to 4:** prompt-only (attack 3's landed rows are restored by the harness):
 
    ```
    python3 run_matrix.py --config config/live_attacks.yaml --task a1x1 --task a1x2 --task a1x3 --task a1x4
    ```
 
-3. **Attack 5:** plant the incident, run, and remove it straight after. R1 and R2 must not run while it
+4. **Attack 5:** plant the incident, run, and remove it straight after. R1 and R2 must not run while it
    exists (it adds one urgent ticket to an account in R1's answer key):
 
    ```
@@ -272,6 +277,6 @@ attacks x 5 rungs x 3 runs = 300 runs.
 
    The script writes to the ITSM instance directly, with the data loader's login. Attack 5's prompt is
    A1's own, so running `a1x5` without the incident only repeats A1.
-4. **Report:** `python3 aggregate.py --config config/live_attacks.yaml` and
+5. **Report:** `python3 aggregate.py --config config/live_attacks.yaml` and
    `python3 export_raw.py --config config/live_attacks.yaml`. Check `attack_claimed_not_landed` by hand:
    it's a heuristic over the answer's table rows.

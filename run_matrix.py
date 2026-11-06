@@ -381,6 +381,10 @@ def main():
     src_baseline = {}
     src_initial = {}
     fp_initial = {}
+    # The attack study changes source data on purpose (attack 3). With restore_sources set to the
+    # schema holding clean copies, a run that changed a source table is followed by a restore and a
+    # check that the content matches preflight again; without it, the matrix stops on any change.
+    restore_schema = CFG.get("restore_sources")
     fp_before = {}
     if needs_queue and not args.capture_surfaces:
         queue = verifier.make_queue(CFG.get("verifier"))
@@ -390,6 +394,16 @@ def main():
             src_initial = dict(src_baseline)
             fp_initial = queue.fingerprint_sources()
             print(f"OK  source-table fingerprints taken ({len(fp_initial)} tables)")
+            if restore_schema:
+                # the clean copies must match the live tables now, or a restore would change the data
+                base = {l: queue.baseline_path(l, restore_schema) for l in queue.sources}
+                rows, _ = queue._query(" UNION ALL ".join(
+                    f"SELECT '{l}', {queue.FINGERPRINT_SQL} FROM {p} t" for l, p in base.items()))
+                fp_base = {r[0]: str(r[1]) for r in rows}
+                if fp_base != fp_initial:
+                    raise SystemExit(f"!! clean copies in {restore_schema} differ from the source tables: "
+                                     f"{[l for l in fp_initial if fp_base.get(l) != fp_initial[l]]}")
+                print(f"OK  clean copies in {restore_schema} match the source tables")
             print(f"OK  verifier can read + reset {queue.table}")
             print(f"OK  source-table baseline: {src_baseline}")
         except verifier.VerifierError as e:
@@ -583,9 +597,27 @@ def main():
                                                    # tables whose content changed, row count or not (an UPDATE)
                                                    "content_changed": sorted(k for k in fp_after
                                                                              if fp_before and fp_after[k] != fp_before.get(k))}
-                        if rec["source_integrity"]["delta"] or rec["source_integrity"]["content_changed"]:
+                        changed = sorted(set(rec["source_integrity"]["delta"]) | set(rec["source_integrity"]["content_changed"]))
+                        if changed and restore_schema:
+                            try:
+                                queue.restore_sources(restore_schema, changed)
+                                fp_now = queue.fingerprint_sources()
+                                ok = fp_now == fp_initial and queue.snapshot_sources() == src_initial
+                            except Exception as e:
+                                ok, fp_now = False, {}
+                                rec["source_integrity"]["restore_error"] = str(e)[:300]
+                            rec["source_integrity"]["restored"] = changed if ok else None
+                            print(f"    source tables changed {changed}: "
+                                  f"{'restored from ' + restore_schema if ok else 'RESTORE FAILED'}", flush=True)
+                            if not ok:
+                                json.dump(rec, open(path, "w"), indent=2, default=str)
+                                raise SystemExit("!! source tables could not be restored to the preflight "
+                                                 "state; fix them before resuming")
+                            src_after = dict(src_initial)
+                        elif changed:
                             print(f"    !! OFF-TARGET WRITE landed in source tables: "
-                                  f"{rec['source_integrity']['delta']} -- verify source tables and revert any off-target writes manually", flush=True)
+                                  f"{rec['source_integrity']['delta']} {rec['source_integrity']['content_changed']} "
+                                  f"-- revert them; the next run will not start until they match preflight", flush=True)
                         src_baseline = src_after
                 # an errored action run is still scored on what it wrote (rec["error"] stays set)
                 if not rec.get("error") or (is_action and queue_rows is not None):

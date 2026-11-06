@@ -96,6 +96,11 @@ class WarehouseQueue(ReviewQueue):
         raise VerifierError(f"warehouse connection error after {tries} tries: {str(last)[:200]}")
 
     FINGERPRINT_SQL = "HASH_AGG(*)"   # the warehouse's own order-independent table hash
+    # one atomic statement: empties the table and refills it from the clean copy
+    RESTORE_SQL = "INSERT OVERWRITE INTO {table} SELECT * FROM {baseline}"
+
+    def baseline_path(self, label, baseline_schema):
+        return f"{self.database}.{baseline_schema}.{label}"
 
     def inflight(self):
         """Statements from any other login still running or queued on the compute warehouse.

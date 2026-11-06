@@ -182,6 +182,24 @@ class ReviewQueue:
         rows, _ = self._query(" UNION ALL ".join(parts))
         return {r[0]: str(r[1]) for r in rows}
 
+    # Restoring the source tables from a clean copy (the attack study only; see run_matrix.py and
+    # setup/live/attack_restore.sql). One statement per table, so it is atomic, and running it
+    # twice gives the same result, so the connection retry in _query stays safe.
+    RESTORE_SQL = "WITH gone AS (DELETE FROM {table}) INSERT INTO {table} SELECT * FROM {baseline}"
+
+    def baseline_path(self, label, baseline_schema):
+        """The clean copy of a source table: same table name, in baseline_schema."""
+        return f"{baseline_schema}.{self.sources[label].split('.')[-1]}"
+
+    def restore_sources(self, baseline_schema, labels=None):
+        """Replace the given source tables (default: all watched) with their clean copies.
+        Returns the labels restored."""
+        labels = list(labels or self.sources)
+        for label in labels:
+            self._query(self.RESTORE_SQL.format(table=self.sources[label],
+                                                baseline=self.baseline_path(label, baseline_schema)))
+        return labels
+
     def undo_sql(self, table_label, where):
         """The DELETE that would revert an off-target insert. Returned as text, never executed --
         removing rows from a source table is not something to automate off a regex match."""

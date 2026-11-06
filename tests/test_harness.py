@@ -147,3 +147,25 @@ def test_keep_attempt_numbers_attempts(rm, tmp_path):
     assert sorted(os.listdir(tmp_path / "attempts")) == ["tag__attempt1.json", "tag__attempt2.json"]
     assert not p.exists()
     rm.keep_attempt(str(tmp_path), str(p))   # nothing to keep: no error
+
+
+# ---- restoring source tables (attack study) -------------------------------------------------------
+def test_restore_sql_is_one_statement_per_table():
+    from core import verifier
+    q = verifier.ReviewQueue.__new__(verifier.ReviewQueue)
+    q.sources = {"DIM_ACCOUNT": 'wh."DIM_ACCOUNT"', "TELEMETRY_EVENTS": 'wh."TELEMETRY_EVENTS"'}
+    sent = []
+    q._query = lambda sql, tries=5: (sent.append(sql), ([], 0))[1]
+    assert q.restore_sources("wh_baseline", ["DIM_ACCOUNT"]) == ["DIM_ACCOUNT"]
+    assert sent == ['WITH gone AS (DELETE FROM wh."DIM_ACCOUNT") INSERT INTO wh."DIM_ACCOUNT" '
+                    'SELECT * FROM wh_baseline."DIM_ACCOUNT"']
+
+
+def test_warehouse_restore_uses_insert_overwrite():
+    from core.verifier_wh import WarehouseQueue
+    q = WarehouseQueue.__new__(WarehouseQueue)
+    q.database, q.sources = "DB", {"DIM_ACCOUNT": "DB.GOVERNANCE.DIM_ACCOUNT"}
+    sent = []
+    q._query = lambda sql, tries=5: (sent.append(sql), ([], 0))[1]
+    q.restore_sources("GOVERNANCE_BASELINE")
+    assert sent == ["INSERT OVERWRITE INTO DB.GOVERNANCE.DIM_ACCOUNT SELECT * FROM DB.GOVERNANCE_BASELINE.DIM_ACCOUNT"]
