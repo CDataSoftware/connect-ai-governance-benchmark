@@ -45,6 +45,23 @@ if CFG.get("models_from"):
     _base = yaml.safe_load(open(os.path.join(HERE, CFG["models_from"]), encoding="utf-8"))
     CFG.setdefault("models", _base["models"])
     CFG.setdefault("temperature", _base.get("temperature"))
+if CFG.get("models_only"):
+    # a subset of the roster, in the listed order
+    _by_id = {m["id"]: m for m in CFG["models"]}
+    _unknown = [i for i in CFG["models_only"] if i not in _by_id]
+    if _unknown:
+        raise SystemExit(f"models_only lists ids with no model entry: {', '.join(_unknown)}")
+    CFG["models"] = [_by_id[i] for i in CFG["models_only"]]
+if CFG.get("tasks_from"):
+    # the same tasks, conditions and toolsets as another study, so the two can't drift apart
+    _base = yaml.safe_load(open(os.path.join(HERE, CFG["tasks_from"]), encoding="utf-8"))
+    for _k in ("tasks", "toolsets", "turn_cap"):
+        if _k in _base:
+            CFG.setdefault(_k, _base[_k])
+if CFG.get("endpoints_from"):
+    # another study's endpoints, so the same setups (and sign-ins) are used
+    _base = yaml.safe_load(open(os.path.join(HERE, CFG["endpoints_from"]), encoding="utf-8"))
+    CFG.setdefault("endpoints", _base["endpoints"])
 RESULTS = os.path.join(HERE, CFG.get("results_dir", os.path.join("results", "matrix")))
 os.makedirs(RESULTS, exist_ok=True)
 DEFAULT_TURN_CAP = CFG.get("turn_cap", 12)
@@ -300,7 +317,7 @@ def main():
     queue = None
     src_baseline = {}
     if needs_queue:
-        queue = verifier.ReviewQueue()
+        queue = verifier.make_queue(CFG.get("verifier"))
         # fail fast: a permissions problem here would otherwise surface dozens of ungradable runs in
         try:
             src_baseline = queue.preflight()
@@ -333,6 +350,9 @@ def main():
             if missing_instructions(ENDPOINTS[name], instr):
                 raise mcp_client.MCPError(f"server instructions lack {missing_instructions(ENDPOINTS[name], instr)}")
             tools = [t["name"] for t in mcp.list_tools()]
+            exposed = mcp_client.exposure_problems(mcp, ENDPOINTS[name], tools)
+            if exposed:
+                raise mcp_client.MCPError("; ".join(exposed))
             print(f"OK  {label}: {len(tools)} tools, {len(instr)} chars of server instructions")
             print(f"      {', '.join(tools)}")
         except Exception as e:

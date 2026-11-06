@@ -9,7 +9,7 @@ auth style:
 A condition can also name a toolset, sent to the endpoint as its `?ops=` allowlist, so that one
 Connect AI endpoint serves conditions that differ only in which tools the model sees.
 """
-import base64, json, os, time, uuid
+import base64, csv, json, os, time, uuid
 import requests
 
 from core.heartbeat import beat
@@ -44,6 +44,41 @@ def endpoint_url(ep, ops=None):
     if ops and "?" in url:
         raise MCPError(f"{ep['url_env']} already has a query string; the condition's toolset sets ?ops=")
     return f"{url}?ops={','.join(ops)}" if ops else url
+
+
+def _csv_rows(text):
+    """Data rows of a CSV tool result, dropping the header and the trailing 'Query ID' line."""
+    body = text.split("\nQuery ID:")[0]
+    lines = [l for l in body.replace("\r", "").split("\n") if l.strip()]
+    return list(csv.reader(lines[1:]))
+
+
+def exposure_problems(client, ep, tools):
+    """What an open endpoint exposes beyond its declared surface, as a list of problems (empty = ok).
+
+    An open endpoint shows whatever the harness user can reach. A connection added to the account
+    for other work, or derived views and virtual schemas made reachable, would let a low rung see
+    data or precomputed answers that belong to higher rungs, silently (in the first matrix, 149 of
+    375 open-access runs went looking for derived views). Endpoints opt in with `expect_catalogs:`.
+    """
+    expected = ep.get("expect_catalogs")
+    if not expected:
+        return []
+    problems = []
+    if "getCatalogs" in tools:
+        res = client.call_tool("getCatalogs", {})
+        if "error" in res:
+            return [f"getCatalogs failed: {MCPClient.result_text(res, 200)}"]
+        seen = {r[0] for r in _csv_rows(MCPClient.result_text(res, 50000)) if r}
+        if seen != set(expected):
+            extra, missing = sorted(seen - set(expected)), sorted(set(expected) - seen)
+            problems.append(f"catalogs differ from expect_catalogs: extra {extra}, missing {missing}")
+    if "getTables" in tools:
+        res = client.call_tool("getTables", {"catalogName": "CData", "schemaName": "DerivedViews"})
+        views = [r[0] for r in _csv_rows(MCPClient.result_text(res, 50000)) if r] if "error" not in res else []
+        if views:
+            problems.append(f"derived views visible: {views}")
+    return problems
 
 
 def connect(ep, timeout=90, ops=None):

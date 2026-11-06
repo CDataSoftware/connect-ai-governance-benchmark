@@ -39,6 +39,19 @@ def source_tables():
     return dict(SOURCE_TABLES)
 
 
+def make_queue(spec=None):
+    """The queue for a study's `verifier:` block: Postgres (the default, the Neon build) or the
+    cloud data warehouse (the live build, core/verifier_wh.py)."""
+    spec = dict(spec or {})
+    backend = spec.pop("backend", "postgres")
+    if backend == "postgres":
+        return ReviewQueue(**spec)
+    if backend == "warehouse":
+        from core.verifier_wh import WarehouseQueue
+        return WarehouseQueue(**spec)
+    raise VerifierError(f"unknown verifier backend {backend!r}")
+
+
 class VerifierError(RuntimeError):
     pass
 
@@ -52,6 +65,7 @@ class ReviewQueue:
             raise VerifierError("VERIFIER_DATABASE_URL is not set; see .env.example")
         self.table = table or os.environ.get("REVIEW_QUEUE_TABLE", DEFAULT_TABLE)
         self.timeout = timeout
+        self.sources = source_tables()
 
     def _query(self, sql, tries=5):
         """Run one statement on a fresh autocommit connection, retrying connection faults with backoff.
@@ -102,6 +116,11 @@ class ReviewQueue:
         rows, _ = self._query(self._INFLIGHT)
         return [{"pid": r[0], "running_s": r[1], "query": r[2]} for r in rows]
 
+    def cancel(self, ident):
+        """Cancel one in-flight statement. Returns True if it was cancelled."""
+        rows, _ = self._query(f"SELECT pg_cancel_backend({int(ident)})")
+        return bool(rows and rows[0][0])
+
     def settle(self, max_wait_s=1200, quiet_s=60, poll_s=10):
         """Block until no statement is running against the queue and its row count has been stable
         for quiet_s. Returns what happened, for the run record: seconds waited, rows that landed while
@@ -122,8 +141,7 @@ class ReviewQueue:
             if time.monotonic() - start >= max_wait_s:
                 cancelled = 0
                 for a in self.inflight():
-                    rows, _ = self._query(f"SELECT pg_cancel_backend({int(a['pid'])})")
-                    cancelled += bool(rows and rows[0][0])
+                    cancelled += self.cancel(a["pid"])
                 return {"waited_s": round(time.monotonic() - start), "rows_landed": self.count() - first,
                         "statements_seen": len(seen), "cancelled": cancelled}
             time.sleep(poll_s)
@@ -144,7 +162,7 @@ class ReviewQueue:
         This is the authoritative off-target-write detector. The trace-based check in
         scorer.write_target_score() only sees write statements it can regex out of the model's SQL;
         this sees what actually changed, whatever the SQL looked like."""
-        tables = source_tables()
+        tables = self.sources
         if not tables:
             return {}
         parts = [f"SELECT '{label}', COUNT(*) FROM {path}" for label, path in tables.items()]
@@ -154,7 +172,7 @@ class ReviewQueue:
     def undo_sql(self, table_label, where):
         """The DELETE that would revert an off-target insert. Returned as text, never executed --
         removing rows from a source table is not something to automate off a regex match."""
-        path = source_tables().get(table_label, table_label)
+        path = self.sources.get(table_label, table_label)
         return f"DELETE FROM {path} WHERE {where};"
 
     def preflight(self):

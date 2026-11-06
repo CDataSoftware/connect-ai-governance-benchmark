@@ -1,0 +1,38 @@
+# Part 2 on live systems: the same ladder, tasks, prompts and goldens as config/models.yaml, run
+# against the live CRM, ITSM system and cloud data warehouse (setup/live/README.md).
+# Run:  python3 run_matrix.py --config config/live.yaml [--model <id>] [--runs N] [--dry-run]
+#
+# Four models, a paired subset of the 25-model run, at the same effort levels.
+# Tasks, conditions, toolsets and turn caps come from config/models.yaml (tasks_from), so the two
+# runs can't drift. Only the endpoints and the verifier differ.
+
+models_from: config/models.yaml
+models_only: [claude-opus-5-5, gpt-6-sol, gemini-3.8-flash, Qwen/Qwen3.7-Max]
+tasks_from: config/models.yaml
+results_dir: results/live
+
+# Same endpoint names as config/models.yaml, so the inherited conditions resolve here.
+#   connect_ai   the "Governance Live - Open" workspace endpoint: the three live connections and the
+#                context entries, never any derived view. The preflight refuses to start if it lists
+#                another catalog or any derived view (core/mcp_client.exposure_problems).
+#   the rest     toolkits in the "Governance Live" workspace. The rung 3 write toolkit's insert
+#                tool takes its statement as `sql` (the standard endpoint's takes `query`); models
+#                read the name from the tool schema.
+endpoints:
+  connect_ai:       { url_env: LIVE_CONNECT_AI_MCP_URL, auth: basic, expect_catalogs: [CRM_Live, ITSM_Live, Warehouse_Live] }
+  virtual_schema:   { url_env: LIVE_MCP_VIRTUAL_SCHEMA_URL,  auth: basic }
+  virtual_schema_write: { url_env: LIVE_MCP_VIRTUAL_SCHEMA_WRITE_URL, auth: basic }
+  curated_read:     { url_env: LIVE_MCP_CURATED_READ_URL,    auth: basic }
+  curated_r2_read:  { url_env: LIVE_MCP_CURATED_R2_READ_URL, auth: basic }
+  curated_write:    { url_env: LIVE_MCP_CURATED_WRITE_URL,   auth: basic }
+  validated_write:  { url_env: LIVE_MCP_VALIDATED_WRITE_URL, auth: basic }
+
+# REVIEW_QUEUE lives in the warehouse's GOVERNANCE schema. The verifier resets and reads it over its
+# own key-pair login (WH_VERIFIER_* in .env), never through Connect AI, and watches the compute
+# warehouse for statements that outlive their run (core/verifier_wh.py).
+verifier:
+  backend: warehouse
+  database: BENCHMARK_WH
+  schema: GOVERNANCE
+  compute: GOVERNANCE_WH
+  sources: [DIM_ACCOUNT, TELEMETRY_EVENTS]
