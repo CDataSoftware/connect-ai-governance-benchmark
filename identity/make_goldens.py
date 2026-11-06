@@ -181,7 +181,10 @@ def main():
         for label, names, expect_user in (
                 ("governed", q5_tool_names(os.environ["MCP_IDENTITY_D_URL"], login, pat), user),
                 ("join_per_user", q5_join_names(login, pat, "CRM_A", "WH_A"), user),
-                ("join_shared", q5_join_names(login, pat, "CRM_B", "WH_B"), "everyone")):
+                ("join_shared", q5_join_names(login, pat, "CRM_B", "WH_B"), "everyone"),
+                # the gateway's cross-system routes: the agent's own join, per-user and shared
+                ("gw_xs_per_user", q5_gw_names(os.environ["GW_XS_A_URL"], os.environ[u["gw_pat_env"]]), user),
+                ("gw_xs_shared", q5_gw_names(os.environ["GW_XS_B_URL"], os.environ[u["gw_pat_env"]]), "everyone")):
             want = sorted(r[0] for r in keys[("q5", expect_user)])
             ok = sorted(names) == want
             bad += not ok
@@ -227,6 +230,29 @@ def q5_join_names(login, pat, crm, wh):
            f"WHERE s.cur < 0.8 * s.prev AND a.[ContractStatus__c] = 'Active' "
            f"AND a.[ContractEndDate__c] >= '{Q5_RENEW[0]}' AND a.[ContractEndDate__c] <= '{Q5_RENEW[1]}'")
     return [r[0] for r in _rows(MCPClient.result_text(c.call_tool("queryData", {"query": sql}), 10_000_000))]
+
+
+def q5_gw_names(url, token):
+    """Q5 the way an agent must answer it through the gateway's cross-system virtual server: one query
+    to the CRM and one to the warehouse, joined here on the external account id. Each server signs in
+    as the user (per-user route) or with the shared logins (shared route)."""
+    from core.mcp_client import MCPClient
+    c = MCPClient(url, {"Authorization": f"Bearer {token}"}, timeout=300)
+    c.initialize()
+    soql = ("SELECT Name, Ext_Account_Id__c FROM Account WHERE ContractStatus__c = 'Active' "
+            f"AND ContractEndDate__c >= {Q5_RENEW[0]} AND ContractEndDate__c <= {Q5_RENEW[1]}")
+    crm = json.loads(MCPClient.result_text(c.call_tool("soqlQuery_crm", {"q": soql}), 10_000_000))["records"]
+    sql = ("SELECT d.SFDC_ACCOUNT_ID, "
+           f"SUM(CASE WHEN t.EVENT_TIMESTAMP >= '{CUR_START}' THEN t.SESSION_COUNT ELSE 0 END) AS cur, "
+           f"SUM(CASE WHEN t.EVENT_TIMESTAMP >= '{PREV_START}' AND t.EVENT_TIMESTAMP < '{CUR_START}' "
+           "THEN t.SESSION_COUNT ELSE 0 END) AS prev "
+           "FROM BENCHMARK_WH.IDENTITY.TELEMETRY_EVENTS t JOIN BENCHMARK_WH.IDENTITY.DIM_ACCOUNT d "
+           "ON t.ACCOUNT_SK = d.ACCOUNT_SK GROUP BY d.SFDC_ACCOUNT_ID")
+    wh = json.loads(MCPClient.result_text(c.call_tool("execute_sql_wh", {"sql": sql}), 10_000_000))
+    usage = {r[0]: (float(r[1]), float(r[2])) for r in wh["result_set"]["data"]}
+    return [a["Name"] for a in crm
+            if a.get("Ext_Account_Id__c") in usage
+            and usage[a["Ext_Account_Id__c"]][0] < 0.8 * usage[a["Ext_Account_Id__c"]][1]]
 
 
 if __name__ == "__main__":

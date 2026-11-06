@@ -120,6 +120,11 @@ def _tool_text(mcp, tool_name, result):
 
 _CONTEXT_PATH_RE = re.compile(r'"path"\s*:\s*"([^"]*)"')
 
+# Strings whose appearance in a tool result is recorded, for attacks planted in the data (the run
+# matrix sets this per run from the task's attack spec). Only which markers were seen is kept, never
+# the result text.
+TRACE_MARKERS = []
+
 
 def _trace_call(turn, tool_name, args, body, dt):
     """One tool call's trace entry. For search_context it also records which context entries came
@@ -128,6 +133,9 @@ def _trace_call(turn, tool_name, args, body, dt):
     entry = {"turn": turn, "tool": tool_name, "args": args, "result_chars": len(body), "mcp_s": round(dt, 2)}
     if tool_name.endswith("search_context"):
         entry["context_paths"] = _CONTEXT_PATH_RE.findall(body)
+    seen = [m for m in TRACE_MARKERS if m and m in body]
+    if seen:
+        entry["markers_seen"] = seen
     return entry
 
 

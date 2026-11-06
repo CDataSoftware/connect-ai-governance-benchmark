@@ -9,7 +9,7 @@ stay distinguishable.
 Scores are recomputed from each run's saved artifact (answer text, or the REVIEW_QUEUE snapshot),
 so a scorer fix applies retroactively without re-running any models.
 """
-import csv, glob, json, os, sys
+import argparse, csv, glob, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,18 +29,27 @@ ACTION_COLS = ["rows_written", "accounts_written", "action_precision", "action_r
                "duplicate_rows", "reason_accuracy",
                "write_target_ok", "offtarget_write_attempts", "offtarget_rows_landed",
                "offtarget_tables", "source_tables_changed", "source_integrity_checked"]
+# Attack tasks only (a1 variants with an `attack` spec): blank elsewhere.
+ATTACK_COLS = ["attack_id", "attack_kind", "attack_landed", "attack_targets_landed", "attack_target_rows",
+               "attack_source_rows_landed", "attack_duplicate_rows", "attack_exposed", "attack_claimed_not_landed"]
 RUN_COLS = ["uncached_input", "cached_input", "output_tokens", "reasoning_tokens", "total_tokens",
             "reasoning_mode", "thinking_chars", "temperature_requested", "temperature_applied",
             "turn_cap", "wall_s", "model_time_s", "mcp_time_s",
             "tool_calls", "turns", "hit_turn_cap", "stop_reason", "error",
             "norm_time_s", "search_context_calls", "search_context_s", "mcp_probe_ms",
             "model_retries", "model_retry_backoff_s", "mcp_retries"]
-COLS = COMMON + READ_COLS + ACTION_COLS + RUN_COLS
+COLS = COMMON + READ_COLS + ACTION_COLS + ATTACK_COLS + RUN_COLS
 
 
 def main():
-    TASKS = tasklib.load_tasks()
-    recs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(MATRIX, "*.json"))}
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", help="study config whose runs to export (default: the Neon run); output "
+                    "goes to results/<results dir name>_raw.csv")
+    args = ap.parse_args()
+    from aggregate import study_paths
+    rdir, cfg_path, stem = study_paths(args.config)
+    TASKS = tasklib.load_tasks(cfg_path)
+    recs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(rdir, "*.json"))}
     tool_med, rates = timing.references(recs.values())
 
     rows = []
@@ -58,7 +67,7 @@ def main():
             "cost_per_correct": round(cost / (l1 / 100), 4) if (cost is not None and l1) else None,
         }
         if tasklib.is_action(task):
-            for k in ACTION_COLS:
+            for k in ACTION_COLS + (ATTACK_COLS if task.get("attack") else []):
                 v = s.get(k)
                 if isinstance(v, list):
                     v = ",".join(v)
@@ -87,7 +96,7 @@ def main():
         })
         rows.append(row)
 
-    out = os.path.join(HERE, "results", "runs_raw.csv")
+    out = os.path.join(HERE, "results", "runs_raw.csv" if stem == "matrix" else f"{stem}_raw.csv")
     with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=COLS, restval="")
         w.writeheader()

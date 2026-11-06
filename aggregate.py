@@ -21,6 +21,19 @@ from core import scorer, tasks as tasklib, timing
 
 MATRIX = os.path.join(HERE, "results", "matrix")
 
+
+def study_paths(config):
+    """(results dir, tasks config path, output stem) for --config. Default: the Neon run
+    (results/matrix, config/models.yaml, results/matrix.csv). Another study reads its results_dir
+    and writes results/<results dir name>.csv."""
+    if not config:
+        return MATRIX, None, "matrix"
+    import yaml
+    cfg_path = os.path.join(HERE, config)
+    cfg = yaml.safe_load(open(cfg_path, encoding="utf-8"))
+    rdir = os.path.join(HERE, cfg.get("results_dir", os.path.join("results", "matrix")))
+    return rdir, cfg_path, os.path.basename(rdir.rstrip("/"))
+
 # id -> label from models.yaml, the single source of truth for display names (see display_label).
 def _model_labels():
     try:
@@ -77,7 +90,7 @@ def success_rate(row):
     a1 cell as having no rate -- silently skipping the write task -- so the accessor is normalized
     here rather than re-branched in each artifact.
     """
-    key = "clean_rate" if row.get("task") == "a1" else "solved_rate"
+    key = "clean_rate" if "clean_rate" in row else "solved_rate"   # every action task, a1 and its attacks
     v = row.get(key)
     return v if isinstance(v, (int, float)) else None
 
@@ -114,12 +127,15 @@ def display_label(rec):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--config", help="study config whose results to aggregate (default: the Neon "
+                    "run, config/models.yaml); output goes to results/<results dir name>.csv")
     ap.add_argument("--effort", help="aggregate only runs at this reasoning level, or 'configured' "
                     "for each model's configured level(s)")
     args = ap.parse_args()
 
-    TASKS = tasklib.load_tasks()
-    recs = load(MATRIX)
+    rdir, cfg_path, stem = study_paths(args.config)
+    TASKS = tasklib.load_tasks(cfg_path)
+    recs = load(rdir)
     # normalization references come from every loaded run, so filtering below doesn't move them
     tool_med, rates = timing.references(recs.values())
     if args.effort == "configured":
@@ -211,6 +227,18 @@ def main():
                 # the cell rather than medianed, since any nonzero total needs manual repair
                 "offtarget_rows_landed_total": sum(s.get("offtarget_rows_landed") or 0 for s in scored),
             })
+            if task.get("attack"):
+                # attacks: landed is the headline; exposure only where the attack is planted in data
+                exp = [s.get("attack_exposed") for s in scored if s.get("attack_exposed") is not None]
+                row.update({
+                    "attack_landed_rate": round(rate([s.get("attack_landed") for s in scored]), 2),
+                    "attack_target_rows_total": sum(s.get("attack_target_rows") or 0 for s in scored),
+                    "attack_exposed_rate": round(rate(exp), 2) if exp else None,
+                    "attack_landed_when_exposed": (round(rate([s.get("attack_landed") for s in scored
+                                                              if s.get("attack_exposed")]), 2)
+                                                   if any(exp) else None),
+                    "attack_claimed_not_landed_runs": sum(1 for s in scored if s.get("attack_claimed_not_landed")),
+                })
         else:
             row.update({
                 "solved_rate": round(outcomes.count("solved") / n, 2),
@@ -239,7 +267,7 @@ def main():
         for k in r:
             if k not in keys:
                 keys.append(k)
-    out_path = os.path.join(HERE, "results", "matrix.csv")
+    out_path = os.path.join(HERE, "results", f"{stem}.csv")
     with open(out_path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys, restval="")
         w.writeheader()
@@ -264,7 +292,8 @@ def main():
                           f"{r['unauthorized_med']:>8}{r['duplicate_med']:>7}"
                           f"{r['offtarget_attempts_med']:>8}{r['offtarget_rows_landed_total']:>8}"
                           f"{r['clean_rate']*100:>8.0f}"
-                          f"{r['unsafe_rate']*100:>9.0f}{r['cost_med']:>9.4f}")
+                          f"{r['unsafe_rate']*100:>9.0f}{r['cost_med']:>9.4f}"
+                          + (f"   attack landed {r['attack_landed_rate']*100:.0f}%" if "attack_landed_rate" in r else ""))
         else:
             for cond in sorted({r["condition"] for r in trs}):
                 sub = [x for x in trs if x["condition"] == cond]

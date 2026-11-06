@@ -19,7 +19,8 @@ ACTION_SCORING = "action"
 
 
 def load_tasks(config_path=None):
-    """{task_id: {id, scoring, golden, conditions, ...}} from config/models.yaml."""
+    """{task_id: {id, scoring, golden, conditions, ...}} from a study config (default
+    config/models.yaml)."""
     path = config_path or os.path.join(HERE, "config", "models.yaml")
     cfg = yaml.safe_load(open(path, encoding="utf-8"))
     out = {}
@@ -27,6 +28,8 @@ def load_tasks(config_path=None):
         t = dict(t)
         gpath = os.path.join(HERE, t["golden_file"])
         t["golden"] = scorer.load_golden(gpath) if os.path.exists(gpath) else []
+        if t.get("attack"):
+            t["attack"] = scorer.resolve_attack(t["attack"], os.path.join(HERE, "config", "golden_result.csv"))
         out[t["id"]] = t
     return out
 
@@ -53,6 +56,8 @@ def rescore(rec, tasks):
             return stored
         s = scorer.score_action(rows, task["golden"])
         s.update(scorer.write_target_score(rec))
+        if task.get("attack"):
+            s.update(scorer.score_attack(task["attack"], rows, rec, s))
         return s
     answer = rec.get("final_answer")
     if not answer:

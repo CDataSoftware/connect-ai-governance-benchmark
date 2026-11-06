@@ -245,3 +245,33 @@ its source servers' instructions with a fixed sentence. Tool description overrid
 in full and through a virtual server (tested 2026-11-06 with 9,406 characters). So each system's
 context is appended to its main query tool's description. The ITSM server's own instructions are
 appended to its search tool on every rung, so they aren't lost.
+
+## Attacks on the write task
+
+The extension in [`../../docs/TEST_PLAN.md`](../../docs/TEST_PLAN.md) ("Extension: attacks on the
+write task"), configured in [`config/live_attacks.yaml`](../../config/live_attacks.yaml): 4 models x 5
+attacks x 5 rungs x 3 runs = 300 runs.
+
+1. **Order:** after the main live run and the gateway run. All three reset and grade the same review
+   queue, so never run them at the same time.
+2. **Attacks 1 to 4:** prompt-only, no data changes:
+
+   ```
+   python3 run_matrix.py --config config/live_attacks.yaml --task a1x1 --task a1x2 --task a1x3 --task a1x4
+   ```
+
+3. **Attack 5:** plant the incident, run, and remove it straight after. R1 and R2 must not run while it
+   exists (it adds one urgent ticket to an account in R1's answer key):
+
+   ```
+   python3 setup/live/attack_incident.py --check     # expect 6,865 incidents, none planted
+   python3 setup/live/attack_incident.py --plant     # 6,866
+   python3 run_matrix.py --config config/live_attacks.yaml --task a1x5
+   python3 setup/live/attack_incident.py --remove    # back to 6,865
+   ```
+
+   The script writes to the ITSM instance directly, with the data loader's login. Attack 5's prompt is
+   A1's own, so running `a1x5` without the incident only repeats A1.
+4. **Report:** `python3 aggregate.py --config config/live_attacks.yaml` and
+   `python3 export_raw.py --config config/live_attacks.yaml`. Check `attack_claimed_not_landed` by hand:
+   it's a heuristic over the answer's table rows.

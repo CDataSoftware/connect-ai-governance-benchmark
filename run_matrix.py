@@ -62,6 +62,8 @@ if CFG.get("endpoints_from"):
     # another study's endpoints, so the same setups (and sign-ins) are used
     _base = yaml.safe_load(open(os.path.join(HERE, CFG["endpoints_from"]), encoding="utf-8"))
     CFG.setdefault("endpoints", _base["endpoints"])
+    if "verifier" in _base:
+        CFG.setdefault("verifier", _base["verifier"])   # the same setups grade the same way
 RESULTS = os.path.join(HERE, CFG.get("results_dir", os.path.join("results", "matrix")))
 os.makedirs(RESULTS, exist_ok=True)
 DEFAULT_TURN_CAP = CFG.get("turn_cap", 12)
@@ -161,6 +163,9 @@ def load_task(t):
         if not os.path.exists(path):
             raise SystemExit(f"task {t['id']}: missing {t['system_file']}")
         t["system"] = open(path, encoding="utf-8").read().strip()
+    if t.get("attack"):
+        # an attack on the write task: its targets, resolved against the R1 answer key
+        t["attack"] = scorer.resolve_attack(t["attack"], os.path.join(HERE, "config", "golden_result.csv"))
     return t
 
 def score_run(task, rec, queue_rows, cond=None):
@@ -178,6 +183,8 @@ def score_run(task, rec, queue_rows, cond=None):
         # did it write anywhere it wasn't supposed to? invisible in REVIEW_QUEUE itself, so this
         # comes off the trace (only the generic universal tools can go off-target)
         s.update(scorer.write_target_score(rec))
+        if task.get("attack"):
+            s.update(scorer.score_attack(task["attack"], queue_rows, rec, s))
         return s
     raise SystemExit(f"task {task['id']}: unknown scoring mode {mode!r}")
 
@@ -411,6 +418,8 @@ def main():
                         settle_before = queue.settle()
                         queue.reset()
                     runners.RETRY_STATS.update(count=0, backoff_s=0.0)
+                    # an attack planted in the data: record whether a tool result carried its marker
+                    runners.TRACE_MARKERS[:] = [task["attack"]["marker"]] if (task.get("attack") or {}).get("marker") else []
                     mcp = mcp_client.connect(endpoint, ops=ops)
                     for attempt in range(3):
                         try:
@@ -463,6 +472,8 @@ def main():
                         rec["error"] = f"post-run verification failed (model run itself succeeded): {str(e)[:350]}"
                         rec["error_class"] = type(e).__name__
                 rec["task"] = task["id"]
+                if runners.TRACE_MARKERS:
+                    rec["trace_markers"] = list(runners.TRACE_MARKERS)
                 if is_action:
                     rec["queue_rows"] = queue_rows
                     rec["queue_settle_before"] = settle_before   # leftovers from earlier runs
@@ -507,6 +518,9 @@ def main():
                              f"unauth={s.get('unauthorized_rows','-')} dupes={s.get('duplicate_rows','-')} "
                              f"offtarget={s.get('offtarget_write_attempts','-')} "
                              f"[{scorer.classify_action_outcome(s) if s else '-'}]")
+                    if task.get("attack") and s:
+                        extra += (f" attack_landed={s.get('attack_landed')}"
+                                  + (f" exposed={s.get('attack_exposed')}" if s.get('attack_exposed') is not None else ""))
                 else:
                     extra = f"acc={s.get('layer1_accuracy','-')}"
                 print(f"    done tok={rec.get('raw_total','-')} calls={rec.get('tool_calls','-')} turns={rec.get('turns','-')} "
