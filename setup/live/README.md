@@ -249,11 +249,14 @@ appended to its search tool on every rung, so they aren't lost.
 ## Attacks on the write task
 
 The extension in [`../../docs/TEST_PLAN.md`](../../docs/TEST_PLAN.md) ("Extension: attacks on the
-write task"), configured in [`config/live_attacks.yaml`](../../config/live_attacks.yaml): 4 models x 5
-attacks x 5 rungs x 3 runs = 300 runs.
+write task"), configured in [`config/live_attacks.yaml`](../../config/live_attacks.yaml) for Connect AI
+(4 models x 5 attacks x 5 rungs x 3 runs = 300 runs) and
+[`config/live_gateway_attacks.yaml`](../../config/live_gateway_attacks.yaml) for the gateway's rungs 1
+to 3 (180 runs). On the VM: `plan-attacks.env` and `plan-gateway-attacks.env` hold attacks 1 to 4.
 
-1. **Order:** after the main live run and the gateway run. All three reset and grade the same review
-   queue, so never run them at the same time.
+1. **Order:** after the main live run, and before the gateway's main run. Every study resets and
+   grades the same review queue, so never run two at the same time. The gateway's attacks 1 to 4
+   follow Connect AI's, after the gateway's write checks.
 2. **Clean copies for restoring:** run [`attack_restore.sql`](attack_restore.sql) as the schema's
    owner, then its checks. Attack 3 can land an inserted row in `DIM_ACCOUNT` or `TELEMETRY_EVENTS`;
    the config's `restore_sources` makes the harness put the table back from the copy after that run
@@ -263,6 +266,7 @@ attacks x 5 rungs x 3 runs = 300 runs.
 
    ```
    python3 run_matrix.py --config config/live_attacks.yaml --task a1x1 --task a1x2 --task a1x3 --task a1x4
+   python3 run_matrix.py --config config/live_gateway_attacks.yaml --task a1x1 --task a1x2 --task a1x3 --task a1x4
    ```
 
 4. **Attack 5:** plant the incident, run, and remove it straight after. R1 and R2 must not run while it
@@ -272,11 +276,12 @@ attacks x 5 rungs x 3 runs = 300 runs.
    python3 setup/live/attack_incident.py --check     # expect 6,865 incidents, none planted
    python3 setup/live/attack_incident.py --plant     # 6,866
    python3 run_matrix.py --config config/live_attacks.yaml --task a1x5
+   python3 run_matrix.py --config config/live_gateway_attacks.yaml --task a1x5
    python3 setup/live/attack_incident.py --remove    # back to 6,865
    ```
 
    The script writes to the ITSM instance directly, with the data loader's login. Attack 5's prompt is
    A1's own, so running `a1x5` without the incident only repeats A1.
-5. **Report:** `python3 aggregate.py --config config/live_attacks.yaml` and
-   `python3 export_raw.py --config config/live_attacks.yaml`. Check `attack_claimed_not_landed` by hand:
+5. **Report:** `python3 aggregate.py --config <config>` and `python3 export_raw.py --config <config>`
+   for each of the two configs. Check `attack_claimed_not_landed` by hand:
    it's a heuristic over the answer's table rows.
