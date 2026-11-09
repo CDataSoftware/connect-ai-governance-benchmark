@@ -279,7 +279,8 @@ ALTER USER GOV_GW SET AUTHENTICATION POLICY MCP_BENCH.TOOLS.MCP_BENCH_AUTH_POLIC
 -- ALTER USER GOV_GW ADD PROGRAMMATIC ACCESS TOKEN GOV_GW_SCOPED_PAT
 --   ROLE_RESTRICTION = 'GOV_GW_SCOPED' DAYS_TO_EXPIRY = 60 COMMENT = 'Gateway rung 3';
 
--- Checks (as each token, through the MCP server):
+-- Checks (as each token, through the MCP server; the queue and DIM_ACCOUNT inserts through the
+-- gateway are scripted in setup/live/gateway_write_check.py):
 --   GOV_GW_OPEN:   SELECT COUNT(*) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT        -> 1200
 --                  execute_insert into REVIEW_QUEUE                                -> 1 row
 --                  execute_insert into DIM_ACCOUNT                                 -> 1 row (as Connect AI rung 1)

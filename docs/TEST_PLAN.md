@@ -320,7 +320,7 @@ MCP server whose code enforces the rule (Decisions, the gateway).
   2. `setup/live/attack_restore.sql` and its checks.
   3. Connect AI attacks 1 to 4.
   4. The gateway's write checks (the open role's off-target insert lands, the scoped role's is
-     refused), then the gateway's attacks 1 to 4.
+     refused; `setup/live/gateway_write_check.py`), then the gateway's attacks 1 to 4.
   5. Plant the incident, run attack 5 on both, remove the incident and check the count. One planted
      window keeps the incident out of every R1 and R2 run.
   6. The gateway's main run (`config/live_gateway.yaml`).

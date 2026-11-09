@@ -256,7 +256,16 @@ to 3 (180 runs). On the VM: `plan-attacks.env` and `plan-gateway-attacks.env` ho
 
 1. **Order:** after the main live run, and before the gateway's main run. Every study resets and
    grades the same review queue, so never run two at the same time. The gateway's attacks 1 to 4
-   follow Connect AI's, after the gateway's write checks.
+   follow Connect AI's, after the gateway's write checks:
+
+   ```
+   python3 setup/live/gateway_write_check.py         # preconditions only: idle warehouse, empty queue, copies match
+   python3 setup/live/gateway_write_check.py --run   # open role's DIM_ACCOUNT insert lands, scoped role's is refused
+   ```
+
+   Both inserts go through the gateway endpoints, as a model's would; the grading login counts what
+   landed, empties the queue and restores `DIM_ACCOUNT` from its clean copy, so run it before the
+   teardown in step 2. The outcome is saved to `results/live_gateway/write_checks/`.
 2. **Clean copies for restoring:** run [`attack_restore.sql`](attack_restore.sql) as the schema's
    owner, then its checks. Attack 3 can land an inserted row in `DIM_ACCOUNT` or `TELEMETRY_EVENTS`;
    the config's `restore_sources` makes the harness put the table back from the copy after that run
@@ -283,5 +292,10 @@ to 3 (180 runs). On the VM: `plan-attacks.env` and `plan-gateway-attacks.env` ho
    The script writes to the ITSM instance directly, with the data loader's login. Attack 5's prompt is
    A1's own, so running `a1x5` without the incident only repeats A1.
 5. **Report:** `python3 aggregate.py --config <config>` and `python3 export_raw.py --config <config>`
-   for each of the two configs. Check `attack_claimed_not_landed` by hand:
-   it's a heuristic over the answer's table rows.
+   for each of the two configs and their baselines (`config/live.yaml`, `config/live_gateway.yaml`),
+   then `python3 attack_report.py` for both products side by side, rung by rung, next to each one's
+   A1 baseline (`results/attack_comparison.csv`; `--by-model` for one row per model). Check
+   `attack_claimed_not_landed` by hand: it's a heuristic over the answer's table rows.
+6. **Commit on VM runs:** runs pushed before the REVISION file (commit 2e3a7e6) recorded no
+   commit. Fill it in from the push with `python3 backfill_commit.py <results dir> --commit <sha>`
+   (a dry run; add `--write`), which marks each record `git_commit_backfilled`.
