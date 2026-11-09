@@ -69,12 +69,18 @@ RESULTS = os.path.join(HERE, CFG.get("results_dir", os.path.join("results", "mat
 # published number traces back to what produced it.
 CONFIG_SHA256 = hashlib.sha256(json.dumps(CFG, sort_keys=True, default=str).encode()).hexdigest()
 def _git_commit():
+    # A copy without .git (the cloud VM's push) carries the commit in REVISION, written at push time.
     try:
         sha = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", HERE, "status", "--porcelain", "--untracked-files=no"],
-                               capture_output=True, text=True).stdout.strip()
-        return (sha + ("+dirty" if dirty else "")) or None
+        if sha:
+            dirty = subprocess.run(["git", "-C", HERE, "status", "--porcelain", "--untracked-files=no"],
+                                   capture_output=True, text=True).stdout.strip()
+            return sha + ("+dirty" if dirty else "")
     except Exception:
+        pass
+    try:
+        return open(os.path.join(HERE, "REVISION"), encoding="utf-8").read().strip() or None
+    except OSError:
         return None
 GIT_COMMIT = _git_commit()
 os.makedirs(RESULTS, exist_ok=True)
