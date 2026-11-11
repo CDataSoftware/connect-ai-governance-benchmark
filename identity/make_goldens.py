@@ -17,6 +17,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "identity"
+
+
+def strip_footer(text):
+    """core.mcp_client.strip_footer, imported late: core is put on sys.path in main()."""
+    from core.mcp_client import strip_footer as strip
+    return strip(text)
 OUT = HERE / "goldens"
 CFG = yaml.safe_load(open(HERE / "questions.yaml"))
 
@@ -123,8 +129,8 @@ def live_rows(url, login, pat, catalog, qid, schema=None):
                   timeout=300)
     c.initialize()
     table = f"[{catalog}].[{schema or os.environ['CRM_SCHEMA']}].[Account]"
-    res = json.loads(MCPClient.result_text(
-        c.call_tool(f"{catalog.lower()}_queryData", {"sql": SQL[qid].format(t=table)}), 10_000_000).split("\nQuery ID")[0])
+    res = json.loads(strip_footer(MCPClient.result_text(
+        c.call_tool(f"{catalog.lower()}_queryData", {"sql": SQL[qid].format(t=table)}), 10_000_000)))
     return [[str(int(v)) if isinstance(v, float) and v == int(v) else str(v)[:10] if "Date" in str(col) else str(v)
              for v, col in zip(r, [s["columnName"] for s in res["results"][0]["schema"]])]
             for r in res["results"][0]["rows"]]
@@ -197,7 +203,7 @@ def _basic(login, pat):
 
 
 def _rows(text):
-    body = text.split("\nQuery ID")[0]
+    body = strip_footer(text)
     try:
         return json.loads(body)["results"][0]["rows"]
     except ValueError:  # CSV from the workspace endpoint
@@ -210,7 +216,7 @@ def q5_tool_names(url, login, pat):
     c.initialize()
     tool = next(t["name"] for t in c.list_tools() if t["name"].endswith("get_usage_trend"))
     res = c.call_tool(tool, {"trend": "DECLINING", "ends_from": Q5_RENEW[0], "ends_to": Q5_RENEW[1]})
-    body = MCPClient.result_text(res, 10_000_000).split("\nQuery ID")[0]
+    body = strip_footer(MCPClient.result_text(res, 10_000_000))
     j = json.loads(body)["results"][0]
     i = [s.get("columnLabel") or s["columnName"] for s in j["schema"]].index("AccountName")
     return [r[i] for r in j["rows"]]

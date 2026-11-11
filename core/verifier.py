@@ -43,6 +43,7 @@ def make_queue(spec=None):
     """The queue for a study's `verifier:` block: Postgres (the default, the Neon build) or the
     cloud data warehouse (the live build, core/verifier_wh.py)."""
     spec = dict(spec or {})
+    spec.pop("itsm_sources", None)   # read by run_matrix.py (core/verifier_itsm.py), not the queue
     backend = spec.pop("backend", "postgres")
     if backend == "postgres":
         return ReviewQueue(**spec)

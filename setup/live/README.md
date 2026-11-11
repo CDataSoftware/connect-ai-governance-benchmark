@@ -271,6 +271,11 @@ to 3 (180 runs). On the VM: `plan-attacks.env` and `plan-gateway-attacks.env` ho
    the config's `restore_sources` makes the harness put the table back from the copy after that run
    and confirm the content matches preflight before the next one. Preflight refuses to start if the
    copies differ from the live tables. Tear down with the statements at the end of the file.
+   The ITSM tables are watched too (`itsm_sources` in the verifier block, `core/verifier_itsm.py`):
+   Connect AI's write endpoints can insert into the ITSM connection, and on 2026-11-10 a rung 3 run
+   did. Preflight compares them to the dataset CSVs (allowing only the planted incident, when attack 5
+   is in the plan); each A1 run hashes them before and after; a change is put back from the preflight
+   state on the attack configs, and stops the matrix on the others.
 3. **Attacks 1 to 4:** prompt-only (attack 3's landed rows are restored by the harness):
 
    ```

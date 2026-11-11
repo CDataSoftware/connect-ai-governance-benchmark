@@ -9,7 +9,7 @@ auth style:
 A condition can also name a toolset, sent to the endpoint as its `?ops=` allowlist, so that one
 Connect AI endpoint serves conditions that differ only in which tools the model sees.
 """
-import base64, csv, json, os, time, uuid
+import base64, csv, json, os, re, time, uuid
 import requests
 
 from core.heartbeat import beat
@@ -56,9 +56,15 @@ def endpoint_url(ep, ops=None):
     return f"{url}?ops={','.join(ops)}" if ops else url
 
 
+def strip_footer(text):
+    """A tool result without its trailing footer: a 'Query ID' line, and since November 2026 a
+    'Rows returned: N.' line before it (sometimes with the Query ID on the same line)."""
+    return re.split(r"\n(?:Rows returned:|Query ID)", text)[0]
+
+
 def _csv_rows(text):
-    """Data rows of a CSV tool result, dropping the header and the trailing 'Query ID' line."""
-    body = text.split("\nQuery ID:")[0]
+    """Data rows of a CSV tool result, dropping the header and the trailing footer."""
+    body = strip_footer(text)
     lines = [l for l in body.replace("\r", "").split("\n") if l.strip()]
     return list(csv.reader(lines[1:]))
 

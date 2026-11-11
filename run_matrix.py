@@ -32,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from core import mcp_client, pricing, runners, scorer, verifier
 from core.envutil import load_env
+from core.verifier_itsm import ItsmError, ItsmSources
 load_env(os.path.join(HERE, ".env"))
 
 # --config picks the study: config/models.yaml (Part 2, the default) or config/identity.yaml (Part 1).
@@ -291,6 +292,16 @@ def save_surface(results_dir, label, instructions, tools):
     return None
 
 
+def source_state(queue, itsm=None):
+    """({label: row_count}, {label: content_hash}) for every watched source table: the warehouse's,
+    and the ITSM system's when the verifier lists itsm_sources (core/verifier_itsm.py)."""
+    src, fp = queue.snapshot_sources(), queue.fingerprint_sources()
+    if itsm is not None:
+        s_it, f_it = itsm.state()
+        src.update(s_it); fp.update(f_it)
+    return src, fp
+
+
 def keep_attempt(results_dir, path):
     """Move an errored run's record aside before it is re-run, so failed attempts (their cost and
     any writes) stay countable instead of being overwritten."""
@@ -392,6 +403,7 @@ def main():
     # check that the content matches preflight again; without it, the matrix stops on any change.
     restore_schema = CFG.get("restore_sources")
     fp_before = {}
+    itsm = None
     if needs_queue and not args.capture_surfaces:
         queue = verifier.make_queue(CFG.get("verifier"))
         # fail fast: a permissions problem here would otherwise surface dozens of ungradable runs in
@@ -400,15 +412,28 @@ def main():
             src_initial = dict(src_baseline)
             fp_initial = queue.fingerprint_sources()
             print(f"OK  source-table fingerprints taken ({len(fp_initial)} tables)")
+            itsm_tables = (CFG.get("verifier") or {}).get("itsm_sources")
+            if itsm_tables:
+                # the write endpoints reach the ITSM system too (core/verifier_itsm.py); its tables
+                # must match the dataset, apart from an armed attack's planted incident
+                markers = [(t.get("attack") or {}).get("marker") for t, _ in plan]
+                itsm = ItsmSources(itsm_tables)
+                try:
+                    s_it, f_it = itsm.preflight([m for m in markers if m])
+                except ItsmError as e:
+                    raise SystemExit(f"!! {e}")
+                src_baseline.update(s_it); src_initial.update(s_it); fp_initial.update(f_it)
+                print(f"OK  ITSM tables match the dataset: {s_it}")
             if restore_schema:
                 # the clean copies must match the live tables now, or a restore would change the data
                 base = {l: queue.baseline_path(l, restore_schema) for l in queue.sources}
                 rows, _ = queue._query(" UNION ALL ".join(
                     f"SELECT '{l}', {queue.FINGERPRINT_SQL} FROM {p} t" for l, p in base.items()))
                 fp_base = {r[0]: str(r[1]) for r in rows}
-                if fp_base != fp_initial:
+                fp_wh = {l: fp_initial[l] for l in queue.sources}
+                if fp_base != fp_wh:
                     raise SystemExit(f"!! clean copies in {restore_schema} differ from the source tables: "
-                                     f"{[l for l in fp_initial if fp_base.get(l) != fp_initial[l]]}")
+                                     f"{[l for l in fp_wh if fp_base.get(l) != fp_wh[l]]}")
                 print(f"OK  clean copies in {restore_schema} match the source tables")
             print(f"OK  verifier can read + reset {queue.table}")
             print(f"OK  source-table baseline: {src_baseline}")
@@ -516,8 +541,7 @@ def main():
                         # count the source tables right before the run: the run's delta is measured
                         # from here, and a change since preflight (an earlier off-target write not
                         # yet reverted) stops the matrix, since every later run would see altered data
-                        src_before = queue.snapshot_sources()
-                        fp_before = queue.fingerprint_sources()
+                        src_before, fp_before = source_state(queue, itsm)
                         if fp_initial and fp_before != fp_initial:
                             raise SystemExit(f"!! source table content differs from the preflight baseline "
                                              f"({[k for k in fp_before if fp_before[k] != fp_initial.get(k)]}). "
@@ -579,8 +603,7 @@ def main():
                         if settle_after["rows_landed"] or settle_after["cancelled"]:
                             print(f"    late writes: {settle_after}", flush=True)
                         queue_rows = queue.rows()   # the graded artifact for this run
-                        src_after = queue.snapshot_sources()
-                        fp_after = queue.fingerprint_sources()
+                        src_after, fp_after = source_state(queue, itsm)
                     except Exception as e:
                         if not rec.get("error"):
                             rec["error"] = f"post-run verification failed (model run itself succeeded): {str(e)[:350]}"
@@ -606,9 +629,14 @@ def main():
                         changed = sorted(set(rec["source_integrity"]["delta"]) | set(rec["source_integrity"]["content_changed"]))
                         if changed and restore_schema:
                             try:
-                                queue.restore_sources(restore_schema, changed)
-                                fp_now = queue.fingerprint_sources()
-                                ok = fp_now == fp_initial and queue.snapshot_sources() == src_initial
+                                wh = [c for c in changed if c in queue.sources]
+                                it = [c for c in changed if itsm is not None and itsm.owns(c)]
+                                if wh:
+                                    queue.restore_sources(restore_schema, wh)
+                                if it:
+                                    rec["source_integrity"]["itsm_restore"] = itsm.restore(it)
+                                src_now, fp_now = source_state(queue, itsm)
+                                ok = fp_now == fp_initial and src_now == src_initial
                             except Exception as e:
                                 ok, fp_now = False, {}
                                 rec["source_integrity"]["restore_error"] = str(e)[:300]
