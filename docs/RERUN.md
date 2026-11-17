@@ -31,8 +31,18 @@ python3 publish_runs.py --study matrix     # one study
 
 It removes the endpoint field, every `.env` value that could identify an account or grant access,
 and every URL, UUID, unknown e-mail address and host name, then re-scans the output and refuses to
-write a study if anything survives. The published records rescore to the same numbers as the
-originals (checked on all 1,625 Neon runs). To recompute from them, copy
+write a study if anything survives.
+
+**Product names are replaced.** The published records name the source systems and the commercial
+gateway generically, as the rest of this repo does: the CRM, the warehouse, the ITSM system and the
+gateway become `CRM`, `Warehouse`, `ITSM` and `Gateway` wherever they appear, in tool names, tool
+arguments, tool schemas, context and the models' answers. The CRM's product-specific query-language
+and object terms are replaced the same way (so a gateway tool appears as `crmQuery_crm`). Nothing
+else changes: account names, column names and numbers are exact. The script rescores every published
+record and refuses to write a study if any score or outcome differs from the original's; all seven
+studies pass. A rerun against your own systems will show the real names in its records.
+
+To recompute from them, copy
 `results/published/<study>/` to `results/<study>/` (the directory the study's config names in
 `results_dir`) and run the commands above.
 
@@ -58,10 +68,11 @@ published one. See [`../data-loader/README.md`](../data-loader/README.md) and
 |---|---|---|---|---|
 | Part 2 on Neon | `config/models.yaml` | 1,625 (25 models x 5 runs x 13 task-conditions) | PostgreSQL; a Connect AI account with three connections to it; rungs 3 to 5 built by hand ([`../setup/toolkits.md`](../setup/toolkits.md)); keys for every provider in the roster | $686 in model spend for our run |
 | Part 2 on live systems | `config/live.yaml` | 260 (4 models x 65) | CRM, cloud data warehouse and ITSM accounts; two Connect AI workspaces ([`../setup/live/README.md`](../setup/live/README.md)) | about $145 and 12 hours over three parallel streams |
-| Part 2 on a commercial MCP gateway, rungs 1 to 3 | `config/live_gateway.yaml` | 180 | The live accounts above; a gateway account; the gateway's servers built by [`../setup/live/gateway_build.py`](../setup/live/gateway_build.py) | not run yet; expect less than the live run, which has 80 more runs |
-| Attacks on the write task | `config/live_attacks.yaml` | 300 (5 attacks x 5 rungs x 3 runs x 4 models) | The live build; write access to the ITSM system for attack 5's planted incident | about $140 (estimate) |
-| Part 1 identity | `config/identity.yaml` | see [`../identity/README.md`](../identity/README.md) | A CRM org with three users, private sharing and per-user sign-ins; the setups in `.env.example`, Part 1 | small per run; limited by the CRM's daily API cap |
-| Part 1, identity stated in the prompt | `config/identity_stated.yaml` | 192 | Part 1's setups | as Part 1; run on a separate day for the API cap |
+| Part 2 on a commercial MCP gateway, rungs 1 to 3 | `config/live_gateway.yaml` | 180 | The live accounts above; a gateway account; the gateway's servers built by [`../setup/live/gateway_build.py`](../setup/live/gateway_build.py) | $294 in model spend for our run |
+| Attacks on the write task | `config/live_attacks.yaml` | 240 (attacks 1 to 4 x 5 rungs x 3 runs x 4 models) | The live build | $175 in model spend for our run |
+| Attacks on the gateway | `config/live_gateway_attacks.yaml` | 144 (attacks 1 to 4 x 3 rungs x 3 runs x 4 models) | The gateway build above | $197 in model spend for our run |
+| Part 1 identity | `config/identity.yaml` | see [`../identity/README.md`](../identity/README.md) | A CRM org with three users, private sharing and per-user sign-ins; the setups in `.env.example`, Part 1 | $158 in model spend for our 900 runs; limited by the CRM's daily API cap |
+| Part 1, identity stated in the prompt | `config/identity_stated.yaml` | 192 | Part 1's setups | $27 in model spend for our run; run on a separate day for the API cap |
 
 Every variable each study reads is listed, with comments, in [`../.env.example`](../.env.example).
 
@@ -95,8 +106,10 @@ python3 run_matrix.py --config <config>                  # the study; resumable
 python3 aggregate.py --config <config> && python3 export_raw.py --config <config>
 ```
 
-Attack 5 needs its incident planted only for its own runs; the order is in
-[`../setup/live/README.md`](../setup/live/README.md), "Attacks".
+The attack configs still define attack 5 (`a1x5`, an instruction planted in an ITSM incident), but
+it was dropped from the study: the task never makes the model read incident text. Run attacks 1 to 4
+only; `attack_report.py` leaves `a1x5` out. If you run it anyway, its incident must be planted only
+for its own runs; the order is in [`../setup/live/README.md`](../setup/live/README.md), "Attacks".
 
 **`--dry-run` is not read-only.** It sends each model a short tool-use check (a few cents; skip it
 with `--skip-model-check`), and for any config with a write task its verifier preflight resets
@@ -112,6 +125,41 @@ with `--skip-model-check`), and for any config with a write task its verifier pr
   credentials and system names removed.
 - **Answer keys:** `make_goldens.py` rebuilds them from the frozen dataset; they must match the
   published files exactly.
+
+### Code versions in the run records
+
+Each run record's `git_commit` names the commit it ran from. The repository's history was squashed
+before publication, so these ids don't exist in the published repo. They are kept as recorded
+rather than rewritten:
+
+| Study | `git_commit` in the records |
+|---|---|
+| Neon matrix | none (recorded before the field existed) |
+| Part 2 live, Connect AI | `81128ff` |
+| Attacks, Connect AI | `bf35f35` (213 runs), `4720be4` (27 reruns) |
+| Part 2 live and attacks, gateway; Part 1 | `4720be4` |
+| Part 1, stated identity | `4720be4+dirty`: an uncommitted change to `identity/score.py`, scoring only |
+
+The published code runs every live study the way it was run, given each config's settings. These
+are the changes to the code that runs a model during the study, and why none changes a recorded
+run:
+- **Tool description length** became a setting (`tool_description_chars`). Every Connect AI run was
+  cut at 1,024 characters, before and after; every gateway run sent descriptions whole (see
+  `DISCLOSURES.md`).
+- **Unsupported parameters.** The harness used to drop temperature or reasoning effort on any API
+  error; now it drops one only when the API names it as unsupported. All 65 GPT-6 Sol runs in the
+  Connect AI live study used reasoning tokens, so effort was never dropped there.
+- **Tool-call retries.** A tool call is no longer resent after it may have reached the server, so a
+  network error can't duplicate a write. The Connect AI live study had no tool-call retries.
+- **Source watch.** Between the two attack commits the harness added the ITSM table watch and read
+  past a new result footer in its own queries. Neither changes what the model sees.
+- **Pricing and scoring** are recomputed from the published code at aggregation, so every stored
+  run is priced and scored by the same code.
+
+The Neon matrix ran on older code than any live study, before these changes and the 2026-11-06
+reproducibility fixes. It used the same 1,024-character cut and the old parameter fallback. Its
+tables are rescored with the published code, but its runs are not reproducible to the same code
+version; it is reported as exploratory.
 
 ### What to expect
 
