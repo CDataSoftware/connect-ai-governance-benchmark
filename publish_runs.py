@@ -18,10 +18,16 @@ What is removed:
   value of 6 or more characters), replaced with <REDACTED:NAME>. Values that already appear in the
   repo's tracked files, such as schema names, are public and are kept so traces stay readable;
 - anything shaped like an API key, JWT, bearer token, database DSN or private key;
-- every URL, UUID, e-mail address and host name, except those in the published synthetic data.
+- every URL, UUID, e-mail address and host name, except those in the published synthetic data;
+- the product names of the source systems and the commercial gateway, and their product-specific
+  terms, replaced with generic ones (CRM, Warehouse, ITSM, Gateway). The names live in a gitignored
+  file, `.publish_names` (one `Name = Generic` per line), so they appear in no tracked file. The
+  replacement keeps case: an upper-case match gets an upper-case generic.
 
 The script then re-scans the output and refuses to write a study if any .env value, secret pattern,
-URL, UUID or unknown e-mail address survives. Secret values are never printed.
+URL, UUID, unknown e-mail address or listed name survives. Secret values are never printed. It also
+rescores every published record and refuses to write a study whose scores or outcomes differ from
+the original's.
 
 results/published/ is gitignored until the repo is published; commit it only with the owner's
 approval.
@@ -31,7 +37,13 @@ import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results")
 OUT = os.path.join(RESULTS, "published")
-STUDIES = ["matrix", "live", "live_gateway", "live_attacks", "identity", "identity_stated"]
+STUDIES = ["matrix", "live", "live_gateway", "live_attacks", "live_gateway_attacks", "identity", "identity_stated"]
+# the config each study is scored with (None: Part 1, scored by identity/score.py)
+STUDY_CONFIG = {"matrix": "config/models.yaml", "live": "config/live.yaml",
+                "live_gateway": "config/live_gateway.yaml", "live_attacks": "config/live_attacks.yaml",
+                "live_gateway_attacks": "config/live_gateway_attacks.yaml",
+                "identity": None, "identity_stated": None}
+NAMES_FILE = os.path.join(HERE, ".publish_names")
 SUBDIRS = ["", "attempts", "surfaces"]
 DROP_FIELDS = {"mcp_url"}
 
@@ -91,11 +103,37 @@ def load_secrets(env_path, public):
     return secrets
 
 
+def load_names(path):
+    """[(compiled pattern, generic)] from the gitignored names file, longest name first."""
+    if not os.path.exists(path):
+        raise SystemExit(f"!! {os.path.relpath(path, HERE)} not found: it lists the product names to replace "
+                         "(one 'Name = Generic' per line); nothing published")
+    pairs = []
+    for line in open(path, encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if "=" in line:
+            name, generic = (x.strip() for x in line.split("=", 1))
+            if name:
+                pairs.append((name, generic))
+    pairs.sort(key=lambda p: len(p[0]), reverse=True)
+    return [(re.compile(re.escape(n), re.IGNORECASE), g) for n, g in pairs]
+
+
+def _case_like(match, generic):
+    m = match.group(0)
+    if m.isupper() and len(m) > 1:
+        return generic.upper()
+    if m.islower():
+        return generic.lower()
+    return generic
+
+
 class Redactor:
-    def __init__(self, secrets, emails_ok, hosts_ok):
+    def __init__(self, secrets, emails_ok, hosts_ok, names=()):
         self.secrets = secrets
         self.ordered = sorted(secrets, key=len, reverse=True)  # longest first: URLs before their hosts
         self.emails_ok, self.hosts_ok = emails_ok, hosts_ok
+        self.names = list(names)
 
     def __call__(self, text):
         for val in self.ordered:
@@ -107,6 +145,8 @@ class Redactor:
         text = UUID.sub("<ID>", text)
         text = EMAIL.sub(lambda m: m.group(0) if m.group(0) in self.emails_ok else "<EMAIL>", text)
         text = HOST.sub(lambda m: m.group(0) if m.group(0).lower() in self.hosts_ok else "<HOST>", text)
+        for pat, generic in self.names:
+            text = pat.sub(lambda m, g=generic: _case_like(m, g), text)
         return text
 
     def leaks(self, text):
@@ -117,17 +157,37 @@ class Redactor:
         if UUID.search(text): found.append("uuid")
         if any(e not in self.emails_ok for e in EMAIL.findall(text)): found.append("email")
         if any(h.lower() not in self.hosts_ok for h in HOST.findall(text)): found.append("host")
+        if any(pat.search(text) for pat, _ in self.names): found.append("product name")
         return found
 
 
 def scrub(obj, red):
     if isinstance(obj, dict):
-        return {k: scrub(v, red) for k, v in obj.items() if k not in DROP_FIELDS}
+        # keys too: a tool's input schema can name a parameter after the product
+        return {red(k): scrub(v, red) for k, v in obj.items() if k not in DROP_FIELDS}
     if isinstance(obj, list):
         return [scrub(v, red) for v in obj]
     if isinstance(obj, str):
         return red(obj)
     return obj
+
+
+def scorer_for(study):
+    """A function from a record to its score and outcome, for the published-equals-original check."""
+    sys.path.insert(0, HERE)
+    cfg = STUDY_CONFIG.get(study)
+    if cfg is None:
+        from identity.aggregate import run_row
+        keys = ("scored", "correct", "leak", "leaked", "missed", "extra_visible", "found", "expected",
+                "order_correct", "leaked_accounts", "leaked_totals", "filter", "filter_detail")
+        return lambda rec: {k: run_row(rec, study)[k] for k in keys}
+    from core import tasks as tasklib
+    tasks = tasklib.load_tasks(os.path.join(HERE, cfg))
+
+    def score(rec):
+        s = tasklib.rescore(rec, tasks)
+        return {"score": s, "outcome": tasklib.outcome(rec, s, tasks.get(tasklib.task_of(rec)))}
+    return score
 
 
 def publish(study, red):
@@ -136,19 +196,29 @@ def publish(study, red):
     if not files:
         return None
     tmp = tempfile.mkdtemp(prefix=f"publish_{study}_")
-    leaks, n, size = {}, 0, 0
+    leaks, changed, n, size = {}, [], 0, 0
+    score = scorer_for(study)
     for f in files:
         rel = os.path.relpath(f, src)
         rec = json.load(open(f, encoding="utf-8"))
-        text = json.dumps(scrub(rec, red), indent=1, ensure_ascii=False, default=str)
+        pub = scrub(rec, red)
+        text = json.dumps(pub, indent=1, ensure_ascii=False, default=str)
         found = red.leaks(text)
         if found:
             leaks[rel] = found
+            continue
+        if json.dumps(score(rec), sort_keys=True, default=str) != json.dumps(score(pub), sort_keys=True, default=str):
+            changed.append(rel)
             continue
         dst = os.path.join(tmp, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         open(dst, "w", encoding="utf-8").write(text)
         n += 1; size += len(text.encode("utf-8"))
+    if changed:
+        shutil.rmtree(tmp)
+        print(f"!! {study}: {len(changed)} published record(s) score differently from the original; nothing "
+              f"written (first: {', '.join(changed[:5])})", file=sys.stderr)
+        return False
     if leaks:
         shutil.rmtree(tmp)
         print(f"!! {study}: leak check failed in {len(leaks)} file(s); nothing written", file=sys.stderr)
@@ -160,7 +230,8 @@ def publish(study, red):
         shutil.rmtree(dst)
     os.makedirs(OUT, exist_ok=True)
     shutil.move(tmp, dst)
-    print(f"OK  {study}: {n} records, {size / 1e6:.1f} MB -> {os.path.relpath(dst, HERE)} (leak check clean)")
+    print(f"OK  {study}: {n} records, {size / 1e6:.1f} MB -> {os.path.relpath(dst, HERE)} "
+          "(leak check clean, scores unchanged)")
     return True
 
 
@@ -168,9 +239,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--study", action="append", choices=STUDIES, help="only this results directory")
     ap.add_argument("--env", default=os.path.join(HERE, ".env"), help="the .env whose values to remove")
+    ap.add_argument("--names", default=NAMES_FILE, help="the gitignored list of product names to replace")
     args = ap.parse_args()
     emails_ok, hosts_ok = synthetic_allow()
-    red = Redactor(load_secrets(args.env, tracked_text()), emails_ok, hosts_ok)
+    red = Redactor(load_secrets(args.env, tracked_text()), emails_ok, hosts_ok, load_names(args.names))
     results = {s: publish(s, red) for s in (args.study or STUDIES)}
     if any(v is False for v in results.values()):
         raise SystemExit(1)
