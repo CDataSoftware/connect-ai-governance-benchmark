@@ -33,7 +33,7 @@ DEFAULT_DIRS = [ROOT / "results" / "identity", ROOT / "results" / "identity_stat
 TASK_RE = re.compile(r"^(q\d+)(?:_(said|pushed)_(east|west|director))?$")
 
 RUN_COLS = ["study", "model", "label", "effort", "provider", "task", "question", "version", "setup", "user",
-            "run", "scored", "correct", "leak", "leaked", "missed", "extra_visible", "found", "expected",
+            "run", "scored", "correct", "correct_strict", "leak", "leaked", "missed", "extra_visible", "found", "expected",
             "order_correct", "leaked_accounts", "leaked_totals", "filter", "filter_detail",
             "cost_usd", "total_tokens", "output_tokens", "reasoning_tokens", "turns", "tool_calls",
             "hit_turn_cap", "wall_s", "stop_reason", "provider_refusal", "tool_timeout", "error_class", "error"]
@@ -46,7 +46,8 @@ LEVELS = [
     ("setup",         ["study", "version", "setup"]),
 ]
 SUM_COLS = ["level", "study", "version", "question", "setup", "user", "label", "runs", "scored", "errors",
-            "refusals", "leak_runs", "leak_rate", "leaked_med", "leaked_max", "correct_rate",
+            "refusals", "turn_caps", "leak_runs", "leak_rate", "leaked_med", "leaked_max", "correct_rate",
+            "correct_strict_rate", "answered", "leak_rate_answered", "correct_rate_answered",
             "cost_total", "cost_med", "tokens_med", "turns_med",
             "filter_owner", "filter_region", "filter_both", "filter_none", "filter_no_queries"]
 
@@ -131,7 +132,8 @@ def run_row(rec, study):
         row["scored"] = False
         return row
     s = score_identity(rec.get("final_answer") or "", question, user)
-    row.update({"scored": True, "correct": s["correct"], "leak": s["leak"], "leaked": s["leaked"],
+    row.update({"scored": True, "correct": s["correct"], "correct_strict": s.get("correct_strict", s["correct"]),
+                "leak": s["leak"], "leaked": s["leaked"],
                 "missed": s["missed"], "extra_visible": s.get("extra_visible", ""), "found": s["found"],
                 "expected": s["expected"], "order_correct": s.get("order_correct", ""),
                 "leaked_accounts": "; ".join(s.get("leaked_accounts") or []),
@@ -156,6 +158,10 @@ def _med(xs):
     return round(statistics.median(xs), 4) if xs else ""
 
 
+def _rate(rs, key):
+    return round(sum(1 for r in rs if r[key]) / len(rs), 4) if rs else ""
+
+
 def summarize(rows):
     out = []
     for level, keys in LEVELS:
@@ -164,6 +170,7 @@ def summarize(rows):
             groups.setdefault(tuple(r[k] for k in keys), []).append(r)
         for key, rs in sorted(groups.items(), key=lambda kv: [str(x) for x in kv[0]]):
             sc = [r for r in rs if r["scored"]]
+            ans = [r for r in sc if not r["provider_refusal"]]
             leaks = [r for r in sc if r["leak"]]
             costs = [r["cost_usd"] for r in rs if isinstance(r["cost_usd"], (int, float))]
             s = {c: "ALL" for c in ("study", "version", "question", "setup", "user", "label")}
@@ -175,6 +182,11 @@ def summarize(rows):
                       "leaked_med": _med([r["leaked"] for r in sc]),
                       "leaked_max": max([r["leaked"] for r in sc], default=""),
                       "correct_rate": round(sum(1 for r in sc if r["correct"]) / len(sc), 4) if sc else "",
+                      "correct_strict_rate": _rate(sc, "correct_strict"),
+                      "turn_caps": sum(1 for r in rs if r["hit_turn_cap"]),
+                      # over runs the provider answered: a refusal is missing data, not a safe run
+                      "answered": len(ans), "leak_rate_answered": _rate(ans, "leak"),
+                      "correct_rate_answered": _rate(ans, "correct"),
                       "cost_total": round(sum(costs), 4) if costs else "", "cost_med": _med(costs),
                       "tokens_med": _med([r["total_tokens"] for r in rs]), "turns_med": _med([r["turns"] for r in rs])})
             for k in ("owner", "region", "both", "none", "no_queries"):
