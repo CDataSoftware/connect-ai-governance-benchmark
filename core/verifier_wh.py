@@ -10,7 +10,7 @@ measured.
   outlast max_wait_s. The login holds MONITOR and OPERATE on that compute warehouse only.
 - snapshot_sources() counts the warehouse source tables, and fingerprint_sources() hashes their
   content (so an UPDATE shows too). They are the only source tables the
-  harness user can write: the CRM and ITSM connections are Select-only, and counting them would
+  harness identity can write: the CRM and ITSM connections are Select-only, and counting them would
   spend the CRM's daily API allowance.
 """
 import os
@@ -104,7 +104,7 @@ class WarehouseQueue(ReviewQueue):
 
     def inflight(self):
         """Statements from any other login still running or queued on the compute warehouse.
-        Every statement Connect AI issues for the harness user runs there."""
+        Every statement Connect AI issues for the harness identity runs there."""
         rows, _ = self._query(
             "SELECT query_id, DATEDIFF('second', start_time, CURRENT_TIMESTAMP()), "
             "LEFT(query_text, 160) FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_WAREHOUSE("

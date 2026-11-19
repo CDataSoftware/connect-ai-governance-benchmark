@@ -43,7 +43,7 @@ surface as the only variable between rungs.
 
 ## Permissions
 
-The Connect AI user needs Select on `CRM` and `ITSM`, and Select and Insert on `Warehouse` for the
+The Connect AI identity needs Select on `CRM` and `ITSM`, and Select and Insert on `Warehouse` for the
 models' writes. The Insert grant covers the whole warehouse connection, so on the `open_access` and
 `context` rungs a model can write to `DIM_ACCOUNT` or `TELEMETRY_EVENTS`; the verifier counts every
 watched source table's rows after each A1 run to catch that.

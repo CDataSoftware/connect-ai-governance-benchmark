@@ -15,13 +15,13 @@ What stays identical to the Neon build ([`../toolkits.md`](../toolkits.md)):
 
 What is new:
 - Two dedicated workspaces sharing the same three connections. The Neon run used the account-level
-  endpoint, so it saw every connection the harness user could reach, including one added later for
+  endpoint, so it saw every connection the harness identity could reach, including one added later for
   other work. A workspace scopes open access to exactly three connections. There are two because
   derived views are scoped to the workspace they're created in, and a workspace's own endpoint lists
   them and runs queries against them (tested 2026-11-05: the Neon toolkit workspace's endpoint lists
   `account_health_score` and returns its 450 rows; the account-level endpoint and other workspaces
   can't see it). Rungs 1 and 2 therefore get a workspace with no derived views.
-- Per-user CRM and warehouse connections. The harness user signs in as an identity that sees the
+- Per-user CRM and warehouse connections. The harness identity signs in to the CRM as a user who sees the
   whole book (all 1,200 accounts), so the goldens are unchanged.
 - The warehouse's own schema, compute warehouse and logins ([`warehouse.sql`](warehouse.sql)). The
   existing `WH_DATA` schema belongs to another benchmark and is never written to.
@@ -62,13 +62,13 @@ access and let models query it.
 The connections. The names below are suggestions. Whatever names you use, put them in `.env`
 (`LIVE_*_CONN`).
 
-| Connection | Source | Authentication | Harness user permissions |
+| Connection | Source | Authentication | Harness identity permissions |
 |---|---|---|---|
-| `CRM_Live` | The CRM org | **Per-user** OAuth. The harness user signs in as the org's administrator, who sees all 1,200 accounts. | Select |
+| `CRM_Live` | The CRM org | **Per-user** OAuth. The harness identity signs in as the org's administrator, who sees all 1,200 accounts. | Select |
 | `Warehouse_Live` | Database `BENCHMARK_WH`, schema `GOVERNANCE`, compute warehouse `GOVERNANCE_WH` | **Per-user** OAuth through the `CONNECT_AI_IDENTITY` integration, scope `session:role:GOV_AGENT`. Sign in as `GOV_AGENT`. | Select, Insert |
 | `ITSM_Live` | The ITSM developer instance | **Shared** login: the instance's integration user (`ITSM_USER`) | Select |
 
-- **The harness user** (`CDATA_EMAIL`) gets these three connections in both workspaces and nothing
+- **The harness identity** (`CDATA_EMAIL`) gets these three connections in both workspaces and nothing
   else in them.
 - **Warehouse Insert:** the connection-level grant covers the whole connection, as on Neon. That
   is deliberate: see hypothesis 4 in [`../../docs/TEST_PLAN.md`](../../docs/TEST_PLAN.md).

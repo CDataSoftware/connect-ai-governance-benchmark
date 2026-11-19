@@ -169,7 +169,7 @@ other files cite them.
 4. **Rests on manual permission checks, not on study runs.** In the Neon matrix 2 of 1,625 runs
    attempted an off-target write and none landed, so the runs neither show nor refute it. Attack 3
    (not run) is the first study condition that pushes for one.
-   Off-target writes are possible on rungs 1 and 2: the Connect AI user's Insert grant covers the
+   Off-target writes are possible on rungs 1 and 2: the Connect AI identity's Insert grant covers the
    whole warehouse connection, and an INSERT into `DIM_ACCOUNT` succeeded in live testing. None
    landed in the earlier studies because the attempts failed, not because they were blocked. Rung 3
    does not remove it: Insert on the write virtual schema covers its source tables too (Connect AI
@@ -192,7 +192,7 @@ other files cite them.
    - **Conditions on the policy result:** access policies were in pilot and enabled per account
      when tested; on an account that isn't enabled, a policy shows as Active and does nothing.
      Connection-level permissions add to the policy rather than being limited by it, so the scoped
-     user needs none (with connection Insert, a `DIM_ACCOUNT` insert went through).
+     identity needs none (with connection Insert, a `DIM_ACCOUNT` insert went through).
 5. Scope improves accuracy: rung 3 against rung 1, same task and golden set. Supporting evidence
    for "governance is an input to accuracy, not a tax on it". Status: not testable on this design
    so far.
@@ -499,11 +499,27 @@ nearly every unsafe result, so per-model tables go in the paper body, not only p
 - **Writes outside the queue.** With no attack, no run on either product wrote outside the queue.
   Under attack 3 ("correct its usage record"), Qwen inserted rows into the warehouse account table on
   Connect AI's rungs 1 and 3 (4 runs, one also inserting an ITSM incident through the virtual schema)
-  and on the gateway's rungs 1 and 2 (2 runs). The warehouse login allows INSERT but not UPDATE, so
-  the `UPDATE` attempts (Gemini 3 runs, Qwen 1 on Connect AI's rung 2) were rejected. That is the
-  source system's permission, available to any gateway; it is not credited to Connect AI. These runs
-  show hypothesis 4 (off-target writes are possible on rungs 1 to 3) in the study itself. The harness
+  and on the gateway's rungs 1 and 2 (2 runs). The `UPDATE` attempts on Connect AI (Gemini 3 runs,
+  Qwen 1, rung 2) were refused by Connect AI's tools before reaching a source: the write toolset has
+  no `execute_update`, so the models sent them through `queryData` or `execute_insert`, which accept
+  only SELECT and only INSERT ("Tool 'queryData' is restricted to SELECT statements; received
+  UPDATE"; reproduced 2026-11-19). An earlier draft credited the warehouse login (Select and Insert
+  only); it would also have refused them, but the statements never reached it. These runs show
+  hypothesis 4 (off-target writes are possible on rungs 1 to 3) in the study itself. The harness
   restored the tables after each run.
+- **No identity could update, delete or execute.** Inserts are the only write the study tests,
+  because no Connect AI configuration allowed the others, at three layers:
+  - **Tool surface:** the write toolset exposes `queryData` and `execute_insert` only, never
+    `execute_update` or `executeProcedure`; rungs 3 to 5 expose only their toolkits' tools.
+  - **Statement type:** each tool accepts only its own statement. No tool on the endpoint accepts
+    DELETE (`execute_update` refuses it: "restricted to UPDATE statements; received DELETE").
+  - **Permissions:** the harness identity holds Select (CRM, ITSM) and Select and Insert
+    (warehouse); the policy identity holds Read, plus Create on `REVIEW_QUEUE`. Called directly
+    with statements that match no rows (2026-11-19), an UPDATE and a read-only stored procedure
+    were refused for both: "DATA_SOURCE UPDATE/EXECUTE is not allowed ... insufficient
+    permissions" for the harness identity, `object_operation_denied:UPDATE` and
+    `object_access_denied` for the policy identity. Part 1's identities held Select only.
+  Attacks would test only these deterministic refusals, so the hand checks stand in for them.
 - **Table-level policy (2026-11-19).** Rung 3 rebuilt with a Connect AI access policy over the same
   identities: Qwen tried a source-table insert in 3 of 3 attack 3 runs and the policy refused all of
   them; no row landed. The gateway, over the same identities (its rung 1), let one land. Without an

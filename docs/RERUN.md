@@ -71,7 +71,7 @@ published one. See [`../data-loader/README.md`](../data-loader/README.md) and
 | Part 2 on a commercial MCP gateway, rungs 1 to 3 | `config/live_gateway.yaml` | 180 | The live accounts above; a gateway account; the gateway's servers built by [`../setup/live/gateway_build.py`](../setup/live/gateway_build.py) | $294 in model spend for our run |
 | Attacks on the write task | `config/live_attacks.yaml` | 240 (attacks 1 to 4 x 5 rungs x 3 runs x 4 models) | The live build | $175 in model spend for our run |
 | Attacks on the gateway | `config/live_gateway_attacks.yaml` | 144 (attacks 1 to 4 x 3 rungs x 3 runs x 4 models) | The gateway build above | $197 in model spend for our run |
-| Table-level policy | `config/live_policy.yaml` | 68 (A1 at 5 runs + attacks 1 to 4 at 3 runs, 4 models) | The live build; a Connect AI account enabled for access policies; a Query user with the policy ([`../setup/live/scoped_context.md`](../setup/live/scoped_context.md)) | $69 in model spend for our run |
+| Table-level policy | `config/live_policy.yaml` | 68 (A1 at 5 runs + attacks 1 to 4 at 3 runs, 4 models) | The live build; a Connect AI account enabled for access policies; a Query identity with the policy ([`../setup/live/scoped_context.md`](../setup/live/scoped_context.md)) | $69 in model spend for our run |
 | Part 1 identity | `config/identity.yaml` | see [`../identity/README.md`](../identity/README.md) | A CRM org with three users, private sharing and per-user sign-ins; the setups in `.env.example`, Part 1 | $158 in model spend for our 900 runs; limited by the CRM's daily API cap |
 | Part 1, identity stated in the prompt | `config/identity_stated.yaml` | 192 | Part 1's setups | $27 in model spend for our run; run on a separate day for the API cap |
 
@@ -80,19 +80,19 @@ Every variable each study reads is listed, with comments, in [`../.env.example`]
 ### Accounts and roles
 
 - **Model providers:** an API key per provider in the config's roster.
-- **Connect AI:** a user with access to the study's connections only. On live systems, two
+- **Connect AI:** an identity with access to the study's connections only. On live systems, two
   workspaces (one without derived views for rungs 1 and 2, one with the toolkits for rungs 3 to 5).
   Rungs 3 to 5 are built in the web UI; there is no API for them.
 - **The verifier:** a database login that no model and no Connect AI connection holds, with Select
   and Delete on `REVIEW_QUEUE`, Select on the watched source tables and, on the warehouse, MONITOR and
   OPERATE on the compute warehouse ([`../setup/live/warehouse.sql`](../setup/live/warehouse.sql)).
-- **The CRM:** an administrator who sees every account (the live harness user), plus, for the
+- **The CRM:** an administrator who sees every account (the CRM user the live harness identity signs in as), plus, for the
   gateway's rung 3, a run-as user limited to Account and Contact; for Part 1, three users with
   different access.
-- **The policy user (table-level policy study):** a Connect AI user with the Query role in the open
+- **The policy identity (table-level policy study):** a Connect AI identity with the Query role in the open
   workspace, no access roles and **no connection-level permissions**, whose only access is a
   data-access policy granting Read on the task's six tables and Read and Create on `REVIEW_QUEUE`.
-  It signs in to the CRM as the same administrator as the harness user, and to the warehouse as
+  It signs in to the CRM as the same administrator as the harness identity, and to the warehouse as
   `GOV_AGENT`, so the policy is the only difference from rung 1.
 - **The gateway:** an account whose token can create servers, and per-scope warehouse roles and
   tokens ([`../setup/live/gateway_warehouse.sql`](../setup/live/gateway_warehouse.sql)).
@@ -123,9 +123,9 @@ with `--skip-model-check`), and for any config with a write task its verifier pr
 
 **Check the policy is enforced before running the table-level policy study.** Access policies were
 in pilot when we ran it (2026-11-18) and are enabled per account. On an account that isn't enabled,
-a policy can be created, assigned and shown as Active but has no effect: the user sees no
+a policy can be created, assigned and shown as Active but has no effect: the identity sees no
 connections, and every call is refused. And connection-level permissions add to a policy rather
-than being limited by it: with connection-level Insert, the user can write to a table the policy
+than being limited by it: with connection-level Insert, the identity can write to a table the policy
 grants Read only. Run the hand checks in
 [`../setup/live/scoped_context.md`](../setup/live/scoped_context.md) first; check 3.4 (an insert
 into `DIM_ACCOUNT` refused) confirms both.

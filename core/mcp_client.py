@@ -72,7 +72,7 @@ def _csv_rows(text):
 def exposure_problems(client, ep, tools):
     """What an open endpoint exposes beyond its declared surface, as a list of problems (empty = ok).
 
-    An open endpoint shows whatever the harness user can reach. A connection added to the account
+    An open endpoint shows whatever the harness identity can reach. A connection added to the account
     for other work, or derived views and virtual schemas made reachable, would let a low rung see
     data or precomputed answers that belong to higher rungs, silently (in the first matrix, 149 of
     375 open-access runs went looking for derived views). Endpoints opt in with `expect_catalogs:`.

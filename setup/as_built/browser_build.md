@@ -115,8 +115,8 @@ form in part 4 instead, and record it.
 
 ## Part 2. Permissions
 
-The benchmark's harness signs in as the Connect AI user **<REDACTED:CDATA_EMAIL>**. On each virtual
-schema's permissions page (or that user's **Edit User** page), give that user exactly:
+The benchmark's harness signs in as the Connect AI identity **<REDACTED:CDATA_EMAIL>**. On each virtual
+schema's permissions page (or that identity's edit page under **Identities**), give that identity exactly:
 
 | Virtual schema | Permissions for <REDACTED:CDATA_EMAIL> |
 |---|---|

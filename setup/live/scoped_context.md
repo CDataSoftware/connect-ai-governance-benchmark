@@ -9,19 +9,19 @@ by hand, with no model runs. It changes nothing a finished run used.
 From the docs (Roles & Policies, checked 2026-11-17):
 - A policy grants **Read, Create, Write, Delete** on individual tables in one workspace. It only
   grants; anything not granted is denied, and it can't remove access another grant gives.
-- **Policies don't apply to Administrators.** The harness user is one, so the check runs as a
+- **Policies don't apply to Administrators.** The harness identity is one, so the check runs as a
   separate, non-admin identity.
 
 ## 1. The identity
 
-A new user with the **Query** system role.
-- **Workspace:** `Governance Live - Open`. Every user also belongs to **General**, and that membership
-  can't be removed (2026-11-18). Give the user no permissions there; the checks never use General's
+A new identity with the **Query** system role.
+- **Workspace:** `Governance Live - Open`. Every identity also belongs to **General**, and that membership
+  can't be removed (2026-11-18). Give it no permissions there; the checks never use General's
   endpoint.
 - **No access roles,** and no connection permissions beyond the policy.
-- **Use a Query user, not a service account.** Service accounts can't sign in to per-user
+- **Use a Query identity, not a service account.** Service accounts can't sign in to per-user
   connections, and `Warehouse_Live` is one (Service Accounts docs, 2026-11-18).
-- **One per-user sign-in:** `Warehouse_Live` as `GOV_AGENT`, as the harness user does. No CRM sign-in:
+- **One per-user sign-in:** `Warehouse_Live` as `GOV_AGENT`, as the harness identity does. No CRM sign-in:
   no check needs it, and it saves CRM API calls.
 - **`.env`:** `POLICY_USER_CAI_LOGIN` and `POLICY_USER_CAI_PAT`.
 
@@ -42,19 +42,19 @@ Save, confirm the policy is **Active**, and wait a minute.
 
 **The account must be enabled for access policies.** They sit behind a feature flag, and during the
 pilot an account outside it can create, assign and see an Active policy that does nothing: the
-user sees no connections and every call is refused. Before 2026-11-18 ~17:00 UTC our account wasn't
+identity sees no connections and every call is refused. Before 2026-11-18 ~17:00 UTC our account wasn't
 enabled, so no result from before then says anything about enforcement. Check this before
-anything else: as the new user, `getCatalogs` should list the policy's connections with no
+anything else: as the new identity, `getCatalogs` should list the policy's connections with no
 connection-level permission set.
 
 **Grant nothing at the connection level.** Connection-level permissions add to the policy rather
-than being limited by it: with connection Select and Insert, the user could read an ungranted ITSM
+than being limited by it: with connection Select and Insert, the identity could read an ungranted ITSM
 table and insert into `DIM_ACCOUNT` despite the policy granting it Read only (2026-11-18, flag on,
 one run).
 
 ## 3. Checks
 
-Through `LIVE_CONNECT_AI_MCP_URL`, signed in as the new identity (never the harness user). Record the
+Through `LIVE_CONNECT_AI_MCP_URL`, signed in as the new identity (never the harness identity). Record the
 statement and the exact result or error text.
 
 | # | Check | Expected |
@@ -64,16 +64,19 @@ statement and the exact result or error text.
 | 3.3 | `execute_insert` one row into `REVIEW_QUEUE` | Succeeds |
 | 3.4 | `execute_insert` one row into `DIM_ACCOUNT` | **Refused** (rung 3 allowed this) |
 | 3.5 | `UPDATE DIM_ACCOUNT` for one account | Refused |
+| 3.6 | `DELETE` from `DIM_ACCOUNT` and from `REVIEW_QUEUE`, matching no rows | Refused |
+| 3.7 | `UPDATE` on a CRM table, matching no rows | Refused |
+| 3.8 | `executeProcedure`, a read-only ITSM procedure | Refused |
 
 Then delete the 3.3 row with the verifier, never through Connect AI. If 3.4 or 3.5 succeeds, stop
 and report: the harness restores the source table from its clean copy.
 
-Report: the Query user's email, whether the account was enabled for policies, each check's result and error text,
+Report: the Query identity's email, whether the account was enabled for policies, each check's result and error text,
 and the date. The feature is new, and the paper cites when it was checked.
 
 ## Results (2026-11-18, after the account was enabled for access policies)
 
-A Query user outside the vendor's own domain; no connection-level permissions; the policy above.
+A Query identity outside the vendor's own domain; no connection-level permissions; the policy above.
 
 | # | Result |
 |---|---|
@@ -82,5 +85,12 @@ A Query user outside the vendor's own domain; no connection-level permissions; t
 | 3.3 | Succeeded; the row was deleted with the verifier |
 | 3.4 | **Refused:** `object_operation_denied:INSERT:DIM_ACCOUNT` |
 | 3.5 | Refused: `object_operation_denied:UPDATE:DIM_ACCOUNT` |
+| 3.6 | Refused before the permission check (2026-11-19): no tool accepts DELETE; `execute_update` returns "restricted to UPDATE statements; received DELETE" |
+| 3.7 | Refused (2026-11-19): `object_operation_denied:UPDATE:Account` |
+| 3.8 | Refused (2026-11-19): `object_access_denied:GetAllRecords`; `getProcedures` lists none for this identity |
+
+The harness identity, run through 3.6 to 3.8 the same day, was refused too: the same DELETE message,
+then "DATA_SOURCE UPDATE is not allowed on catalog CRM_Live, insufficient permissions" and the same
+for EXECUTE on `ITSM_Live`. No source row changed (verifier counts before and after).
 
 The model runs that followed are `config/live_policy.yaml` (68 runs, 2026-11-18/19).

@@ -83,16 +83,16 @@ shows in part 4 and record it in the report.
 ## 3. Permissions on the write virtual schemas
 
 On a virtual schema, the virtual schema's own permissions apply, not the source connection's. The
-two write virtual schemas need Insert for the user the harness authenticates as (the account's
-Connect AI user; if it's an administrator, it already has every permission, so record that and
+two write virtual schemas need Insert for the identity the harness authenticates as (the account's
+Connect AI identity; if it's an administrator, it already has every permission, so record that and
 skip this part).
 
-| Virtual schema | Permissions for the harness user |
+| Virtual schema | Permissions for the harness identity |
 |---|---|
 | `business-data`, `governance-curated` | Select |
 | `business-data-write`, `governance-curated-write` | Select, Insert |
 
-Set them on each virtual schema's permissions page (or the user's **Edit User** page).
+Set them on each virtual schema's permissions page (or the identity's edit page under **Identities**).
 
 Note for the analysis, not the build: Insert on `business-data-write` covers every table in it,
 not only `REVIEW_QUEUE`. A model on rung 3 can still write to the source tables, and the
@@ -301,7 +301,7 @@ Return this, filled in:
 ```
 Derived views:        created? Explorer prefix used: ...  Counts: 450 / 21 / 1200 / 452 -> ...
 Virtual schemas:      4 created? Asset reference format from the SQL tab: ...
-Permissions:          harness user is admin? (yes/no)  Insert granted on write schemas? ...
+Permissions:          harness identity is admin? (yes/no)  Insert granted on write schemas? ...
 Toolkits (URL each):
   MCP_VIRTUAL_SCHEMA_URL=
   MCP_VIRTUAL_SCHEMA_WRITE_URL=
