@@ -84,8 +84,9 @@ shows in part 4 and record it in the report.
 
 On a virtual schema, the virtual schema's own permissions apply, not the source connection's. The
 two write virtual schemas need Insert for the identity the harness authenticates as (the account's
-Connect AI identity; if it's an administrator, it already has every permission, so record that and
-skip this part).
+Connect AI identity). Set them even if it's an administrator: administrators are still bound by
+connection-level permissions (refused UPDATE and EXECUTE for "insufficient permissions",
+2026-11-19); only access policies don't apply to them.
 
 | Virtual schema | Permissions for the harness identity |
 |---|---|

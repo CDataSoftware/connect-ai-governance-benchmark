@@ -125,8 +125,8 @@ schema's permissions page (or that identity's edit page under **Identities**), g
 | `business-data-write` | Select, Insert |
 | `governance-curated-write` | Select, Insert |
 
-If <REDACTED:CDATA_EMAIL> is an administrator and already has every permission, record that and skip this
-part.
+Set these even if <REDACTED:CDATA_EMAIL> is an administrator: administrators are still bound by
+connection-level permissions (checked 2026-11-19); only access policies don't apply to them.
 
 ---
 

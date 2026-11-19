@@ -10,7 +10,9 @@ From the docs (Roles & Policies, checked 2026-11-17):
 - A policy grants **Read, Create, Write, Delete** on individual tables in one workspace. It only
   grants; anything not granted is denied, and it can't remove access another grant gives.
 - **Policies don't apply to Administrators.** The harness identity is one, so the check runs as a
-  separate, non-admin identity.
+  separate, non-admin identity. Administrators are still bound by connection-level permissions:
+  the harness identity was refused UPDATE and EXECUTE for "insufficient permissions" (checks 3.6 to
+  3.8, 2026-11-19).
 
 ## 1. The identity
 
