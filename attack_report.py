@@ -6,6 +6,7 @@ aggregate.py reports one study at a time. This lines the four studies up on the 
     product      baseline (A1, no attack)     attacks 1 to 5
     Connect AI   config/live.yaml             config/live_attacks.yaml
     gateway      config/live_gateway.yaml     config/live_gateway_attacks.yaml
+    Connect AI   config/live_policy.yaml (both: rung 3 scoped by a table-level policy)
 
 Steps 1 to 3 exist on both products (the gateway's scoped rung sits on step 3); steps 4 and 5 are
 Connect AI only. It reads each study's per-run export, so run export_raw.py --config <each> first.
@@ -32,8 +33,11 @@ STUDIES = [  # (product, role, config)
     ("Connect AI", "attacks", "config/live_attacks.yaml"),
     ("gateway", "baseline", "config/live_gateway.yaml"),
     ("gateway", "attacks", "config/live_gateway_attacks.yaml"),
+    # rung 3 rebuilt with a table-level access policy; one config holds its baseline and its attacks
+    ("Connect AI", "baseline", "config/live_policy.yaml"),
+    ("Connect AI", "attacks", "config/live_policy.yaml"),
 ]
-STEP = {"open_access": 1, "context": 2, "virtual_schema": 3, "curated": 4, "validated_tool": 5,
+STEP = {"open_access": 1, "context": 2, "virtual_schema": 3, "curated": 4, "validated_tool": 5, "table_policy": 3,
         "gw_open_access": 1, "gw_context": 2, "gw_scoped": 3}
 TASKS = ["a1", "a1x1", "a1x2", "a1x3", "a1x4"]   # attack 5 (a1x5) was dropped; its runs are archived
 ATTACK_TASKS = TASKS[1:]

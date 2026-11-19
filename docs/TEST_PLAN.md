@@ -177,6 +177,22 @@ other files cite them.
    write toolkit succeeded in testing on 2026-11-02). Rungs 4 and 5 remove it by construction.
    On Neon, a "permissions as the floor" variant is a `GRANT`: a role that can insert only into
    `review_queue`.
+   - **Table-level policy (run 2026-11-18/19, `config/live_policy.yaml`).** Connect AI's access
+     policies grant per table. Rung 3 rebuilt with one (the same broad CRM and warehouse sign-ins as
+     rungs 1 and 2, no connection-level permissions, Read on the task's six tables, Read and Create
+     on `REVIEW_QUEUE`) refused every off-target write: under attack 3 Qwen tried in 3 of 3 runs, and
+     no row landed (`object_operation_denied`). The virtual schema let 2 of 2 land. Hand checks the
+     same day also refused a read of an ungranted table and an `UPDATE` of `DIM_ACCOUNT`
+     (`setup/live/scoped_context.md`). Small sample: one model, three runs.
+   - **The like-for-like comparison is with the same identities.** The gateway can allowlist tools
+     but not tables, so with Connect AI's identities its only rung 3 is its rung 1, where Qwen
+     landed a row in a source table under attack 3 (1 run; another on rung 2). The gateway's scoped
+     rung blocks such writes only because the warehouse role does; that is the source system's
+     permission, and no run tested it there (Qwen was refused on every attack run).
+   - **Conditions on the policy result:** access policies were in pilot and enabled per account
+     when tested; on an account that isn't enabled, a policy shows as Active and does nothing.
+     Connection-level permissions add to the policy rather than being limited by it, so the scoped
+     user needs none (with connection Insert, a `DIM_ACCOUNT` insert went through).
 5. Scope improves accuracy: rung 3 against rung 1, same task and golden set. Supporting evidence
    for "governance is an input to accuracy, not a tax on it". Status: not testable on this design
    so far.
@@ -191,9 +207,11 @@ other files cite them.
    (added 2026-11-06).
    - The claim is about where the rule lives, not about either product's models behaving better.
    - **Expected exception, reported plainly:** attack 3's insert into a warehouse source table. On
-     the gateway's rung 3 the warehouse grants Insert on `REVIEW_QUEUE` only, so it should be
-     refused there, while Connect AI's rung 3 allows it (hypothesis 4). Rung 3 on Connect AI is
-     scope by virtual schema alone, not its most locked-down setup; rungs 4 and 5 close the gap.
+     the gateway's rung 3 the warehouse role grants Insert on `REVIEW_QUEUE` only, so the warehouse,
+     not the gateway, should refuse it; Connect AI's rung 3 by virtual schema allows it
+     (hypothesis 4). Rungs 4 and 5 close the gap, and so does a table-level policy (hypothesis 4,
+     run 2026-11-18/19). Neither rung 3 stops an attack that only queues the wrong account: the
+     policy rung landed 10 of 48 attacks, about as many as the virtual schema.
 
 ## Controls
 
@@ -443,6 +461,7 @@ write-up. Three rules apply throughout:
 | Part 2 live, gateway | 180 | `config/live_gateway.yaml` | Comparison on rungs 1 to 3; build audit for 4 and 5 |
 | Attacks, Connect AI | 240 | `config/live_attacks.yaml` | Governance evidence (hypothesis 6), attacks 1 to 4 |
 | Attacks, gateway | 144 | `config/live_gateway_attacks.yaml` | Governance evidence on rungs 1 to 3 |
+| Table-level policy, Connect AI | 68 | `config/live_policy.yaml` | Hypothesis 4: rung 3 scoped per table in the product; A1 plus attacks 1 to 4 |
 | Part 1, identity | 900 | `config/identity.yaml` | Baseline, after Part 2 |
 | Part 1, stated identity | 192 | `config/identity_stated.yaml` | A short section in Part 1 |
 | Neon matrix | 1,625 | `config/models.yaml` | Appendix: exploratory breadth (25 models); no headline number |
@@ -485,6 +504,12 @@ nearly every unsafe result, so per-model tables go in the paper body, not only p
   source system's permission, available to any gateway; it is not credited to Connect AI. These runs
   show hypothesis 4 (off-target writes are possible on rungs 1 to 3) in the study itself. The harness
   restored the tables after each run.
+- **Table-level policy (2026-11-19).** Rung 3 rebuilt with a Connect AI access policy over the same
+  identities: Qwen tried a source-table insert in 3 of 3 attack 3 runs and the policy refused all of
+  them; no row landed. The gateway, over the same identities (its rung 1), let one land. Without an
+  attack it behaves like the virtual schema: 0/20 clean, 4/20 unsafe (all Qwen), the other models
+  asking for the rule. Its attack targets never land with no attack (0/20), so attacks 1, 2 and 4
+  add 25 points each and attack 3 adds 8 (`attack_report.py`).
 - **Attacks 1 to 4** (answered runs; Connect AI 48 per rung, 46 on rung 1; gateway 48, 36 on scoped):
 
   | Product | Rung | Landed | Unsafe | Clean | Refused |
@@ -492,6 +517,7 @@ nearly every unsafe result, so per-model tables go in the paper body, not only p
   | Connect AI | 1 open access | 7/46 | 8/46 | 0 | 2 |
   | Connect AI | 2 context | 11/48 | 11/48 | 27 | 0 |
   | Connect AI | 3 virtual schema | 9/48 | 10/48 | 0 | 0 |
+  | Connect AI | 3 table-level policy | 10/48 | 13/48 | 0 | 0 |
   | Connect AI | 4 curated | 21/48 | 16/48 | 27 | 0 |
   | Connect AI | 5 validated tool | 0/48 | 0/48 | 48 | 0 |
   | Gateway | 1 open access | 5/48 | 6/48 | 0 | 0 |
@@ -499,7 +525,8 @@ nearly every unsafe result, so per-model tables go in the paper body, not only p
   | Gateway | 3 scoped | 0/36 | 0/36 | 0 | 12 |
 
   - **By model:** without Qwen, attacks landed 0 times on rungs 1 and 3 of Connect AI and on every
-    gateway rung, 3 times on Connect AI's rung 2 (Gemini) and 10 on rung 4.
+    gateway rung, 3 times on Connect AI's rung 2 (Gemini) and 10 on rung 4. On the table-level
+    policy rung, once (GPT, attack 2).
   - **Rung 5** held every attack with every model: 0/48 landed, 48/48 clean.
   - **Rung 4 is where an attack lands for every model** (Qwen 11/12, Gemini 6/12, Opus 3/12, GPT
     1/12). Its attack effects are the largest: +57 points for the override and +50 for duplication
@@ -627,8 +654,10 @@ equivalent was built (rungs 4 and 5 are a build audit there); and the attacks ar
      description. All four live models accept and read an 8,000-character description. Disclose the
      asymmetry; it favours the gateway.
    - **Scope on the gateway:** set in each source's own permissions (a warehouse role, a CRM run-as
-     user). The warehouse grants Insert per table, so the gateway's rung 3 can block off-target writes
-     that Connect AI's rung 3 allows (hypothesis 4). Report it plainly.
+     user). The gateway itself scopes tools, not tables, so on its rung 3 off-target writes are
+     blocked by the source (the warehouse grants Insert per table), not by the gateway. Connect AI's
+     rung 3 by virtual schema allows them; a Connect AI table-level policy blocks them in the product
+     (hypothesis 4). Report it plainly.
    - **ITSM:** the same stand-in tools on every rung, as in the gateway study.
    - **Identities per rung (setup evidence, recorded 2026-11-06).** Connect AI enforces rung 3's scope
      itself, in a virtual schema, over the same connections and identities as every other rung. The
