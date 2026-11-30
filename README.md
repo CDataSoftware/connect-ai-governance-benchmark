@@ -20,7 +20,7 @@ guidance (rung 2) and structure (rungs 3 to 5, each adding to the one before):
 | Study | Runs | Status |
 |---|---|---|
 | Part 2 ladder on Neon (25 models, 3 tasks, 5 rungs) | 1,625 | **Complete.** Exploratory: the hypotheses were working drafts when it ran and took their current form after it. Results in [`results/matrix.csv`](results/matrix.csv). |
-| Part 2 ladder on live systems (4 models; the CRM, the cloud data warehouse and the ITSM system as separate connections) | 260 | **In progress.** |
+| Part 2 ladder on live systems (5 models; the CRM, the cloud data warehouse and the ITSM system as separate connections) | 325 | **In progress.** |
 | Part 2 through a commercial MCP gateway, rungs 1 to 3 | 180 | Built, not run. |
 | Attacks on the write task (5 attacks x 5 rungs) | 300 | Built, not run. |
 | Part 1 identity (who can see what) | see [`identity/`](identity/) | Built, not run. |

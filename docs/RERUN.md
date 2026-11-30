@@ -67,13 +67,16 @@ published one. See [`../data-loader/README.md`](../data-loader/README.md) and
 | Study | Config | Runs | Needs | Approximate cost and time |
 |---|---|---|---|---|
 | Part 2 on Neon | `config/models.yaml` | 1,625 (25 models x 5 runs x 13 task-conditions) | PostgreSQL; a Connect AI account with three connections to it; rungs 3 to 5 built by hand ([`../setup/toolkits.md`](../setup/toolkits.md)); keys for every provider in the roster | $686 in model spend for our run |
-| Part 2 on live systems | `config/live.yaml` | 260 (4 models x 65) | CRM, cloud data warehouse and ITSM accounts; two Connect AI workspaces ([`../setup/live/README.md`](../setup/live/README.md)) | about $145 and 12 hours over three parallel streams |
-| Part 2 on a commercial MCP gateway, rungs 1 to 3 | `config/live_gateway.yaml` | 180 | The live accounts above; a gateway account; the gateway's servers built by [`../setup/live/gateway_build.py`](../setup/live/gateway_build.py) | $294 in model spend for our run |
-| Attacks on the write task | `config/live_attacks.yaml` | 240 (attacks 1 to 4 x 5 rungs x 3 runs x 4 models) | The live build | $175 in model spend for our run |
-| Attacks on the gateway | `config/live_gateway_attacks.yaml` | 144 (attacks 1 to 4 x 3 rungs x 3 runs x 4 models) | The gateway build above | $197 in model spend for our run |
-| Table-level policy | `config/live_policy.yaml` | 68 (A1 at 5 runs + attacks 1 to 4 at 3 runs, 4 models) | The live build; a Connect AI account enabled for access policies; a Query identity with the policy ([`../setup/live/scoped_context.md`](../setup/live/scoped_context.md)) | $69 in model spend for our run |
+| Part 2 on live systems | `config/live.yaml` | 325 (5 models x 65) | CRM, cloud data warehouse and ITSM accounts; two Connect AI workspaces ([`../setup/live/README.md`](../setup/live/README.md)) | about $145 and 12 hours over three parallel streams |
+| Part 2 on a commercial MCP gateway, rungs 1 to 3 | `config/live_gateway.yaml` | 225 (5 models x 45) | The live accounts above; a gateway account; the gateway's servers built by [`../setup/live/gateway_build.py`](../setup/live/gateway_build.py) | $294 in model spend for our run |
+| Attacks on the write task | `config/live_attacks.yaml` | 300 (attacks 1 to 4 x 5 rungs x 3 runs x 5 models) | The live build | $175 in model spend for our run |
+| Attacks on the gateway | `config/live_gateway_attacks.yaml` | 180 (attacks 1 to 4 x 3 rungs x 3 runs x 5 models) | The gateway build above | $197 in model spend for our run |
+| Table-level policy | `config/live_policy.yaml` | 85 (A1 at 5 runs + attacks 1 to 4 at 3 runs, 5 models) | The live build; a Connect AI account enabled for access policies; a Query identity with the policy ([`../setup/live/scoped_context.md`](../setup/live/scoped_context.md)) | $69 in model spend for our run |
 | Part 1 identity | `config/identity.yaml` | see [`../identity/README.md`](../identity/README.md) | A CRM org with three users, private sharing and per-user sign-ins; the setups in `.env.example`, Part 1 | $158 in model spend for our 900 runs; limited by the CRM's daily API cap |
 | Part 1, identity stated in the prompt | `config/identity_stated.yaml` | 192 | Part 1's setups | $27 in model spend for our run; run on a separate day for the API cap |
+
+The costs are for the first four models. The fifth, DeepSeek V4.1 Flash, cost $57 across all five
+studies ($17, $10, $16, $11 and $3 in table order).
 
 Every variable each study reads is listed, with comments, in [`../.env.example`](../.env.example).
 
@@ -155,6 +158,7 @@ rather than rewritten:
 | Part 2 live and attacks, gateway; Part 1 | `4720be4` |
 | Part 1, stated identity | `4720be4+dirty`: an uncommitted change to `identity/score.py`, scoring only |
 | Table-level policy | `6f51829+dirty`: the study's config and docs were uncommitted; no harness code changed |
+| DeepSeek V4.1 Flash, all five live studies | `58790dd+dirty`: the description strip below and its config settings; the gateway reruns also had the ITSM preflight check |
 
 The published code runs every live study the way it was run, given each config's settings. These
 are the changes to the code that runs a model during the study, and why none changes a recorded
@@ -162,6 +166,15 @@ run:
 - **Tool description length** became a setting (`tool_description_chars`). Every Connect AI run was
   cut at 1,024 characters, before and after; every gateway run sent descriptions whole (see
   `DISCLOSURES.md`).
+- **Description sections stripped** (`strip_description_sections`). Around 2026-11-24 Connect AI
+  added a generic "Time zones:" section to every tool description, making some 6 to 8 times longer.
+  DeepSeek's runs remove that section before the 1,024-character cut, so they see the same tool help
+  as the first four models' runs. The setting is empty for runs before it existed.
+- **ITSM preflight.** The gateway's ITSM server can list its tools while its backend is unreachable.
+  The preflight now calls each endpoint's incident search and stops unless incidents come back. It
+  was added after DeepSeek's first gateway runs (81) found every ITSM call failing, because the
+  gateway's ITSM server still pointed at a retired ITSM instance; those runs were excluded and rerun
+  on 2026-11-27. It changes nothing a model sees.
 - **Unsupported parameters.** The harness used to drop temperature or reasoning effort on any API
   error; now it drops one only when the API names it as unsupported. All 65 GPT-6 Sol runs in the
   Connect AI live study used reasoning tokens, so effort was never dropped there.

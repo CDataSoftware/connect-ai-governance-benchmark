@@ -62,9 +62,21 @@ ANTHROPIC_MAX_TOKENS = 64000
 # (8,000 characters tested 2026-11-06), so the cap is a harness choice, not a provider limit.
 TOOL_DESCRIPTION_CHARS = 1024
 
+# Sections removed from every tool description before the cut, by heading (a line "<heading>:"
+# followed by "- " bullet lines). run_matrix sets it from the config's strip_description_sections.
+# Used to hold the surface fixed when the product adds a generic section after a study's runs
+# (2026-11-24: a "Time zones:" block on every Connect AI tool); empty strips nothing.
+STRIP_DESCRIPTION_SECTIONS = []
+
+
+def strip_sections(d, headings):
+    for h in headings:
+        d = re.sub(r"\n\n" + re.escape(h) + r":(?:\n- [^\n]*)+", "", d)
+    return d
+
 
 def _desc(t):
-    d = t.get("description") or ""
+    d = strip_sections(t.get("description") or "", STRIP_DESCRIPTION_SECTIONS)
     return d if TOOL_DESCRIPTION_CHARS is None else d[:TOOL_DESCRIPTION_CHARS]
 
 

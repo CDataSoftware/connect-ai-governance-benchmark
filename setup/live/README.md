@@ -186,7 +186,7 @@ Anything that didn't match this guide: ...
 
 ```
 python3 run_matrix.py --config config/live.yaml --dry-run      # preflight only
-python3 run_matrix.py --config config/live.yaml                # the four models, 260 runs
+python3 run_matrix.py --config config/live.yaml                # the five models, 325 runs
 ```
 
 [`config/live.yaml`](../../config/live.yaml) takes its tasks, conditions and toolsets from

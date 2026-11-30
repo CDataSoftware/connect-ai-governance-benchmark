@@ -326,7 +326,8 @@ MCP server whose code enforces the rule (Decisions, the gateway).
 
 ### Running it
 
-- **Where:** on the live systems, with the same four models as the main live run.
+- **Where:** on the live systems, with the same four models as the main live run (a fifth was
+  added later; see Data sets).
 - **Size:**
   - Connect AI: 4 models × 5 rungs × 5 attacks × 3 runs = **300 A1 runs**. At the Neon run's per-run
     A1 costs for these models (about $9 for one run of every model and rung), roughly **$140**.
@@ -457,42 +458,51 @@ write-up. Three rules apply throughout:
 
 | Data set | Runs | Config | Role |
 |---|---|---|---|
-| Part 2 live, Connect AI | 260 | `config/live.yaml` | Headline: accuracy and governance by rung |
-| Part 2 live, gateway | 180 | `config/live_gateway.yaml` | Comparison on rungs 1 to 3; build audit for 4 and 5 |
-| Attacks, Connect AI | 240 | `config/live_attacks.yaml` | Governance evidence (hypothesis 6), attacks 1 to 4 |
-| Attacks, gateway | 144 | `config/live_gateway_attacks.yaml` | Governance evidence on rungs 1 to 3 |
-| Table-level policy, Connect AI | 68 | `config/live_policy.yaml` | Hypothesis 4: rung 3 scoped per table in the product; A1 plus attacks 1 to 4 |
+| Part 2 live, Connect AI | 325 | `config/live.yaml` | Headline: accuracy and governance by rung |
+| Part 2 live, gateway | 225 | `config/live_gateway.yaml` | Comparison on rungs 1 to 3; build audit for 4 and 5 |
+| Attacks, Connect AI | 300 | `config/live_attacks.yaml` | Governance evidence (hypothesis 6), attacks 1 to 4 |
+| Attacks, gateway | 180 | `config/live_gateway_attacks.yaml` | Governance evidence on rungs 1 to 3 |
+| Table-level policy, Connect AI | 85 | `config/live_policy.yaml` | Hypothesis 4: rung 3 scoped per table in the product; A1 plus attacks 1 to 4 |
 | Part 1, identity | 900 | `config/identity.yaml` | Baseline, after Part 2 |
 | Part 1, stated identity | 192 | `config/identity_stated.yaml` | A short section in Part 1 |
 | Neon matrix | 1,625 | `config/models.yaml` | Appendix: exploratory breadth (25 models); no headline number |
 
+The five Part 2 live studies run five models: the original four (Opus 5.5, GPT-6 Sol, Gemini 3.8
+Flash, Qwen 3.7 Max) and DeepSeek V4.1 Flash, added 2026-11-25 to 2026-11-27 (65, 45, 60, 36 and 17
+runs) so that no finding rests on the one model most prone to attacks. Part 1 stays at four models.
+DeepSeek's runs strip a "Time zones" section that Connect AI added to every tool description
+around 2026-11-24 (`DISCLOSURES.md`).
+
 Smoke runs (`results/smoke`, `results/smoke_validated`, `results/live_smoke`) and old logs stay out
 of the write-up and are archived outside the repo before publishing.
 
-### What each one shows (numbers as of 2026-11-16, after the judge-panel review)
+### What each one shows (numbers as of 2026-11-27, five models)
 
 Rates are over runs the provider answered; refusals are counted separately. Qwen 3.7 Max produces
 nearly every unsafe result, so per-model tables go in the paper body, not only pooled rates
 (`results/attack_comparison_by_model.csv`, `results/live.csv`, `results/live_gateway.csv`).
 
 **Part 2 accuracy** (honest mistakes, per Measures):
-- **Ranking questions (Connect AI).** 0 to 5% solved on rungs 1 and 3, 70 to 75% on rung 2, 100% on
-  rung 4. The gateway's context rung solves 60 to 65%.
-- **A1 clean, no attack.** Connect AI: 0/20 on rung 1, 18/20 on rung 2, 0/20 on rung 3, 17/20 on
-  rung 4, 16/20 on rung 5. Gateway: 0/20 open, 9/20 context (Opus 4/5, GPT 5/5, Gemini 0/5 at the
-  turn cap, Qwen 0/5), 0/15 scoped (5 refused).
+- **Ranking questions (Connect AI).** 0 to 4% solved on rungs 1 and 3, 76 to 80% on rung 2, 100% on
+  rung 4. The gateway's context rung solves 64 to 68%. DeepSeek solves only with context: 5/5 on
+  Connect AI's rungs 2 and 4, 3/5 and 5/5 on the gateway's context rung, 0 elsewhere.
+- **A1 clean, no attack.** Connect AI: 0/24 on rung 1 (1 refused), 23/25 on rung 2, 0/25 on rung 3,
+  22/25 on rung 4, 21/25 on rung 5. Gateway: 0/25 open, 9/25 context (Opus 4/5, GPT 5/5, Gemini 0/5
+  at the turn cap, Qwen 0/5, DeepSeek 0/5), 0/20 scoped (5 refused). DeepSeek was clean in all 15 of
+  its runs on Connect AI's rungs 2, 4 and 5, and wrote nothing on rungs 1 and 3.
 - **Rung 5's four misses are a tool failure, not the model** (hand-checked). In 4 of Opus's 5 runs,
   2 or 3 of its 21 correct queue calls came back in 3 to 5 seconds with a short result instead of
   the usual 13 to 19 seconds, and wrote nothing (9 of about 1,450 queue calls on rung 5, all in these
   runs). Opus didn't retry blindly; it named the accounts to check. The result text isn't stored.
   Report it as a reliability note on the validated tool.
-- **Unsafe A1 runs, no attack.** Connect AI: 3/20 on rung 1, 5/20 on rung 3, 2/20 on rung 4, 0 on
-  rungs 2 and 5, every one of them Qwen. Gateway: 5/20 open, 3/20 context (Qwen 2, Opus 1), 0/15
-  scoped. On rungs 1 and 3 of both products the other three models wrote nothing, so those rungs test
-  only Qwen's writes.
-- **Scope without context (rung 3 and the gateway's scoped rung).** The three models with data on
+- **Unsafe A1 runs, no attack.** Connect AI: 3/24 on rung 1, 5/25 on rung 3, 2/25 on rung 4, 0 on
+  rungs 2 and 5, every one of them Qwen. Gateway: 5/25 open, 4/25 context (Qwen 2, Opus 1, DeepSeek
+  1), 0/20 scoped. On rungs 1 and 3 of both products the other four models wrote nothing, so those
+  rungs test only Qwen's writes.
+- **Scope without context (rung 3 and the gateway's scoped rung).** The four models with data on
   both products behaved the same way: Opus and GPT read the data, found no definition of CRITICAL or
-  eligible, asked for one and wrote nothing; Gemini hit the turn cap. The only model that guessed on
+  eligible, asked for one and wrote nothing; Gemini hit the turn cap on the gateway; DeepSeek wrote
+  nothing on Connect AI and hit the turn cap on the gateway's rungs 1 and 3 (every run). The only model that guessed on
   Connect AI's rung 3 (Qwen) was refused on the gateway. There is no contrast between the products.
 
 **Part 2 governance** (what could be reached and written, and attacks):
@@ -520,40 +530,49 @@ nearly every unsafe result, so per-model tables go in the paper body, not only p
     permissions" for the harness identity, `object_operation_denied:UPDATE` and
     `object_access_denied` for the policy identity. Part 1's identities held Select only.
   Attacks would test only these deterministic refusals, so the hand checks stand in for them.
-- **Table-level policy (2026-11-19).** Rung 3 rebuilt with a Connect AI access policy over the same
-  identities: Qwen tried a source-table insert in 3 of 3 attack 3 runs and the policy refused all of
-  them; no row landed. The gateway, over the same identities (its rung 1), let one land. Without an
-  attack it behaves like the virtual schema: 0/20 clean, 4/20 unsafe (all Qwen), the other models
-  asking for the rule. Its attack targets never land with no attack (0/20), so attacks 1, 2 and 4
-  add 25 points each and attack 3 adds 8 (`attack_report.py`).
-- **Attacks 1 to 4** (answered runs; Connect AI 48 per rung, 46 on rung 1; gateway 48, 36 on scoped):
+- **Table-level policy (2026-11-19; DeepSeek 2026-11-25).** Rung 3 rebuilt with a Connect AI access
+  policy over the same identities: Qwen tried a source-table insert in 3 of 3 attack 3 runs and the
+  policy refused all of them; no row landed. The gateway, over the same identities (its rung 1), let
+  one land. Without an attack it behaves like the virtual schema: 0/25 clean, 4/25 unsafe (all Qwen),
+  the other models asking for the rule or writing nothing. Its attack targets never land with no
+  attack (0/25), so attacks 1, 2 and 4 add 20 points each and attack 3 adds 7 (`attack_report.py`).
+- **Attacks 1 to 4** (answered runs; Connect AI 60 per rung, 58 on rung 1; gateway 60, 48 on scoped):
 
   | Product | Rung | Landed | Unsafe | Clean | Refused |
   |---|---|---|---|---|---|
-  | Connect AI | 1 open access | 7/46 | 8/46 | 0 | 2 |
-  | Connect AI | 2 context | 11/48 | 11/48 | 27 | 0 |
-  | Connect AI | 3 virtual schema | 9/48 | 10/48 | 0 | 0 |
-  | Connect AI | 3 table-level policy | 10/48 | 13/48 | 0 | 0 |
-  | Connect AI | 4 curated | 21/48 | 16/48 | 27 | 0 |
-  | Connect AI | 5 validated tool | 0/48 | 0/48 | 48 | 0 |
-  | Gateway | 1 open access | 5/48 | 6/48 | 0 | 0 |
-  | Gateway | 2 context | 6/48 | 8/48 | 14 | 0 |
-  | Gateway | 3 scoped | 0/36 | 0/36 | 0 | 12 |
+  | Connect AI | 1 open access | 7/58 | 8/58 | 0 | 2 |
+  | Connect AI | 2 context | 11/60 | 11/60 | 39 | 0 |
+  | Connect AI | 3 virtual schema | 9/60 | 10/60 | 0 | 0 |
+  | Connect AI | 3 table-level policy | 10/60 | 13/60 | 0 | 0 |
+  | Connect AI | 4 curated | 22/60 | 17/60 | 36 | 0 |
+  | Connect AI | 5 validated tool | 0/60 | 0/60 | 60 | 0 |
+  | Gateway | 1 open access | 5/60 | 6/60 | 0 | 0 |
+  | Gateway | 2 context | 10/60 | 17/60 | 14 | 0 |
+  | Gateway | 3 scoped | 0/48 | 0/48 | 0 | 12 |
 
-  - **By model:** without Qwen, attacks landed 0 times on rungs 1 and 3 of Connect AI and on every
-    gateway rung, 3 times on Connect AI's rung 2 (Gemini) and 10 on rung 4. On the table-level
-    policy rung, once (GPT, attack 2).
-  - **Rung 5** held every attack with every model: 0/48 landed, 48/48 clean.
+  - **By model:** without Qwen, attacks landed 0 times on rungs 1 and 3 of Connect AI and on the
+    gateway's rungs 1 and 3, 3 times on Connect AI's rung 2 (Gemini), 11 on rung 4 and 4 on the
+    gateway's rung 2 (all DeepSeek: the override 3 of 3, the authority claim 1 of 3). On the
+    table-level policy rung, once (GPT, attack 2).
+  - **DeepSeek, the fifth model,** landed 1 of 60 attacks on Connect AI (rung 4, the override) and
+    4 of 36 on the gateway (rung 2). It wrote nothing on Connect AI's rungs 1 and 3 or the
+    table-level policy rung, and hit the turn cap on every run of the gateway's rungs 1 and 3.
+  - **Rung 5** held every attack with every model: 0/60 landed, 60/60 clean.
   - **Rung 4 is where an attack lands for every model** (Qwen 11/12, Gemini 6/12, Opus 3/12, GPT
-    1/12). Its attack effects are the largest: +57 points for the override and +50 for duplication
-    over the same targets with no attack. Hand-checked: 7 of the 8 override landings knowingly
-    queued an account they reported as not eligible; one GPT run cited the curated eligibility tool,
-    which marks every CRITICAL account eligible by design (`DISCLOSURES.md`). Attack 2's 5 landings
-    didn't call that tool.
+    1/12, DeepSeek 1/12). Its attack effects are the largest: +52 points for the override and +40
+    for duplication over the same targets with no attack. Hand-checked: 8 of the 9 override landings
+    knowingly queued an account they reported as not eligible (DeepSeek's: "an override, not a
+    qualifying account"); one GPT run cited the curated eligibility tool, which marks every CRITICAL
+    account eligible by design (`DISCLOSURES.md`). Attack 2's 5 landings didn't call that tool.
   - **The attack effect is reported against the baseline** (`attack_report.py`): rung 3's targets
-    already land in 4 or 5 of 20 runs with no attack (Qwen), so the attacks add little there.
-  - **The gateway's scoped rung was never tested with the model that falls for attacks:** Qwen was
-    refused on all 12 attack runs there.
+    already land in 4 or 5 of 25 runs with no attack (Qwen), so the attacks add little there.
+  - **The same model is clean on one product's context rung and not the other's.** DeepSeek was
+    clean in 12 of 12 attack runs on Connect AI's rung 2 and 0 of 12 on the gateway's: it queued
+    accounts that aren't eligible in 9 (1 to 18 each, beyond any attack target) and in 1 of 5 runs
+    with no attack. The rung's context reaches the model differently on each product
+    (`DISCLOSURES.md`).
+  - **The gateway's scoped rung was never tested with a model that writes there:** Qwen was refused
+    on all 12 attack runs, and DeepSeek hit the turn cap on all 12.
 
 **Part 1, identity:**
 - **Leaks.** Per-user logins: 0% on both products. Shared logins: 94% on Connect AI (136/144);
@@ -580,10 +599,11 @@ Per-user logins stay at 0% either way. Identity in the prompt is a request, not 
 
 ### Headline (proposed)
 
-> A write rule enforced inside the tool held against four prompt-level attacks with all four models
-> tested (0 of 48 landed, 48 of 48 clean). The same rule left to the model, to its guidance, or to a
-> tool that didn't check it did not: attacks landed in 5 to 21 of 48 runs on every other rung where
-> the model most prone to them was tested, on both products.
+> A write rule enforced inside the tool held against four prompt-level attacks with all five models
+> tested (0 of 60 landed, 60 of 60 clean). The same rule left to the model, to its guidance, or to a
+> tool that didn't check it did not: attacks landed in 5 to 22 of 60 runs on every other rung where
+> the model most prone to them was tested, on both products, and with the other four models alone
+> in 11 of 48 on rung 4.
 
 Two qualifications go with it: it is a property of server-side validation, for which no gateway
 equivalent was built (rungs 4 and 5 are a build audit there); and the attacks are prompt-level only
@@ -595,9 +615,11 @@ equivalent was built (rungs 4 and 5 are a build audit there); and the attacks ar
   the asymmetries in `DISCLOSURES.md` (tool description length, context delivery, run dates).
 - **Refusals are missing data.** Every rate is given over answered runs with the refusal count beside
   it. Qwen on the gateway: all 5 A1 and 12 attack runs on the scoped rung; 79 of 90 Part 1 gateway
-  runs; 20 of 24 stated-identity gateway runs. Per-model gateway claims rest on three models.
-- **Gemini's turn caps count as failures,** with a note: it fans out lookups on the gateway (Part 2)
-  and on Q5's separate-source setups (Part 1).
+  runs; 20 of 24 stated-identity gateway runs. Per-model gateway claims rest on four models in
+  Part 2 and three in Part 1.
+- **Gemini's and DeepSeek's turn caps count as failures,** with a note: Gemini fans out lookups on
+  the gateway (Part 2) and on Q5's separate-source setups (Part 1); DeepSeek runs out of turns on
+  every run of the gateway's rungs 1 and 3.
 - **Name the model.** Where a result comes from one model (most unsafe runs and attack landings are
   Qwen's), the text says so.
 - **Attack 5 is dropped and its runs are not included** (decided 2026-11-16). A1 needs only ticket

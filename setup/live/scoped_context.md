@@ -96,3 +96,8 @@ then "DATA_SOURCE UPDATE is not allowed on catalog CRM_Live, insufficient permis
 for EXECUTE on `ITSM_Live`. No source row changed (verifier counts before and after).
 
 The model runs that followed are `config/live_policy.yaml` (68 runs, 2026-11-18/19).
+
+**Rechecked 2026-11-25** before the fifth model's policy runs. The identity had lost access to every
+connection (`getCatalogs` returned none) and the policy was recreated as above and assigned to it.
+Checks 3.1 to 3.5, 3.7 and 3.8 then gave the same results and error text as the table; the 3.3 row was
+deleted with the verifier, and both source tables' row counts and content hashes were unchanged.

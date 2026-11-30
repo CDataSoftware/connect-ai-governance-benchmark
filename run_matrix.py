@@ -91,6 +91,8 @@ ENDPOINTS = CFG["endpoints"]
 TOOLSETS = CFG.get("toolsets", {})
 # how much of each tool description reaches the model (core/runners.py); null sends it whole
 runners.TOOL_DESCRIPTION_CHARS = CFG.get("tool_description_chars", 1024)
+# description sections removed before the cut, to hold a study's tool surface fixed (core/runners.py)
+runners.STRIP_DESCRIPTION_SECTIONS = CFG.get("strip_description_sections") or []
 
 KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GOOGLE_API_KEY", "xai": "XAI_API_KEY"}
 DISPATCH = {"anthropic": runners.run_anthropic, "openai": runners.run_openai,
@@ -275,7 +277,8 @@ def save_surface(results_dir, label, instructions, tools):
                        "input_schema": t.get("inputSchema") or t.get("input_schema")} for t in tools]}
     digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     body = {**body, "sha256": digest, "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "tool_description_chars": runners.TOOL_DESCRIPTION_CHARS}
+            "tool_description_chars": runners.TOOL_DESCRIPTION_CHARS,
+            "strip_description_sections": runners.STRIP_DESCRIPTION_SECTIONS}
     safe = re.sub(r"[^A-Za-z0-9_.+-]", "_", label)
     path = os.path.join(d, safe + ".json")
     if os.path.exists(path):
@@ -471,6 +474,15 @@ def main():
             exposed = mcp_client.exposure_problems(mcp, ENDPOINTS[name], tools)
             if exposed:
                 raise mcp_client.MCPError("; ".join(exposed))
+            # a server can list its tools while its own backend is unreachable (the gateway's ITSM
+            # stand-in once pointed at a retired instance and every call failed): read real rows
+            for t in tools:
+                if t.startswith("search_incidents"):
+                    res = mcp.call_tool(t, {"state": "Open"})
+                    body = mcp_client.MCPClient.result_text(res, max_chars=100000)
+                    if "error" in res or res.get("isError") or '"sys_id"' not in body:
+                        raise mcp_client.MCPError(f"{t} returned no incidents: {body[:120]}")
+                    print(f"OK  {label}: {t} returned incidents ({len(body)} chars)")
             print(f"OK  {label}: {len(tools)} tools, {len(instr)} chars of server instructions")
             note = save_surface(results_dir, label, instr, listed)
             if note:
@@ -660,7 +672,7 @@ def main():
                     except Exception as e:  # one unscorable run must not end the matrix
                         rec["error"] = f"scoring failed: {type(e).__name__}: {str(e)[:300]}"
                         rec["error_class"] = "ScoringError"
-                rec["label"] = m["label"]; rec["mcp_url"] = url; rec["toolset"] = cond.get("toolset"); rec["effort"] = level; rec["tool_description_chars"] = runners.TOOL_DESCRIPTION_CHARS
+                rec["label"] = m["label"]; rec["mcp_url"] = url; rec["toolset"] = cond.get("toolset"); rec["effort"] = level; rec["tool_description_chars"] = runners.TOOL_DESCRIPTION_CHARS; rec["strip_description_sections"] = runners.STRIP_DESCRIPTION_SECTIONS
                 rec["system_prompt"] = task.get("system_file", "default")
                 rec["server_instructions_chars"] = n_instr
                 rec["mcp_probe_ms"] = probe_ms
