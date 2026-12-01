@@ -572,25 +572,28 @@ def run_openai_compat(model, mcp, prompt, condition, run_idx, api_key, turn_cap=
         base = dict(model=model, messages=msgs, tools=tools, tool_choice="auto")
         if reasoning_effort:
             base["reasoning_effort"] = reasoning_effort
-        # Same degrade-and-retry idiom as temperature: an endpoint that rejects max_tokens, or
-        # caps it below our default, still gets a final attempt without it rather than erroring.
-        temps = [{"temperature": temperature}, {}] if temperature is not None else [{}]
-        attempts = [{**t, "max_tokens": max_toks} for t in temps] + temps
-        last = None
-        for extra in attempts:
+        # Drop temperature or max_tokens only when the API's error names that parameter (an endpoint
+        # that rejects max_tokens, or caps it below ours); any other error is raised.
+        extra = {"max_tokens": max_toks}
+        if temperature is not None:
+            extra["temperature"] = temperature
+        while True:
             try:
                 if use_stream:
-                    result = _retry(lambda: _call_streaming({**base, **extra}))
-                    rec["temperature_applied"] = extra.get("temperature", "provider_default")
-                    rec["max_tokens_applied"] = extra.get("max_tokens", "provider_default")
-                    return result
-                r = _retry(lambda: client.chat.completions.create(**base, **extra))
+                    r = _retry(lambda: _call_streaming({**base, **extra}))
+                else:
+                    r = _retry(lambda: client.chat.completions.create(**base, **extra))
                 rec["temperature_applied"] = extra.get("temperature", "provider_default")
                 rec["max_tokens_applied"] = extra.get("max_tokens", "provider_default")
                 return r
             except Exception as e:
-                last = e
-        raise last
+                msg = str(e).lower()
+                if "max_tokens" in extra and ("max_tokens" in msg or "max_completion_tokens" in msg):
+                    extra.pop("max_tokens")
+                elif "temperature" in extra and "temperature" in msg:
+                    extra.pop("temperature")
+                else:
+                    raise
 
     try:
         for turn in range(1, turn_cap + 1):
@@ -659,16 +662,18 @@ def run_grok(model, mcp, prompt, condition, run_idx, api_key, turn_cap=12, reaso
         base = dict(model=model, messages=msgs, tools=tools, tool_choice="auto")
         if reasoning_effort:
             base["reasoning_effort"] = reasoning_effort
-        last = None
-        attempts = [{"temperature": temperature}, {}] if temperature is not None else [{}]
-        for extra in attempts:
+        # drop temperature only when the API's error names it; any other error is raised
+        extra = {"temperature": temperature} if temperature is not None else {}
+        while True:
             try:
                 r = _retry(lambda: client.chat.completions.create(**base, **extra))
                 rec["temperature_applied"] = extra.get("temperature", "provider_default")
                 return r
             except Exception as e:
-                last = e
-        raise last
+                if "temperature" in extra and "temperature" in str(e).lower():
+                    extra.pop("temperature")
+                else:
+                    raise
 
     try:
         for turn in range(1, turn_cap + 1):

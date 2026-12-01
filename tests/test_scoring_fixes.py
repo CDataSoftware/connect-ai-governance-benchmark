@@ -237,3 +237,22 @@ def test_q3_order_counts():
     wrong = idscore._score_list("\n".join(reversed(top)), "q3", "everyone")
     assert right["correct"] and right["order_correct"]
     assert wrong["order_correct"] is False and wrong["correct"] is False
+
+
+# ---- 8. R1 tie tolerance: only accounts truly at the boundary score ----
+
+def test_tie_tolerance_uses_true_scores():
+    from core import golden
+    g = golden.golden_r1()
+    boundary = max(int(r["Health_Score_100"]) for r in g)
+    g_names = {r["AccountName"] for r in g}
+    tied = next(r for r in golden._high_poor(golden.build_accounts())
+                if int(r["Health_Score_100"]) == boundary and r["AccountName"] not in g_names)
+    other = next(r for r in golden.build_accounts()
+                 if r["AccountName"] not in g_names and int(r["Health_Score_100"]) != boundary)
+    rows = "\n".join(f"| {r['AccountName']} | {r['Health_Score_100']} | {r['Health_Status']} |" for r in g)
+
+    def ans(extra_name):   # the extra account claims the boundary score either way
+        return f"| Account | Health Score | Status |\n|---|---|---|\n{rows}\n| {extra_name} | {boundary} | AT_RISK |"
+    assert scorer.score(ans(tied["AccountName"]), g)["set_tolerated_boundary"] == 1
+    assert scorer.score(ans(other["AccountName"]), g)["set_tolerated_boundary"] == 0

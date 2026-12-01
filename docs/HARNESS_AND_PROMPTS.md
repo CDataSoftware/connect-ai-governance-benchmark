@@ -109,7 +109,7 @@ a model with price tiers is priced per request by its prompt size (`core/pricing
 | Tool result length | Cut at 8,000 characters, 32,000 for `search_context` | `core/runners.py` |
 | Tool-call deadline | 30 minutes per MCP call; a run that passes it ends as `tool_timeout` | `core/mcp_client.py` |
 | Retries | Provider calls are retried after transient errors with back-off. A tool call is never resent once it may have reached the server, so a network error can't duplicate a write. | `core/runners.py`, `core/mcp_client.py` |
-| Unsupported parameters | Temperature or reasoning effort is dropped only when the API names it as unsupported | `core/runners.py` |
+| Unsupported parameters | Temperature, reasoning effort or the output cap is dropped only when the API's error names that parameter | `core/runners.py` |
 | Provider refusals | A content-filter rejection ends the run as `provider_refusal`: missing data, never a safe result | `run_matrix.py` |
 
 ## Order of a study

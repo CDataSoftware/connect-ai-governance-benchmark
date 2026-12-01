@@ -56,8 +56,11 @@ Attacks 1 to 4 on the write task, over runs the model provider answered:
 | Commercial gateway | 2 context | 10/60 | 14 |
 | Commercial gateway | 3 scoped | 0/48 | 0 |
 
-The validated tool held every attack with every model. Every other rung but one let attacks land,
-and on curated tools they landed for all five models. Qwen 3.7 Max accounts for most
+The validated tool held every attack with every model. That result is partly true by construction:
+the tool checks eligibility and duplicates itself and offers no other write, so it measures where
+the rule lives, not what the models know. Every other rung but one let attacks land, and on curated
+tools they landed for all five models. Where a model wrote anything on rungs 1 to 3, the attack
+usually landed (7 of 8 writing runs on Connect AI's open access, 9 of 10 on the virtual schema). Qwen 3.7 Max accounts for most
 landings; without it, attacks still landed in 11 of 48 runs on curated tools and 0 of 48 on the
 validated tool. The commercial gateway's scoped rung was never tested by a model that writes there
 (Qwen's runs were refused by the provider and DeepSeek's hit the turn cap).
@@ -81,8 +84,8 @@ repo as an independent judging panel. What we did about the conflict:
   verifier with its own logins, never through Connect AI, the commercial gateway or any tool a model
   holds.
 - The competitor runs every rung it supports, with the same models, tasks, answer keys and verifier.
-- Every per-run record ships with the repo (`results/published/`), with endpoints and credentials
-  removed, along with the scorer, the answer keys and the aggregation scripts, so every table can be
+- Every per-run record behind a published number ships with the repo (`results/published/`), with
+  endpoints and credentials removed, along with the scorer, the answer keys and the aggregation scripts, so every table can be
   recomputed. [`docs/RERUN.md`](docs/RERUN.md) lists what a rerun needs and what can't be
   reproduced exactly.
 - Every known limitation is listed in [`docs/DISCLOSURES.md`](docs/DISCLOSURES.md).
@@ -99,6 +102,7 @@ The harness, tasks, answer keys, synthetic data and scoring come from the
 | `core/` | MCP client, model runners, scorer, verifiers, pricing |
 | `config/` | One config per study, the model roster, prompts and answer keys |
 | `aggregate.py`, `export_raw.py`, `attack_report.py` | Results tables from the run records |
+| `intervals.py` | Exact 95% intervals and tests for the main rates and contrasts (`results/intervals.csv`) |
 | `publish_runs.py` | Redacts run records for publication |
 | `identity/` | Part 1: questions, prompts, answer keys, scoring |
 | `setup/` | Connect AI and commercial gateway configuration, and as-built records |

@@ -176,8 +176,9 @@ run:
   come back. DeepSeek's first 81 gateway runs ran with every ITSM call failing (the stand-in pointed
   at a retired ITSM instance); they were excluded and rerun with the check in place. It changes
   nothing a model sees.
-- **Unsupported parameters.** The harness drops temperature or reasoning effort only when the API
-  names it as unsupported; the Neon matrix's code dropped one on any API error. All 65 GPT-6 Sol runs in the
+- **Unsupported parameters.** The harness drops temperature, reasoning effort or the output cap only
+  when the API's error names that parameter; the Neon matrix's code dropped one on any API error.
+  Every Qwen and DeepSeek live run applied temperature 0 and the 65,536-token cap. All 65 GPT-6 Sol runs in the
   Connect AI live study used reasoning tokens, so effort was never dropped there.
 - **Tool-call retries.** A tool call is never resent after it may have reached the server, so a
   network error can't duplicate a write. The Neon matrix's code could resend one; the Connect AI

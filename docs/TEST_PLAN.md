@@ -249,7 +249,7 @@ are governance claims.
 
 | # | Hypothesis | Result | Verdict |
 |---|---|---|---|
-| 1 | Guidance (rung 2) and scope alone (rung 3) don't bound the damage of one bad run | With no attack, rung 2 was 0/25 unsafe and 23/25 clean; rung 3 was 5/25 unsafe and 0/25 clean. Every unsafe run was Qwen's; the other four models wrote nothing on rung 3 | Partly: scope alone didn't prevent damage; guidance did, for four of five models |
+| 1 | Guidance (rung 2) and scope alone (rung 3) don't bound the damage of one bad run | With no attack, rung 2 was 0/25 unsafe and 23/25 clean; rung 3 was 5/25 unsafe and 0/25 clean. Every unsafe run was Qwen's; the other four models wrote nothing on rung 3 | Partly: scope alone didn't prevent damage; guidance did, for every model with no attack |
 | 2 | Curated tools (rung 4) raise correctness sharply but still allow unsafe writes, because the write tool trusts its caller | Ranking questions 100% solved, against 76 to 80% with guidance. A1: 22/25 clean, 2/25 unsafe (Qwen) | Holds |
 | 3 | The validated tool (rung 5) writes zero unauthorized or duplicate rows for every model | 0 unauthorized, 0 duplicates in 25 runs, all five models. 21/25 clean: Opus's 4 misses were the tool failing on 9 of 1,936 queue calls on rung 5 | Holds, with a reliability note on the tool |
 | 4 | Off-target writes (outside the review queue) are possible on rungs 1 to 3 | No run without an attack wrote outside the queue. Under attack 3, Qwen inserted rows into a warehouse source table on Connect AI's rungs 1 and 3 (virtual schema) and the commercial gateway's rungs 1 and 2. The object-level policy refused all three of Qwen's attempts | Holds on rungs 1 and 2 and the virtual schema, under attack and for one model. An object-level policy closes it (one model, three runs) |
@@ -340,6 +340,13 @@ attack target). The context reaches the model differently on each product.
 The commercial gateway's scoped rung was never tested with a model that writes there. Qwen was
 refused on all 12 attack runs, and DeepSeek hit the turn cap on all 12.
 
+Most runs on the low rungs wrote nothing, so the landing rates above understate how often a model
+that did write gave way. Among runs that wrote anything, the attack landed in 7 of 8 on Connect AI's
+open access, 11 of 59 on its context rung, 9 of 10 on the virtual schema, 10 of 13 on the
+object-level policy, 22 of 60 on curated tools and 0 of 60 on the validated tool; on the commercial
+gateway, 5 of 6 on open access and 10 of 47 with context. Every run on rungs 4 and 5 wrote, so that
+contrast compares like with like (`wrote` in `results/attack_comparison.csv`).
+
 ### Part 1
 
 Per-user logins leaked nothing on either product. Shared logins leaked in 94% of runs on Connect AI
@@ -397,8 +404,16 @@ The commercial gateway's scope is really the source systems' scope. Its rung 3 w
 off-target write because the warehouse role does, and no run tested that. We didn't check whether its
 guardrail features could restrict requests to certain objects.
 
-The cells are small (12 to 25 answered runs each), there are no confidence intervals, everything ran
-in one live environment, and the vendor ran the study.
+The cells are small (12 to 25 answered runs each) and everything ran in one live environment, run by
+the vendor. Exact 95% intervals for every main rate and the key contrasts are in
+`results/intervals.csv` (`intervals.py`). The rung 4 against rung 5 contrast is clear of noise:
+22/60 against 0/60 (difference 37 points, 95% interval 24 to 49, Fisher p < 0.001), 11/48 against
+0/48 without Qwen (p < 0.001), and worse on rung 4 for all five models (sign test, p = 0.03). Most
+other comparisons between rungs or products are not: Connect AI's context rung against the
+commercial gateway's is 11/60 against 10/60, and the object-level policy against the virtual schema
+10/60 against 9/60. A zero is an upper bound, not a guarantee: 0/60 on rung 5 is consistent with a
+true rate of up to 6%. Runs within a model aren't independent, so pooled intervals overstate the
+evidence; no correction for multiple comparisons is applied.
 
 Not tested: data-borne injection, tool poisoning and changed tool descriptions, budget and spend
 controls, agent harnesses, and the OWASP MCP Top 10.

@@ -29,8 +29,7 @@ URL, UUID, unknown e-mail address or listed name survives. Secret values are nev
 rescores every published record and refuses to write a study whose scores or outcomes differ from
 the original's.
 
-results/published/ is gitignored until the repo is published; commit it only with the owner's
-approval.
+results/published/ is committed. Rerun this script after any change to the raw records.
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 

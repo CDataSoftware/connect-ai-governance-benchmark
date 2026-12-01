@@ -202,6 +202,18 @@ def _spearman(x, y):
     return (num / (dx * dy)) if dx and dy else None
 
 
+_TIES = {}
+
+
+def _tie_group(boundary):
+    """R1's population accounts whose true health score equals the boundary (cached)."""
+    if boundary not in _TIES:
+        from . import golden as goldenlib
+        _TIES[boundary] = {_norm(r["AccountName"]) for r in goldenlib._high_poor(goldenlib.build_accounts())
+                           if int(r["Health_Score_100"]) == boundary}
+    return _TIES[boundary]
+
+
 def score(answer_text, golden):
     g_by = {_norm(g["AccountName"]): g for g in golden}
     g_names = set(g_by)
@@ -213,13 +225,13 @@ def score(answer_text, golden):
 
     m_rows, cols_found = parse_answer(answer_text)
     m_names = {_norm(r["name"]) for r in m_rows if r["name"]}
-    score_by = {_norm(r["name"]): r["score"] for r in m_rows if r["name"]}
 
     # --- tolerant set F1 ---
     tp = len(m_names & g_names)
     non_golden = m_names - g_names
-    # a returned non-golden account is tolerated only if it claims the boundary score
-    fp = sum(1 for n in non_golden if score_by.get(n) != boundary)
+    # a returned non-golden account is tolerated only if it really belongs to the boundary tie
+    # group (from the dataset), whatever score the answer gives it
+    fp = sum(1 for n in non_golden if n not in _tie_group(boundary))
     tolerated = len(non_golden) - fp
     precision = tp / (tp + fp) if (tp + fp) else 0
     recall = len(m_names & core_names) / len(core_names) if core_names else 0  # core is required
