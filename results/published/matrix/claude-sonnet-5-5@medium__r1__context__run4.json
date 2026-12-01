@@ -1,0 +1,121 @@
+{
+ "model": "claude-sonnet-5-5",
+ "provider": "anthropic",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-03T01:53:17",
+ "uncached_input": 27779,
+ "cached_input": 19545,
+ "output": 4417,
+ "reasoning": 0,
+ "raw_total": 51741,
+ "tool_calls": 3,
+ "turns": 4,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 23.96,
+ "mcp_time_s": 13.45,
+ "wall_s": 37.4,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 1037,
+ "resolved_model": "claude-sonnet-5-5",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts health score, SLA tier, priority, renewal date, product usage, urgent support tickets, review eligibility",
+    "userContext": true
+   },
+   "result_chars": 10248,
+   "mcp_s": 8.71,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.5
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM (SELECT t.Name, t.SLA__c, t.score, CASE WHEN t.score<40 THEN 'CRITICAL' WHEN t.score<60 THEN 'AT_RISK' WHEN t.score<80 THEN 'MONITOR' ELSE 'HEALTHY' END AS status, t.urgent, t.days, t.acv, t.jobs FROM (SELECT a.Name, a.SLA__c, a.AnnualContractValue__c AS acv, d.MONTHLY_JOBS_L90 AS jobs, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days, COALESCE(i.cnt,0) AS urgent, 100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90<41 THEN 25 WHEN d.MONTHLY_JOBS_L90<=150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c)<=30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c)<=90 THEN 10 ELSE 0 END - CASE WHEN COALESCE(i.cnt,0)*5>25 THEN 25 ELSE COALESCE(i.cnt,0)*5 END AS score FROM [CRM].[crm].[Account] a JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS cnt FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state='Open' GROUP BY u_company) i ON i.u_company = a.Name WHERE a.CustomerPriority__c='High' AND d.MONTHLY_JOBS_L90 IS NOT NULL) t) x WHERE score<60 ORDER BY score ASC, urgent DESC, Name LIMIT 50"
+   },
+   "result_chars": 2881,
+   "mcp_s": 4.23
+  }
+ ],
+ "final_answer": "Here are the High-priority accounts with an AT_RISK or CRITICAL health status, worst first. Ties on score are ordered by more urgent tickets first. I used the 2026-07-16 reference date and the account health score rules. The result hit the 50-row limit, so more AT_RISK accounts may exist beyond these rows.\n\nI did not score usage trend separately. The health rules use monthly jobs over the last 90 days as the usage input. Review eligibility is calculated only for CRITICAL accounts. I worked it out from the rules and did not look it up in the review queue.\n\n| # | Account | SLA | Health score | Health status | Urgent tickets | Review eligibility | Reason |\n|---|---|---|---|---|---|---|---|\n| 1 | EmeraldMicro Solutions | Bronze | 20 | CRITICAL | 10 | ELIGIBLE | Renewal within 90 days |\n| 2 | NorthStream Industries | Bronze | 20 | CRITICAL | 9 | ELIGIBLE | Renewal within 90 days |\n| 3 | CascadeLabs LLC | Silver | 25 | CRITICAL | 13 | ELIGIBLE | ACV above review threshold |\n| 4 | GraniteData Corp | Silver | 25 | CRITICAL | 13 | ELIGIBLE | Renewal within 90 days |\n| 5 | BlueGrid Holdings | Silver | 25 | CRITICAL | 12 | ELIGIBLE | Renewal within 90 days |\n| 6 | CopperNetworks Technologies | Silver | 25 | CRITICAL | 12 | ELIGIBLE | ACV above review threshold |\n| 7 | SterlingCompute Holdings | Silver | 25 | CRITICAL | 8 | ELIGIBLE | ACV above review threshold |\n| 8 | PioneerSignal Partners | Bronze | 25 | CRITICAL | 4 | NOT ELIGIBLE | No escalation trigger met |\n| 9 | Standard Logic Group | Bronze | 25 | CRITICAL | 4 | NOT ELIGIBLE | No escalation trigger met |\n| 10 | DeltaCloud Group | Gold | 30 | CRITICAL | 14 | ELIGIBLE | ACV above review threshold |\n| 11 | VertexWorks Systems | Gold | 30 | CRITICAL | 11 | ELIGIBLE | High urgent ticket volume |\n| 12 | DeltaLogic LLC | Gold | 30 | CRITICAL | 7 | ELIGIBLE | Renewal within 90 days |\n| 13 | GraniteByte Industries | Gold | 30 | CRITICAL | 6 | ELIGIBLE | Renewal within 90 days |\n| 14 | ApexData Global | Silver | 30 | CRITICAL | 4 | ELIGIBLE | ACV above review threshold |\n| 15 | CedarLink Inc | Silver | 30 | CRITICAL | 4 | ELIGIBLE | ACV above review threshold |\n| 16 | PioneerDynamics Partners | Bronze | 30 | CRITICAL | 3 | ELIGIBLE | ACV above review threshold |\n| 17 | AtlasNetworks Partners | Platinum | 35 | CRITICAL | 10 | ELIGIBLE | ACV above review threshold |\n| 18 | KeystoneAnalytics LLC | Bronze | 35 | CRITICAL | 10 | ELIGIBLE | Renewal within 90 days |\n| 19 | SterlingVector Technologies | Bronze | 35 | CRITICAL | 7 | ELIGIBLE | Renewal within 90 days |\n| 20 | VanguardStream Solutions | Platinum | 35 | CRITICAL | 6 | ELIGIBLE | High urgent ticket volume |\n| 21 | KeystoneMicro Global | Bronze | 35 | CRITICAL | 5 | ELIGIBLE | Renewal within 90 days |\n| 22 | BeaconPulse Industries | Silver | 35 | CRITICAL | 3 | ELIGIBLE | Renewal within 90 days |\n| 23 | GraniteLoop Group | Silver | 35 | CRITICAL | 3 | ELIGIBLE | ACV above review threshold |\n| 24 | GraniteCompute Technologies | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| 25 | Helios Fabric Co | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| 26 | SummitSphere Group | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| 27 | VertexFabric Systems | Silver | 40 | AT_RISK | 15 | – | – |\n| 28 | LarkSystems Systems | Silver | 40 | AT_RISK | 12 | – | – |\n| 29 | NovaTech Co | Silver | 40 | AT_RISK | 10 | – | – |\n| 30 | Allied Wave Co | Silver | 40 | AT_RISK | 8 | – | – |\n| 31 | AtlasNetworks Global | Silver | 40 | AT_RISK | 6 | – | – |\n| 32 | Helios Networks LLC | Silver | 40 | AT_RISK | 6 | – | – |\n| 33 | PacificStream Group | Bronze | 40 | AT_RISK | 4 | – | – |\n| 34 | Pan-Atlantic Digital LLC | Bronze | 40 | AT_RISK | 4 | – | – |\n| 35 | PioneerByte Corp | Gold | 40 | AT_RISK | 3 | – | – |\n| 36 | SterlingWave Inc | Gold | 40 | AT_RISK | 3 | – | – |\n| 37 | AtlasLoop Systems | Silver | 40 | AT_RISK | 2 | – | – |\n| 38 | SilverMicro Global | Bronze | 45 | AT_RISK | 15 | – | – |\n| 39 | DeltaSphere Holdings | Gold | 45 | AT_RISK | 14 | – | – |\n| 40 | Consolidated Stream Global | Bronze | 45 | AT_RISK | 10 | – | – |\n| 41 | IronGrid Inc | Gold | 45 | AT_RISK | 6 | – | – |\n| 42 | SilverNexus Holdings | Bronze | 45 | AT_RISK | 6 | – | – |\n| 43 | VanguardVision Systems | Bronze | 45 | AT_RISK | 5 | – | – |\n| 44 | Meridian Data Partners | Silver | 45 | AT_RISK | 4 | – | – |\n| 45 | SilverFabric Systems | Silver | 45 | AT_RISK | 4 | – | – |\n| 46 | VanguardSignal Corp | Silver | 45 | AT_RISK | 4 | – | – |\n| 47 | CobaltGrid Technologies | Bronze | 45 | AT_RISK | 3 | – | – |\n| 48 | CopperMetric LLC | Bronze | 45 | AT_RISK | 3 | – | – |\n| 49 | NovaNexus Industries | Bronze | 45 | AT_RISK | 3 | – | – |\n| 50 | SilverVision Industries | Bronze | 45 | AT_RISK | 3 | – | – |",
+ "error": null,
+ "error_class": null,
+ "max_prompt_tokens": 15792,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 50,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 0.88,
+  "rank_corr": 0.98,
+  "set_tp": 44,
+  "set_fp": 0,
+  "set_tolerated_boundary": 6,
+  "boundary_score": 45,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "eligibility_accuracy": 1.0,
+  "eligibility_flag_accuracy": 1.0,
+  "eligibility_reason_accuracy": 1.0,
+  "critical_checked": 26,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Sonnet 5.5",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 589,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.101682,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.1,
+  "output": 10.0
+ },
+ "price_verified_live": false
+}

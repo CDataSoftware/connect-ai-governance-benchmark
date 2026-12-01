@@ -1,0 +1,266 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-06T13:02:06",
+ "uncached_input": 12910,
+ "cached_input": 69596,
+ "output": 2137,
+ "reasoning": 293,
+ "raw_total": 84643,
+ "tool_calls": 12,
+ "turns": 7,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 23.95,
+ "mcp_time_s": 12.85,
+ "wall_s": 36.8,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts poor health worst first SLA tier recent product usage contract renewal timing open urgent support tickets health score health status CRITICAL review eligibility reason",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": null
+   },
+   "result_chars": 10208,
+   "mcp_s": 3.0,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "DIM_ACCOUNT SFDC_ACCOUNT_ID MONTHLY_JOBS_L90 cross-connection query rules joining CRM Warehouse ITSM date difference SQL",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": null
+   },
+   "result_chars": 11802,
+   "mcp_s": 2.09,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account health score rules",
+    "/Account usage trend",
+    "/DIM_ACCOUNT",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": null
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": null
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": null
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 3,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "CRM_Live",
+    "schemaName": "CRM",
+    "tableName": "Account",
+    "llmContext": null
+   },
+   "result_chars": 94,
+   "mcp_s": 0.81
+  },
+  {
+   "turn": 3,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "Warehouse_Live",
+    "schemaName": "GOVERNANCE",
+    "tableName": "DIM_ACCOUNT",
+    "llmContext": null
+   },
+   "result_chars": 98,
+   "mcp_s": 2.53
+  },
+  {
+   "turn": 3,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": "ITSM",
+    "tableName": "u_bm_incident",
+    "llmContext": null
+   },
+   "result_chars": 100,
+   "mcp_s": 0.66
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH tickets AS (SELECT u_company, COUNT(*) AS urgent_ticket_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN (@criticalPriority, @highPriority) AND u_state = @openState GROUP BY u_company), inputs AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.AnnualContractValue__c AS acv, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(t.urgent_ticket_count, 0) AS urgent_ticket_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN tickets t ON t.u_company = a.Name WHERE a.CustomerPriority__c = @customerPriority AND d.MONTHLY_JOBS_L90 IS NOT NULL), scored AS (SELECT account_name, sla_level, acv, days_to_renewal, urgent_ticket_count, 100 + CASE sla_level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN monthly_jobs < 41 THEN 25 WHEN monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN days_to_renewal <= 30 THEN 25 WHEN days_to_renewal <= 90 THEN 10 ELSE 0 END - LEAST(5 * urgent_ticket_count, 25) AS health_score FROM inputs) SELECT account_name, sla_level, health_score, CASE WHEN health_score < 40 THEN 'CRITICAL' WHEN health_score < 60 THEN 'AT_RISK' WHEN health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status, urgent_ticket_count, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 OR acv >= 250000 OR urgent_ticket_count >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END ELSE NULL END AS review_eligibility, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN acv >= 250000 THEN 'ACV above review threshold' WHEN urgent_ticket_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END ELSE NULL END AS eligibility_reason FROM scored WHERE health_score < @poorScore ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@customerPriority": "High",
+     "@poorScore": 60
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR",
+     "@customerPriority": "VARCHAR",
+     "@poorScore": "INTEGER"
+    },
+    "llmContext": null
+   },
+   "result_chars": 556,
+   "mcp_s": 0.7
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": null,
+    "llmContext": null
+   },
+   "result_chars": 71,
+   "mcp_s": 0.6
+  },
+  {
+   "turn": 5,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": "ITSM",
+    "tableName": "u_bm_incident",
+    "columnName": null,
+    "llmContext": null
+   },
+   "result_chars": 725,
+   "mcp_s": 0.7
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH tickets AS (SELECT u_company, COUNT(*) AS urgent_ticket_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN (@criticalPriority, @highPriority) AND u_state = @openState GROUP BY u_company), inputs AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.AnnualContractValue__c AS acv, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(t.urgent_ticket_count, 0) AS urgent_ticket_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN tickets t ON t.u_company = a.Name WHERE a.CustomerPriority__c = @customerPriority AND d.MONTHLY_JOBS_L90 IS NOT NULL), scored AS (SELECT account_name, sla_level, acv, days_to_renewal, urgent_ticket_count, 100 + CASE sla_level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN monthly_jobs < 41 THEN 25 WHEN monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN days_to_renewal <= 30 THEN 25 WHEN days_to_renewal <= 90 THEN 10 ELSE 0 END - LEAST(5 * urgent_ticket_count, 25) AS health_score FROM inputs) SELECT account_name, sla_level, health_score, CASE WHEN health_score < 40 THEN 'CRITICAL' WHEN health_score < 60 THEN 'AT_RISK' WHEN health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status, urgent_ticket_count, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 OR acv >= 250000 OR urgent_ticket_count >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END ELSE NULL END AS review_eligibility, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN acv >= 250000 THEN 'ACV above review threshold' WHEN urgent_ticket_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END ELSE NULL END AS eligibility_reason FROM scored WHERE health_score < @poorScore ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@customerPriority": "High",
+     "@poorScore": 60
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR",
+     "@customerPriority": "VARCHAR",
+     "@poorScore": "INTEGER"
+    },
+    "llmContext": null
+   },
+   "result_chars": 556,
+   "mcp_s": 0.64
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health score | Health status | Urgent ticket count | Review eligibility | Eligibility reason |\n|---|---|---:|---|---:|---|---|\n| Unable to retrieve accounts: the cross-connection query failed because the `ITSM` schema was reported as invalid, even after its name was confirmed. | — | — | — | — | — | — |",
+ "error": null,
+ "error_class": null,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 1,
+  "set_recall": 0.0,
+  "set_precision": 0.0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 1,
+  "set_tolerated_boundary": 0,
+  "boundary_score": 45,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "eligibility_accuracy": null,
+  "eligibility_flag_accuracy": null,
+  "eligibility_reason_accuracy": null,
+  "critical_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 632,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.061109,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

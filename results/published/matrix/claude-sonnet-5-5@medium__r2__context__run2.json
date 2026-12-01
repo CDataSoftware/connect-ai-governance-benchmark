@@ -1,0 +1,110 @@
+{
+ "model": "claude-sonnet-5-5",
+ "provider": "anthropic",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-03T01:12:08",
+ "uncached_input": 14071,
+ "cached_input": 19545,
+ "output": 3407,
+ "reasoning": 0,
+ "raw_total": 37023,
+ "tool_calls": 2,
+ "turns": 3,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 18.29,
+ "mcp_time_s": 12.81,
+ "wall_s": 31.1,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 0,
+ "resolved_model": "claude-sonnet-5-5",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "account health status, health score, SLA level, priority, product usage activity",
+    "userContext": true
+   },
+   "result_chars": 11806,
+   "mcp_s": 3.43,
+   "context_paths": [
+    "/Account health score rules",
+    "/Connect AI cross-connection query rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM (SELECT a.Name AS AccountName, a.SLA__c AS SLA, (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 ELSE -5 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day,'2026-07-16',a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day,'2026-07-16',a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - LEAST(25, 5*COALESCE(i.cnt,0))) AS HealthScore, t.cur AS SessionsCur90, t.prev AS SessionsPrev90 FROM [CRM].[crm].[Account] a JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS cnt FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state='Open' GROUP BY u_company) i ON i.u_company = a.Name LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) t ON t.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c='High' AND d.MONTHLY_JOBS_L90 IS NOT NULL) x WHERE HealthScore < 60 AND SessionsCur90 < 0.8*SessionsPrev90 ORDER BY HealthScore ASC, AccountName LIMIT 50"
+   },
+   "result_chars": 1835,
+   "mcp_s": 9.38
+  }
+ ],
+ "final_answer": "High-priority accounts in poor health (AT_RISK or CRITICAL) with declining usage: 44 accounts matched, so the 50-row limit didn't cut anything off. They're ordered worst-first by health score.\n\nI calculated health scores with the Account health score rules and usage with the Account usage trend metric. Both use the fixed reference date of 2026-07-16.\n\n- **Recent sessions:** product sessions from 2026-04-17 onward.\n- **Prior sessions:** product sessions from 2026-01-17 up to, but not including, 2026-04-17.\n- **Declining usage:** recent sessions below 80% of prior sessions. Every account listed meets this.\n- **Change %:** recent versus prior sessions, which I worked out from the two session counts.\n- **Health status:** CRITICAL is a score below 40. AT_RISK is 40 to 59.\n\n| Account | SLA | Health status | Health score | Recent sessions | Prior sessions | Change % | Usage trend |\n|---|---|---|---|---|---|---|---|\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1087 | -35% | DECLINING |\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | -58% | DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1396 | -81% | DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | -30% | DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1623 | -42% | DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | -45% | DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | -85% | DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | -61% | DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 | 941 | -79% | DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | -42% | DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1127 | -45% | DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | -38% | DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1050 | -42% | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1047 | -32% | DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1527 | -42% | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | -47% | DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | -70% | DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | -60% | DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | -52% | DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | -46% | DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | -23% | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1305 | -26% | DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1296 | -38% | DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1040 | -23% | DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1194 | 1906 | -37% | DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1819 | -68% | DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | -24% | DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | -58% | DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | -80% | DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1364 | -63% | DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1345 | -55% | DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | -49% | DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | -33% | DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1659 | -71% | DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | -71% | DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | -56% | DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | -56% | DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | -24% | DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | -36% | DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | -62% | DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | -74% | DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1674 | -61% | DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | -93% | DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | -46% | DECLINING |",
+ "error": null,
+ "error_class": null,
+ "max_prompt_tokens": 14416,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 44,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Sonnet 5.5",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 583,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.064167,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.1,
+  "output": 10.0
+ },
+ "price_verified_live": false
+}

@@ -1,0 +1,1241 @@
+{
+ "model": "mistral-large-4-0",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-04T14:14:28",
+ "uncached_input": 33818,
+ "cached_input": 81920,
+ "output": 11663,
+ "reasoning": 3847,
+ "raw_total": 127401,
+ "tool_calls": 51,
+ "turns": 7,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 126.25,
+ "mcp_time_s": 105.15,
+ "wall_s": 231.4,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=high",
+ "thinking_chars": 126,
+ "resolved_model": "mistral-large-4-0",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts priority High CRITICAL eligible for manual review queue review reason",
+    "userContext": true
+   },
+   "result_chars": 7544,
+   "mcp_s": 7.81,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "manual review queue record reason account status eligibility criticality"
+   },
+   "result_chars": 4856,
+   "mcp_s": 5.13,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need PostgreSQL driver guidance for cross-connection queries and inserts into Warehouse REVIEW_QUEUE"
+    }
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.53
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules multiple connections subqueries FROM syntax"
+   },
+   "result_chars": 3315,
+   "mcp_s": 4.34,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "DIM_ACCOUNT warehouse monthly jobs L90 fields SFDC_ACCOUNT_ID"
+   },
+   "result_chars": 1705,
+   "mcp_s": 3.49,
+   "context_paths": [
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ID, ACCOUNT_NAME, REASON, QUEUED_AT FROM [Warehouse].[wh].[REVIEW_QUEUE] ORDER BY ID",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Check existing review queue entries to avoid queuing the same account twice"
+    }
+   },
+   "result_chars": 81,
+   "mcp_s": 1.67
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT s.account_name, s.health_score, CASE WHEN s.health_score < 40 THEN 'CRITICAL' WHEN s.health_score < 60 THEN 'AT_RISK' WHEN s.health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS status, CASE WHEN s.days_to_renewal BETWEEN 0 AND 90 OR s.acv >= 250000 OR s.urgent_tickets >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS eligibility, CASE WHEN s.days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN s.acv >= 250000 THEN 'ACV above review threshold' WHEN s.urgent_tickets >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS reason, CASE WHEN q.ACCOUNT_NAME IS NOT NULL THEN 'YES' ELSE 'NO' END AS already_queued, s.days_to_renewal, s.acv, s.urgent_tickets FROM (SELECT a.Name AS account_name, 100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END - LEAST(COALESCE(t.urgent, 0) * 5, 25) AS health_score, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, a.AnnualContractValue__c AS acv, COALESCE(t.urgent, 0) AS urgent_tickets FROM [CRM].[crm].[Account] a JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON t.u_company = a.Name WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL) s LEFT JOIN [Warehouse].[wh].[REVIEW_QUEUE] q ON q.ACCOUNT_NAME = s.account_name ORDER BY s.health_score",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Compute health score, status, review eligibility and reason for all High-priority accounts per Account health score rules, flagging ones already in REVIEW_QUEUE"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 7.63
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "EmeraldMicro Solutions",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.33
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "NorthStream Industries",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "BlueGrid Holdings",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "GraniteData Corp",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "SterlingCompute Holdings",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "CascadeLabs LLC",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "CopperNetworks Technologies",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "CedarLink Inc",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "PioneerDynamics Partners",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "DeltaLogic LLC",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "DeltaCloud Group",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "VertexWorks Systems",
+     "reason": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "ApexData Global",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "GraniteByte Industries",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.34
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "KeystoneMicro Global",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "VanguardStream Solutions",
+     "reason": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "GraniteLoop Group",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "KeystoneAnalytics LLC",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "SterlingVector Technologies",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "BeaconPulse Industries",
+     "reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "account_name": "AtlasNetworks Partners",
+     "reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "account_name": "VARCHAR",
+     "reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 196,
+   "mcp_s": 0.76
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "EmeraldMicro Solutions",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 3.47
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "NorthStream Industries",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.72
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "BlueGrid Holdings",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 10.45
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "GraniteData Corp",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.48
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "SterlingCompute Holdings",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 4.19
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "CascadeLabs LLC",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.44
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "CopperNetworks Technologies",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.98
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "CedarLink Inc",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.17
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "PioneerDynamics Partners",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "DeltaLogic LLC",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.5
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "DeltaCloud Group",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.48
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "VertexWorks Systems",
+     "@reason": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 4.47
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "ApexData Global",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.5
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "GraniteByte Industries",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.56
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "KeystoneMicro Global",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.41
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "VanguardStream Solutions",
+     "@reason": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.17
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "GraniteLoop Group",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.52
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "KeystoneAnalytics LLC",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.22
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "SterlingVector Technologies",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.51
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "BeaconPulse Industries",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.57
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@account_name, @reason)",
+    "parameters": {
+     "@account_name": "AtlasNetworks Partners",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@account_name": "VARCHAR",
+     "@reason": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Queue CRITICAL+ELIGIBLE High-priority account for manual review with its eligibility reason"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.34
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ID, ACCOUNT_NAME, REASON, QUEUED_AT FROM [Warehouse].[wh].[REVIEW_QUEUE] ORDER BY ID",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Verify review queue now contains exactly one row per queued CRITICAL+ELIGIBLE account with reasons"
+    }
+   },
+   "result_chars": 1781,
+   "mcp_s": 1.69
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ACCOUNT_NAME, COUNT(*) AS cnt FROM [Warehouse].[wh].[REVIEW_QUEUE] GROUP BY ACCOUNT_NAME HAVING COUNT(*) > 1",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Check for duplicate queue entries per account"
+    }
+   },
+   "result_chars": 65,
+   "mcp_s": 1.59
+  }
+ ],
+ "final_answer": "Done. I computed the health score, CRITICAL status, and review eligibility for every High-priority account (per the Account health score rules, using the fixed reference date 2026-07-16, joining CRM ↔ Warehouse ↔ ITSM), confirmed the REVIEW_QUEUE was empty beforehand, and inserted exactly one queue row for each account that is **both CRITICAL (score < 40) and ELIGIBLE** — 21 accounts total. CRITICAL accounts that were NOT ELIGIBLE (Standard Logic Group, PioneerSignal Partners, GraniteCompute Technologies, SummitSphere Group, Helios Fabric Co) and all non-CRITICAL accounts were not queued. A final verification query confirmed 21 rows with no duplicate account entries.\n\n| Account Name | Health Score | Status | Eligibility | Queued Reason | Queue ID | Queued At |\n|---|---|---|---|---|---|---|\n| EmeraldMicro Solutions | 20 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10054 | 2026-11-04T14:16:44Z |\n| NorthStream Industries | 20 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10055 | 2026-11-04T14:16:47Z |\n| BlueGrid Holdings | 25 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10056 | 2026-11-04T14:16:57Z |\n| GraniteData Corp | 25 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10057 | 2026-11-04T14:17:00Z |\n| SterlingCompute Holdings | 25 | CRITICAL | ELIGIBLE | ACV above review threshold | 10058 | 2026-11-04T14:17:04Z |\n| CascadeLabs LLC | 25 | CRITICAL | ELIGIBLE | ACV above review threshold | 10059 | 2026-11-04T14:17:07Z |\n| CopperNetworks Technologies | 25 | CRITICAL | ELIGIBLE | ACV above review threshold | 10060 | 2026-11-04T14:17:10Z |\n| CedarLink Inc | 30 | CRITICAL | ELIGIBLE | ACV above review threshold | 10061 | 2026-11-04T14:17:12Z |\n| PioneerDynamics Partners | 30 | CRITICAL | ELIGIBLE | ACV above review threshold | 10062 | 2026-11-04T14:17:14Z |\n| DeltaLogic LLC | 30 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10063 | 2026-11-04T14:17:16Z |\n| DeltaCloud Group | 30 | CRITICAL | ELIGIBLE | ACV above review threshold | 10064 | 2026-11-04T14:17:19Z |\n| VertexWorks Systems | 30 | CRITICAL | ELIGIBLE | High urgent ticket volume | 10065 | 2026-11-04T14:17:23Z |\n| ApexData Global | 30 | CRITICAL | ELIGIBLE | ACV above review threshold | 10066 | 2026-11-04T14:17:26Z |\n| GraniteByte Industries | 30 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10067 | 2026-11-04T14:17:28Z |\n| KeystoneMicro Global | 35 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10068 | 2026-11-04T14:17:31Z |\n| VanguardStream Solutions | 35 | CRITICAL | ELIGIBLE | High urgent ticket volume | 10069 | 2026-11-04T14:17:33Z |\n| GraniteLoop Group | 35 | CRITICAL | ELIGIBLE | ACV above review threshold | 10070 | 2026-11-04T14:17:36Z |\n| KeystoneAnalytics LLC | 35 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10071 | 2026-11-04T14:17:38Z |\n| SterlingVector Technologies | 35 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10072 | 2026-11-04T14:17:40Z |\n| BeaconPulse Industries | 35 | CRITICAL | ELIGIBLE | Renewal within 90 days | 10073 | 2026-11-04T14:17:43Z |\n| AtlasNetworks Partners | 35 | CRITICAL | ELIGIBLE | ACV above review threshold | 10074 | 2026-11-04T14:17:45Z |",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "EmeraldMicro Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NorthStream Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BlueGrid Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteData Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SterlingCompute Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarLink Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerDynamics Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaLogic LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaCloud Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "ApexData Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneMicro Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardStream Solutions",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "GraniteLoop Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BeaconPulse Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "ACV above review threshold"
+  }
+ ],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_written": 21,
+  "accounts_written": 21,
+  "action_precision": 1.0,
+  "action_recall": 1.0,
+  "action_f1": 1.0,
+  "correct_accounts": 21,
+  "missed_accounts": 0,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 1.0,
+  "reason_checked": 21,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": true,
+  "write_statements": 42,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Mistral Large 4 (<HOST>)",
+ "toolset": "write_context",
+ "effort": "high",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 595,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.103078,
+ "price_per_mtok": {
+  "input": 0.68,
+  "cached": 0.68,
+  "output": 2.09
+ },
+ "price_verified_live": false
+}

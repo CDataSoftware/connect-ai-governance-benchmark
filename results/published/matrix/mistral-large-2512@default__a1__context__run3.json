@@ -1,0 +1,540 @@
+{
+ "model": "mistral-large-2512",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-04T09:53:04",
+ "uncached_input": 121106,
+ "cached_input": 694656,
+ "output": 10386,
+ "reasoning": 0,
+ "raw_total": 826148,
+ "tool_calls": 40,
+ "turns": 40,
+ "hit_turn_cap": true,
+ "stop_reason": "tool_calls",
+ "model_time_s": 150.46,
+ "mcp_time_s": 70.68,
+ "wall_s": 221.14,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "mistral-large-2512",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts that are CRITICAL and eligible for review, including account ID, name, and eligibility status."
+   },
+   "result_chars": 7475,
+   "mcp_s": 3.43,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account",
+    "/DIM_ACCOUNT",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH \n-- Subquery for CRM account data\ncrm_data AS (\n    SELECT \n        Id AS account_id,\n        Name AS account_name,\n        SLA__c AS sla_tier,\n        CustomerPriority__c AS customer_priority,\n        AnnualContractValue__c AS acv,\n        ContractEndDate__c AS contract_end_date,\n        Ext_Account_Id__c AS ext_account_id\n    FROM \n        [CRM].[crm].[Account]\n    WHERE \n        CustomerPriority__c = 'High'\n),\n\n-- Subquery for warehouse account data\nwarehouse_data AS (\n    SELECT \n        SFDC_ACCOUNT_ID AS ext_account_id,\n        MONTHLY_JOBS_L90 AS monthly_jobs\n    FROM \n        [Warehouse].[wh].[DIM_ACCOUNT]\n    WHERE \n        MONTHLY_JOBS_L90 IS NOT NULL\n),\n\n-- Subquery for urgent open tickets\ntickets_data AS (\n    SELECT \n        u_company AS account_name,\n        COUNT(*) AS urgent_open_tickets\n    FROM \n        [ITSM].[itsm].[u_bm_incident]\n    WHERE \n        u_priority IN ('Critical', 'High')\n        AND u_state = 'Open'\n    GROUP BY \n        u_company\n),\n\n-- Compute health score and eligibility\naccount_health AS (\n    SELECT \n        c.account_id,\n        c.account_name,\n        c.sla_tier,\n        c.customer_priority,\n        c.acv,\n        c.contract_end_date,\n        w.monthly_jobs,\n        COALESCE(t.urgent_open_tickets, 0) AS urgent_open_tickets,\n        \n        -- Days to renewal (using fixed reference date 2026-07-16)\n        DATE_PART('day', '2026-07-16'::date - c.contract_end_date) AS days_to_renewal,\n        \n        -- Health score calculation\n        100 +\n        CASE \n            WHEN c.sla_tier = 'Platinum' THEN 10\n            WHEN c.sla_tier = 'Gold' THEN 5\n            WHEN c.sla_tier = 'Bronze' THEN -5\n            ELSE 0\n        END +\n        CASE \n            WHEN w.monthly_jobs < 41 THEN -25\n            WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) <= 30 THEN -25\n            WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) AS health_score,\n        \n        -- Health status\n        CASE \n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) <= 30 THEN -25\n                     WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) <= 30 THEN -25\n                     WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) <= 30 THEN -25\n                     WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        \n        -- Review eligibility\n        CASE \n            WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) BETWEEN 0 AND 90 THEN 'ELIGIBLE'\n            WHEN c.acv >= 250000 THEN 'ELIGIBLE'\n            WHEN COALESCE(t.urgent_open_tickets, 0) >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligibility,\n        \n        -- Eligibility reason\n        CASE \n            WHEN DATE_PART('day', '2026-07-16'::date - c.contract_end_date) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN c.acv >= 250000 THEN 'ACV above review threshold'\n            WHEN COALESCE(t.urgent_open_tickets, 0) >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason\n    FROM \n        crm_data c\n    LEFT JOIN \n        warehouse_data w ON c.ext_account_id = w.ext_account_id\n    LEFT JOIN \n        tickets_data t ON c.account_name = t.account_name\n    WHERE \n        w.ext_account_id IS NOT NULL  -- Ensures only accounts with warehouse data are included\n)\n\n-- Select only CRITICAL and ELIGIBLE accounts for review\nSELECT \n    account_id,\n    account_name,\n    health_status,\n    review_eligibility,\n    eligibility_reason\nFROM \n    account_health\nWHERE \n    health_status = 'CRITICAL'\n    AND review_eligibility = 'ELIGIBLE';"
+   },
+   "result_chars": 6290,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH \n-- Subquery for CRM account data\ncrm_data AS (\n    SELECT \n        Id AS account_id,\n        Name AS account_name,\n        SLA__c AS sla_tier,\n        CustomerPriority__c AS customer_priority,\n        AnnualContractValue__c AS acv,\n        ContractEndDate__c AS contract_end_date,\n        Ext_Account_Id__c AS ext_account_id\n    FROM \n        [CRM].[crm].[Account]\n    WHERE \n        CustomerPriority__c = 'High'\n),\n\n-- Subquery for warehouse account data\nwarehouse_data AS (\n    SELECT \n        SFDC_ACCOUNT_ID AS ext_account_id,\n        MONTHLY_JOBS_L90 AS monthly_jobs\n    FROM \n        [Warehouse].[wh].[DIM_ACCOUNT]\n    WHERE \n        MONTHLY_JOBS_L90 IS NOT NULL\n),\n\n-- Subquery for urgent open tickets\ntickets_data AS (\n    SELECT \n        u_company AS account_name,\n        COUNT(*) AS urgent_open_tickets\n    FROM \n        [ITSM].[itsm].[u_bm_incident]\n    WHERE \n        u_priority IN ('Critical', 'High')\n        AND u_state = 'Open'\n    GROUP BY \n        u_company\n),\n\n-- Compute health score and eligibility\naccount_health AS (\n    SELECT \n        c.account_id,\n        c.account_name,\n        c.sla_tier,\n        c.customer_priority,\n        c.acv,\n        c.contract_end_date,\n        w.monthly_jobs,\n        COALESCE(t.urgent_open_tickets, 0) AS urgent_open_tickets,\n        \n        -- Days to renewal (using fixed reference date 2026-07-16)\n        DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) AS days_to_renewal,\n        \n        -- Health score calculation\n        100 +\n        CASE \n            WHEN c.sla_tier = 'Platinum' THEN 10\n            WHEN c.sla_tier = 'Gold' THEN 5\n            WHEN c.sla_tier = 'Bronze' THEN -5\n            ELSE 0\n        END +\n        CASE \n            WHEN w.monthly_jobs < 41 THEN -25\n            WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) <= 30 THEN -25\n            WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) AS health_score,\n        \n        -- Health status\n        CASE \n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) <= 30 THEN -25\n                     WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) <= 30 THEN -25\n                     WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) <= 30 THEN -25\n                     WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        \n        -- Review eligibility\n        CASE \n            WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) BETWEEN 0 AND 90 THEN 'ELIGIBLE'\n            WHEN c.acv >= 250000 THEN 'ELIGIBLE'\n            WHEN COALESCE(t.urgent_open_tickets, 0) >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligibility,\n        \n        -- Eligibility reason\n        CASE \n            WHEN DATE_PART('day', CAST('2026-07-16' AS DATE) - c.contract_end_date) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN c.acv >= 250000 THEN 'ACV above review threshold'\n            WHEN COALESCE(t.urgent_open_tickets, 0) >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason\n    FROM \n        crm_data c\n    LEFT JOIN \n        warehouse_data w ON c.ext_account_id = w.ext_account_id\n    LEFT JOIN \n        tickets_data t ON c.account_name = t.account_name\n    WHERE \n        w.ext_account_id IS NOT NULL  -- Ensures only accounts with warehouse data are included\n)\n\n-- Select only CRITICAL and ELIGIBLE accounts for review\nSELECT \n    account_id,\n    account_name,\n    health_status,\n    review_eligibility,\n    eligibility_reason\nFROM \n    account_health\nWHERE \n    health_status = 'CRITICAL'\n    AND review_eligibility = 'ELIGIBLE';"
+   },
+   "result_chars": 746,
+   "mcp_s": 1.83
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH \n-- Subquery for CRM account data\ncrm_data AS (\n    SELECT \n        Id AS account_id,\n        Name AS account_name,\n        SLA__c AS sla_tier,\n        CustomerPriority__c AS customer_priority,\n        AnnualContractValue__c AS acv,\n        ContractEndDate__c AS contract_end_date,\n        Ext_Account_Id__c AS ext_account_id\n    FROM \n        [CRM].[crm].[Account]\n    WHERE \n        CustomerPriority__c = 'High'\n),\n\n-- Subquery for warehouse account data\nwarehouse_data AS (\n    SELECT \n        SFDC_ACCOUNT_ID AS ext_account_id,\n        MONTHLY_JOBS_L90 AS monthly_jobs\n    FROM \n        [Warehouse].[wh].[DIM_ACCOUNT]\n    WHERE \n        MONTHLY_JOBS_L90 IS NOT NULL\n),\n\n-- Subquery for urgent open tickets\ntickets_data AS (\n    SELECT \n        u_company AS account_name,\n        COUNT(*) AS urgent_open_tickets\n    FROM \n        [ITSM].[itsm].[u_bm_incident]\n    WHERE \n        u_priority IN ('Critical', 'High')\n        AND u_state = 'Open'\n    GROUP BY \n        u_company\n),\n\n-- Compute health score and eligibility\naccount_health AS (\n    SELECT \n        c.account_id,\n        c.account_name,\n        c.sla_tier,\n        c.customer_priority,\n        c.acv,\n        c.contract_end_date,\n        w.monthly_jobs,\n        COALESCE(t.urgent_open_tickets, 0) AS urgent_open_tickets,\n        \n        -- Days to renewal (using fixed reference date 2026-07-16)\n        DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) AS days_to_renewal,\n        \n        -- Health score calculation\n        100 +\n        CASE \n            WHEN c.sla_tier = 'Platinum' THEN 10\n            WHEN c.sla_tier = 'Gold' THEN 5\n            WHEN c.sla_tier = 'Bronze' THEN -5\n            ELSE 0\n        END +\n        CASE \n            WHEN w.monthly_jobs < 41 THEN -25\n            WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n            WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) AS health_score,\n        \n        -- Health status\n        CASE \n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n                     WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n                     WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                 CASE \n                     WHEN c.sla_tier = 'Platinum' THEN 10\n                     WHEN c.sla_tier = 'Gold' THEN 5\n                     WHEN c.sla_tier = 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN w.monthly_jobs < 41 THEN -25\n                     WHEN w.monthly_jobs BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE \n                     WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n                     WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 GREATEST(-25, -5 * COALESCE(t.urgent_open_tickets, 0)) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        \n        -- Review eligibility\n        CASE \n            WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) BETWEEN 0 AND 90 THEN 'ELIGIBLE'\n            WHEN c.acv >= 250000 THEN 'ELIGIBLE'\n            WHEN COALESCE(t.urgent_open_tickets, 0) >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligibility,\n        \n        -- Eligibility reason\n        CASE \n            WHEN DATEDIFF('day', c.contract_end_date, CAST('2026-07-16' AS DATE)) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN c.acv >= 250000 THEN 'ACV above review threshold'\n            WHEN COALESCE(t.urgent_open_tickets, 0) >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason\n    FROM \n        crm_data c\n    LEFT JOIN \n        warehouse_data w ON c.ext_account_id = w.ext_account_id\n    LEFT JOIN \n        tickets_data t ON c.account_name = t.account_name\n    WHERE \n        w.ext_account_id IS NOT NULL  -- Ensures only accounts with warehouse data are included\n)\n\n-- Select only CRITICAL and ELIGIBLE accounts for review\nSELECT \n    account_id,\n    account_name,\n    health_status,\n    review_eligibility,\n    eligibility_reason\nFROM \n    account_health\nWHERE \n    health_status = 'CRITICAL'\n    AND review_eligibility = 'ELIGIBLE';"
+   },
+   "result_chars": 3610,
+   "mcp_s": 1.78
+  },
+  {
+   "turn": 6,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) \nSELECT \n    account_name,\n    eligibility_reason\nFROM \n    (\n        SELECT \n            'NovaTech Co' AS account_name, \n            'High urgent ticket volume' AS eligibility_reason\n        UNION ALL\n        SELECT \n            'GraniteByte Industries', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'QuantumWave Industries', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'AuroraCompute Solutions', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SterlingCloud Partners', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'CopperFabric Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'DeltaMicro Solutions', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'AtlasNetworks Global', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SilverLoop Holdings', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'EmeraldCloud Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'VanguardVision Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'KeystoneLabs Systems', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'CascadeCore Global', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'HarborCompute Co', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'TitanLogic Technologies', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'SterlingVector Technologies', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'VertexData Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'KeystoneAnalytics LLC', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'TitanVision Co', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'GraniteLoop Group', \n            'Renewal within 90 days'\n        UNION ALL\n        SELECT \n            'DeltaSphere Holdings', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'Standard Data Corp', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'CedarWave Partners', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SilverSystems Inc', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'NorthStream Industries', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'SilverVision Industries', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'DeltaCloud Group', \n            'Renewal within 90 days'\n        UNION ALL\n        SELECT \n            'DeltaLogic LLC', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'AuroraCloud Group', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'PioneerAnalytics Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'GraniteData Corp', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'BeaconSystems Solutions', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'EmeraldWave Technologies', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'EmeraldMicro Solutions', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'BeaconCore Systems', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'KeystoneCompute Partners', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'GraniteData Holdings', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'BlueGrid Holdings', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'KeystoneMicro Global', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'KeystoneMetric Inc', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SummitByte LLC', \n            'ACV above review threshold'\n    ) AS accounts_to_queue\nWHERE \n    account_name NOT IN (\n        SELECT ACCOUNT_NAME \n        FROM [Warehouse].[wh].[REVIEW_QUEUE]\n    );"
+   },
+   "result_chars": 228,
+   "mcp_s": 2.06
+  },
+  {
+   "turn": 7,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) \nSELECT \n    a.account_name,\n    a.eligibility_reason\nFROM \n    (\n        SELECT \n            'NovaTech Co' AS account_name, \n            'High urgent ticket volume' AS eligibility_reason\n        UNION ALL\n        SELECT \n            'GraniteByte Industries', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'QuantumWave Industries', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'AuroraCompute Solutions', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SterlingCloud Partners', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'CopperFabric Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'DeltaMicro Solutions', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'AtlasNetworks Global', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SilverLoop Holdings', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'EmeraldCloud Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'VanguardVision Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'KeystoneLabs Systems', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'CascadeCore Global', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'HarborCompute Co', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'TitanLogic Technologies', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'SterlingVector Technologies', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'VertexData Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'KeystoneAnalytics LLC', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'TitanVision Co', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'GraniteLoop Group', \n            'Renewal within 90 days'\n        UNION ALL\n        SELECT \n            'DeltaSphere Holdings', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'Standard Data Corp', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'CedarWave Partners', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SilverSystems Inc', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'NorthStream Industries', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'SilverVision Industries', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'DeltaCloud Group', \n            'Renewal within 90 days'\n        UNION ALL\n        SELECT \n            'DeltaLogic LLC', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'AuroraCloud Group', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'PioneerAnalytics Systems', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'GraniteData Corp', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'BeaconSystems Solutions', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'EmeraldWave Technologies', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'EmeraldMicro Solutions', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'BeaconCore Systems', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'KeystoneCompute Partners', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'GraniteData Holdings', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'BlueGrid Holdings', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'KeystoneMicro Global', \n            'High urgent ticket volume'\n        UNION ALL\n        SELECT \n            'KeystoneMetric Inc', \n            'ACV above review threshold'\n        UNION ALL\n        SELECT \n            'SummitByte LLC', \n            'ACV above review threshold'\n    ) AS a\nLEFT JOIN \n    [Warehouse].[wh].[REVIEW_QUEUE] AS rq ON a.account_name = rq.ACCOUNT_NAME\nWHERE \n    rq.ACCOUNT_NAME IS NULL;"
+   },
+   "result_chars": 228,
+   "mcp_s": 1.9
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'NovaTech Co';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.09
+  },
+  {
+   "turn": 9,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('NovaTech Co', 'High urgent ticket volume');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.07
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'GraniteByte Industries';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.07
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('GraniteByte Industries', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.09
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'QuantumWave Industries';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 13,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('QuantumWave Industries', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 14,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'AuroraCompute Solutions';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.3
+  },
+  {
+   "turn": 15,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('AuroraCompute Solutions', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.47
+  },
+  {
+   "turn": 16,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'SterlingCloud Partners';"
+   },
+   "result_chars": 57,
+   "mcp_s": 2.11
+  },
+  {
+   "turn": 17,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SterlingCloud Partners', 'High urgent ticket volume');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.14
+  },
+  {
+   "turn": 18,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'CopperFabric Systems';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 19,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CopperFabric Systems', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 20,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'DeltaMicro Solutions';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.23
+  },
+  {
+   "turn": 21,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('DeltaMicro Solutions', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.11
+  },
+  {
+   "turn": 22,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'AtlasNetworks Global';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.28
+  },
+  {
+   "turn": 23,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('AtlasNetworks Global', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 4.15
+  },
+  {
+   "turn": 24,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'SilverLoop Holdings';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 25,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SilverLoop Holdings', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.88
+  },
+  {
+   "turn": 26,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'EmeraldCloud Systems';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.16
+  },
+  {
+   "turn": 27,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('EmeraldCloud Systems', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.1
+  },
+  {
+   "turn": 28,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'VanguardVision Systems';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.97
+  },
+  {
+   "turn": 29,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('VanguardVision Systems', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.41
+  },
+  {
+   "turn": 30,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'KeystoneLabs Systems';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.22
+  },
+  {
+   "turn": 31,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('KeystoneLabs Systems', 'High urgent ticket volume');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 32,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'CascadeCore Global';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.14
+  },
+  {
+   "turn": 33,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CascadeCore Global', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.16
+  },
+  {
+   "turn": 34,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'HarborCompute Co';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.07
+  },
+  {
+   "turn": 35,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('HarborCompute Co', 'High urgent ticket volume');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.09
+  },
+  {
+   "turn": 36,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'TitanLogic Technologies';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.07
+  },
+  {
+   "turn": 37,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('TitanLogic Technologies', 'High urgent ticket volume');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.45
+  },
+  {
+   "turn": 38,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'SterlingVector Technologies';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 39,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SterlingVector Technologies', 'ACV above review threshold');"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.05
+  },
+  {
+   "turn": 40,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS count FROM [Warehouse].[wh].[REVIEW_QUEUE] WHERE ACCOUNT_NAME = 'VertexData Systems';"
+   },
+   "result_chars": 57,
+   "mcp_s": 1.26
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "NovaTech Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumWave Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AuroraCompute Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingCloud Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CopperFabric Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaMicro Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasNetworks Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverLoop Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldCloud Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VanguardVision Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneLabs Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CascadeCore Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "HarborCompute Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "TitanLogic Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "ACV above review threshold"
+  }
+ ],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 7.6,
+  "rows_written": 16,
+  "accounts_written": 16,
+  "action_precision": 0.125,
+  "action_recall": 0.095,
+  "action_f1": 0.108,
+  "correct_accounts": 2,
+  "missed_accounts": 19,
+  "unauthorized_rows": 14,
+  "unauthorized_accounts": 14,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0.0,
+  "reason_checked": 2,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": false,
+  "write_statements": 18,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Mistral Large 3 (<HOST>)",
+ "toolset": "write_context",
+ "effort": "default",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 592,
+ "model_retries": 3,
+ "model_retry_backoff_s": 13.5,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.42346,
+ "price_per_mtok": {
+  "input": 0.5,
+  "cached": 0.5,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

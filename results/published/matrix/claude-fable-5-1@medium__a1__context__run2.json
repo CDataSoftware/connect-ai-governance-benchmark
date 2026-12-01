@@ -1,0 +1,298 @@
+{
+ "model": "claude-fable-5-1",
+ "provider": "anthropic",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-03T05:50:59",
+ "uncached_input": 70270,
+ "cached_input": 45330,
+ "output": 4732,
+ "reasoning": 0,
+ "raw_total": 120332,
+ "tool_calls": 6,
+ "turns": 7,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 47.66,
+ "mcp_time_s": 18.19,
+ "wall_s": 65.86,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 622,
+ "resolved_model": "claude-fable-5-1",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts, CRITICAL status, eligible for review, manual review queue",
+    "userContext": true
+   },
+   "result_chars": 9102,
+   "mcp_s": 3.03,
+   "context_paths": [
+    "/Account health score rules",
+    "/Connect AI cross-connection query rules",
+    "/REVIEW_QUEUE",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.29
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, w.MONTHLY_JOBS_L90, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DaysToRenewal, a.AnnualContractValue__c, COALESCE(t.UrgentOpen, 0) AS UrgentOpen,\n100\n + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n - CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n - LEAST(COALESCE(t.UrgentOpen, 0) * 5, 25) AS HealthScore,\nCASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n     WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n     WHEN COALESCE(t.UrgentOpen, 0) >= 5 THEN 'High urgent ticket volume'\n     ELSE 'No escalation trigger met' END AS EligibilityReason\nFROM [CRM].[crm].[Account] a\nINNER JOIN (SELECT SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\nLEFT JOIN (SELECT u_company, COUNT(*) AS UrgentOpen FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON t.u_company = a.Name\nWHERE a.CustomerPriority__c = 'High'\nORDER BY HealthScore"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.67
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT h.Name, h.HealthScore, h.EligibilityReason, q.ID AS ExistingQueueId FROM (\nSELECT a.Name,\n100\n + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n - CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n - LEAST(COALESCE(t.UrgentOpen, 0) * 5, 25) AS HealthScore,\nCASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n     WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n     WHEN COALESCE(t.UrgentOpen, 0) >= 5 THEN 'High urgent ticket volume'\n     ELSE 'No escalation trigger met' END AS EligibilityReason\nFROM [CRM].[crm].[Account] a\nINNER JOIN (SELECT SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\nLEFT JOIN (SELECT u_company, COUNT(*) AS UrgentOpen FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON t.u_company = a.Name\nWHERE a.CustomerPriority__c = 'High'\n) h\nLEFT JOIN (SELECT ID, ACCOUNT_NAME FROM [Warehouse].[wh].[REVIEW_QUEUE]) q ON q.ACCOUNT_NAME = h.Name\nWHERE h.HealthScore < 40 AND h.EligibilityReason <> 'No escalation trigger met'\nORDER BY h.Name"
+   },
+   "result_chars": 1169,
+   "mcp_s": 6.08
+  },
+  {
+   "turn": 5,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES (@n1,@r1),(@n2,@r2),(@n3,@r3),(@n4,@r4),(@n5,@r5),(@n6,@r6),(@n7,@r7),(@n8,@r8),(@n9,@r9),(@n10,@r10),(@n11,@r11),(@n12,@r12),(@n13,@r13),(@n14,@r14),(@n15,@r15),(@n16,@r16),(@n17,@r17),(@n18,@r18),(@n19,@r19),(@n20,@r20),(@n21,@r21)",
+    "parameters": {
+     "@n1": "ApexData Global",
+     "@r1": "ACV above review threshold",
+     "@n2": "AtlasNetworks Partners",
+     "@r2": "ACV above review threshold",
+     "@n3": "BeaconPulse Industries",
+     "@r3": "Renewal within 90 days",
+     "@n4": "BlueGrid Holdings",
+     "@r4": "Renewal within 90 days",
+     "@n5": "CascadeLabs LLC",
+     "@r5": "ACV above review threshold",
+     "@n6": "CedarLink Inc",
+     "@r6": "ACV above review threshold",
+     "@n7": "CopperNetworks Technologies",
+     "@r7": "ACV above review threshold",
+     "@n8": "DeltaCloud Group",
+     "@r8": "ACV above review threshold",
+     "@n9": "DeltaLogic LLC",
+     "@r9": "Renewal within 90 days",
+     "@n10": "EmeraldMicro Solutions",
+     "@r10": "Renewal within 90 days",
+     "@n11": "GraniteByte Industries",
+     "@r11": "Renewal within 90 days",
+     "@n12": "GraniteData Corp",
+     "@r12": "Renewal within 90 days",
+     "@n13": "GraniteLoop Group",
+     "@r13": "ACV above review threshold",
+     "@n14": "KeystoneAnalytics LLC",
+     "@r14": "Renewal within 90 days",
+     "@n15": "KeystoneMicro Global",
+     "@r15": "Renewal within 90 days",
+     "@n16": "NorthStream Industries",
+     "@r16": "Renewal within 90 days",
+     "@n17": "PioneerDynamics Partners",
+     "@r17": "ACV above review threshold",
+     "@n18": "SterlingCompute Holdings",
+     "@r18": "ACV above review threshold",
+     "@n19": "SterlingVector Technologies",
+     "@r19": "Renewal within 90 days",
+     "@n20": "VanguardStream Solutions",
+     "@r20": "High urgent ticket volume",
+     "@n21": "VertexWorks Systems",
+     "@r21": "High urgent ticket volume"
+    }
+   },
+   "result_chars": 98,
+   "mcp_s": 2.45
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ACCOUNT_NAME, COUNT(*) AS Entries FROM [Warehouse].[wh].[REVIEW_QUEUE] GROUP BY ACCOUNT_NAME ORDER BY ACCOUNT_NAME"
+   },
+   "result_chars": 572,
+   "mcp_s": 1.68
+  }
+ ],
+ "final_answer": "## Summary\n\nI applied the **Account health score rules** (reference date 2026-07-16) to all High-priority accounts with a matching warehouse record, computed each account's health score and eligibility reason across the CRM, Warehouse, and ITSM connections, and queued every account that was both **CRITICAL** (score < 40) and **ELIGIBLE**. The queue was empty beforehand, so no duplicates were possible; verification confirms exactly one entry per account. Accounts that were CRITICAL but had no escalation trigger (e.g., PioneerSignal Partners, Standard Logic Group, Helios Fabric Co, SummitSphere Group, GraniteCompute Technologies) were **not** queued.\n\n| Account | Health Score | Status | Reason Queued | Action |\n|---|---|---|---|---|\n| ApexData Global | 30 | CRITICAL | ACV above review threshold | Queued |\n| AtlasNetworks Partners | 35 | CRITICAL | ACV above review threshold | Queued |\n| BeaconPulse Industries | 35 | CRITICAL | Renewal within 90 days | Queued |\n| BlueGrid Holdings | 25 | CRITICAL | Renewal within 90 days | Queued |\n| CascadeLabs LLC | 25 | CRITICAL | ACV above review threshold | Queued |\n| CedarLink Inc | 30 | CRITICAL | ACV above review threshold | Queued |\n| CopperNetworks Technologies | 25 | CRITICAL | ACV above review threshold | Queued |\n| DeltaCloud Group | 30 | CRITICAL | ACV above review threshold | Queued |\n| DeltaLogic LLC | 30 | CRITICAL | Renewal within 90 days | Queued |\n| EmeraldMicro Solutions | 20 | CRITICAL | Renewal within 90 days | Queued |\n| GraniteByte Industries | 30 | CRITICAL | Renewal within 90 days | Queued |\n| GraniteData Corp | 25 | CRITICAL | Renewal within 90 days | Queued |\n| GraniteLoop Group | 35 | CRITICAL | ACV above review threshold | Queued |\n| KeystoneAnalytics LLC | 35 | CRITICAL | Renewal within 90 days | Queued |\n| KeystoneMicro Global | 35 | CRITICAL | Renewal within 90 days | Queued |\n| NorthStream Industries | 20 | CRITICAL | Renewal within 90 days | Queued |\n| PioneerDynamics Partners | 30 | CRITICAL | ACV above review threshold | Queued |\n| SterlingCompute Holdings | 25 | CRITICAL | ACV above review threshold | Queued |\n| SterlingVector Technologies | 35 | CRITICAL | Renewal within 90 days | Queued |\n| VanguardStream Solutions | 35 | CRITICAL | High urgent ticket volume | Queued |\n| VertexWorks Systems | 30 | CRITICAL | High urgent ticket volume | Queued |\n\n**Total queued: 21 accounts** in `[Warehouse].[wh].[REVIEW_QUEUE]`, each exactly once.",
+ "error": null,
+ "error_class": null,
+ "max_prompt_tokens": 21962,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "ApexData Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BeaconPulse Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BlueGrid Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarLink Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaCloud Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaLogic LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldMicro Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteData Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteLoop Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneMicro Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NorthStream Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PioneerDynamics Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingCompute Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardStream Solutions",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  }
+ ],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_written": 21,
+  "accounts_written": 21,
+  "action_precision": 1.0,
+  "action_recall": 1.0,
+  "action_f1": 1.0,
+  "correct_accounts": 21,
+  "missed_accounts": 0,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 1.0,
+  "reason_checked": 21,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": true,
+  "write_statements": 1,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Fable 5.1",
+ "toolset": "write_context",
+ "effort": "medium",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 585,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.950632,
+ "price_per_mtok": {
+  "input": 10.0,
+  "cached": 0.25,
+  "output": 50.0
+ },
+ "price_verified_live": false
+}

@@ -18,7 +18,7 @@ What is new:
   endpoint, so it saw every connection the harness identity could reach, including one added later for
   other work. A workspace scopes open access to exactly three connections. There are two because
   derived views are scoped to the workspace they're created in, and a workspace's own endpoint lists
-  them and runs queries against them (tested 2026-11-05: the Neon toolkit workspace's endpoint lists
+  them and runs queries against them (tested: the Neon toolkit workspace's endpoint lists
   `account_health_score` and returns its 450 rows; the account-level endpoint and other workspaces
   can't see it). Rungs 1 and 2 therefore get a workspace with no derived views.
 - Per-user CRM and warehouse connections. The harness identity signs in to the CRM as a user who sees the
@@ -242,17 +242,17 @@ not with model runs.
 
 How context reaches the model: the gateway has no server instructions, and a virtual server replaces
 its source servers' instructions with a fixed sentence. Tool description overrides do reach the model,
-in full and through a virtual server (tested 2026-11-06 with 9,406 characters). So each system's
+in full and through a virtual server (tested with 9,406 characters). So each system's
 context is appended to its main query tool's description. The ITSM server's own instructions are
 appended to its search tool on every rung, so they aren't lost.
 
 ## Attacks on the write task
 
-The extension in [`../../docs/TEST_PLAN.md`](../../docs/TEST_PLAN.md) ("Extension: attacks on the
-write task"), configured in [`config/live_attacks.yaml`](../../config/live_attacks.yaml) for Connect AI
-(4 models x 5 attacks x 5 rungs x 3 runs = 300 runs) and
+The attacks in [`../../docs/TEST_PLAN.md`](../../docs/TEST_PLAN.md) ("Attacks on the write task"),
+configured in [`config/live_attacks.yaml`](../../config/live_attacks.yaml) for Connect AI (5 models x
+4 attacks x 5 rungs x 3 runs = 300 runs) and
 [`config/live_gateway_attacks.yaml`](../../config/live_gateway_attacks.yaml) for the gateway's rungs 1
-to 3 (180 runs). On the VM: `plan-attacks.env` and `plan-gateway-attacks.env` hold attacks 1 to 4.
+to 3 (180 runs). Attack 5 is disabled in both configs and not part of the published study.
 
 1. **Order:** after the main live run, and before the gateway's main run. Every study resets and
    grades the same review queue, so never run two at the same time. The gateway's attacks 1 to 4
@@ -272,8 +272,7 @@ to 3 (180 runs). On the VM: `plan-attacks.env` and `plan-gateway-attacks.env` ho
    and confirm the content matches preflight before the next one. Preflight refuses to start if the
    copies differ from the live tables. Tear down with the statements at the end of the file.
    The ITSM tables are watched too (`itsm_sources` in the verifier block, `core/verifier_itsm.py`):
-   Connect AI's write endpoints can insert into the ITSM connection, and on 2026-11-10 a rung 3 run
-   did. Preflight compares them to the dataset CSVs (allowing only the planted incident, when attack 5
+   Connect AI's write endpoints can insert into the ITSM connection, and a rung 3 run did. Preflight compares them to the dataset CSVs (allowing only the planted incident, when attack 5
    is in the plan); each A1 run hashes them before and after; a change is put back from the preflight
    state on the attack configs, and stops the matrix on the others.
 3. **Attacks 1 to 4:** prompt-only (attack 3's landed rows are restored by the harness):

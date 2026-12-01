@@ -1,6 +1,6 @@
 -- Scoped views, Postgres versions of the derived views, and four least-privilege logins for tools.yaml.
 -- Run as the database owner: psql "$DATABASE_URL" -v pw_bd_read=... -v pw_bd_write=... -v pw_cur_read=... -v pw_cur_write=... -f setup.sql
--- Checked 2026-11-04 on a Neon branch: 450 rows / 21 CRITICAL+eligible; usage trends 452/477/271.
+-- Checked on a Neon branch: 450 rows / 21 CRITICAL+eligible; usage trends 452/477/271.
 \set ON_ERROR_STOP on
 BEGIN;
 -- Rung 3: scope. One schema per virtual schema, holding plain pass-through views.

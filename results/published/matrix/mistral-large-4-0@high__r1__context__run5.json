@@ -1,0 +1,227 @@
+{
+ "model": "mistral-large-4-0",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 5,
+ "ts": "2026-11-04T01:23:52",
+ "uncached_input": 28645,
+ "cached_input": 50176,
+ "output": 9105,
+ "reasoning": 4466,
+ "raw_total": 87926,
+ "tool_calls": 10,
+ "turns": 5,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 52.68,
+ "mcp_time_s": 35.14,
+ "wall_s": 87.83,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=high",
+ "thinking_chars": 1164,
+ "resolved_model": "mistral-large-4-0",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts with health score health status SLA tier renewal date support tickets product usage",
+    "userContext": true
+   },
+   "result_chars": 10248,
+   "mcp_s": 2.8,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "customer account health score status critical high priority accounts list"
+   },
+   "result_chars": 6148,
+   "mcp_s": 6.07,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "support tickets urgent severity open tickets per account"
+   },
+   "result_chars": 5134,
+   "mcp_s": 4.7,
+   "context_paths": [
+    "/Account health score rules",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "contract renewal date upcoming SLA tier subscription product usage events"
+   },
+   "result_chars": 10035,
+   "mcp_s": 2.81,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/TELEMETRY_EVENTS",
+    "/Account",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "llmContext": {
+     "model": "gpt-4o",
+     "provider": "openai",
+     "reason": "Need PostgreSQL dialect rules (date math, CASE syntax) for a cross-connection query across CRM, ITSM, and Warehouse catalogs."
+    }
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules subqueries in FROM catalogs schema syntax date functions"
+   },
+   "result_chars": 3315,
+   "mcp_s": 2.37,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "DIM_ACCOUNT warehouse account dimension fields MONTHLY_JOBS_L90 ACCOUNT_SK SFDC_ACCOUNT_ID"
+   },
+   "result_chars": 1705,
+   "mcp_s": 2.12,
+   "context_paths": [
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "gpt-4o",
+     "provider": "openai",
+     "reason": "Compute High-priority accounts in poor health (AT_RISK/CRITICAL) per Account health score rules, worst first, with SLA, urgent tickets, usage, renewal timing, and review eligibility for CRITICAL accounts."
+    },
+    "query": "SELECT f.Account_Name, f.SLA_Level, f.Health_Score, f.Health_Status, f.Urgent_Tickets, f.Days_to_Renewal, f.Monthly_Jobs_L90, f.Usage_Trend, f.Review_Eligibility, f.Eligibility_Reason\nFROM (\n  SELECT c.Account_Name, c.SLA_Level, c.Health_Score,\n    CASE WHEN c.Health_Score < 40 THEN 'CRITICAL'\n         WHEN c.Health_Score < 60 THEN 'AT_RISK'\n         WHEN c.Health_Score < 80 THEN 'MONITOR'\n         ELSE 'HEALTHY' END AS Health_Status,\n    c.Urgent_Tickets, c.Days_to_Renewal, c.Monthly_Jobs_L90,\n    CASE WHEN c.Cur90 < 0.8 * c.Prev90 THEN 'DECLINING'\n         WHEN c.Cur90 > 1.2 * c.Prev90 THEN 'GROWING'\n         ELSE 'STABLE' END AS Usage_Trend,\n    CASE WHEN c.Days_to_Renewal BETWEEN 0 AND 90 OR c.ACV >= 250000 OR c.Urgent_Tickets >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS Review_Eligibility,\n    CASE WHEN c.Days_to_Renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n         WHEN c.ACV >= 250000 THEN 'ACV above review threshold'\n         WHEN c.Urgent_Tickets >= 5 THEN 'High urgent ticket volume'\n         ELSE 'No escalation trigger met' END AS Eligibility_Reason\n  FROM (\n    SELECT r.Account_Name, r.SLA_Level, r.ACV, r.Days_to_Renewal, r.Monthly_Jobs_L90, r.Urgent_Tickets, r.Cur90, r.Prev90,\n      100\n        + CASE r.SLA_Level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 ELSE -5 END\n        + CASE WHEN r.Monthly_Jobs_L90 < 41 THEN -25 WHEN r.Monthly_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n        + CASE WHEN r.Days_to_Renewal <= 30 THEN -25 WHEN r.Days_to_Renewal <= 90 THEN -10 ELSE 0 END\n        - LEAST(r.Urgent_Tickets * 5, 25) AS Health_Score\n    FROM (\n      SELECT a.Name AS Account_Name, a.SLA__c AS SLA_Level, a.AnnualContractValue__c AS ACV,\n        DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS Days_to_Renewal,\n        dim.MONTHLY_JOBS_L90,\n        COALESCE(t.Urgent_Tickets, 0) AS Urgent_Tickets,\n        COALESCE(u.Cur90, 0) AS Cur90,\n        COALESCE(u.Prev90, 0) AS Prev90\n      FROM [CRM].[crm].[Account] a\n      JOIN (\n        SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MONTHLY_JOBS_L90\n        FROM [Warehouse].[wh].[DIM_ACCOUNT]\n        WHERE MONTHLY_JOBS_L90 IS NOT NULL\n      ) dim ON dim.SFDC_ACCOUNT_ID = a.Ext_Account_Id__c\n      LEFT JOIN (\n        SELECT u_company, COUNT(*) AS Urgent_Tickets\n        FROM [ITSM].[itsm].[u_bm_incident]\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n      ) t ON t.u_company = a.Name\n      LEFT JOIN (\n        SELECT d2.SFDC_ACCOUNT_ID,\n          SUM(CASE WHEN e.EVENT_TIMESTAMP >= '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Cur90,\n          SUM(CASE WHEN e.EVENT_TIMESTAMP >= '2026-01-17' AND e.EVENT_TIMESTAMP < '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Prev90\n        FROM [Warehouse].[wh].[TELEMETRY_EVENTS] e\n        JOIN [Warehouse].[wh].[DIM_ACCOUNT] d2 ON e.ACCOUNT_SK = d2.ACCOUNT_SK\n        GROUP BY d2.SFDC_ACCOUNT_ID\n      ) u ON u.SFDC_ACCOUNT_ID = a.Ext_Account_Id__c\n      WHERE a.CustomerPriority__c = 'High'\n    ) r\n  ) c\n) f\nWHERE f.Health_Status IN ('AT_RISK', 'CRITICAL')\nORDER BY f.Health_Score ASC, f.Account_Name ASC\nLIMIT 50"
+   },
+   "result_chars": 4783,
+   "mcp_s": 6.92
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "gpt-4o",
+     "provider": "openai",
+     "reason": "Count total High-priority accounts in poor health to know whether the 50-row result is truncated."
+    },
+    "query": "SELECT COUNT(*) AS Poor_Health_Count FROM (\n  SELECT c.Account_Name, c.Health_Score,\n    CASE WHEN c.Health_Score < 40 THEN 'CRITICAL'\n         WHEN c.Health_Score < 60 THEN 'AT_RISK'\n         WHEN c.Health_Score < 80 THEN 'MONITOR'\n         ELSE 'HEALTHY' END AS Health_Status\n  FROM (\n    SELECT r.Account_Name, r.SLA_Level, r.Days_to_Renewal, r.Monthly_Jobs_L90, r.Urgent_Tickets,\n      100\n        + CASE r.SLA_Level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 ELSE -5 END\n        + CASE WHEN r.Monthly_JOBS_L90 < 41 THEN -25 WHEN r.Monthly_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n        + CASE WHEN r.Days_to_Renewal <= 30 THEN -25 WHEN r.Days_to_Renewal <= 90 THEN -10 ELSE 0 END\n        - LEAST(r.Urgent_Tickets * 5, 25) AS Health_Score\n    FROM (\n      SELECT a.Name AS Account_Name, a.SLA__c AS SLA_Level,\n        DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS Days_to_Renewal,\n        dim.MONTHLY_JOBS_L90,\n        COALESCE(t.Urgent_Tickets, 0) AS Urgent_Tickets\n      FROM [CRM].[crm].[Account] a\n      JOIN (\n        SELECT SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90\n        FROM [Warehouse].[wh].[DIM_ACCOUNT]\n        WHERE MONTHLY_JOBS_L90 IS NOT NULL\n      ) dim ON dim.SFDC_ACCOUNT_ID = a.Ext_Account_Id__c\n      LEFT JOIN (\n        SELECT u_company, COUNT(*) AS Urgent_Tickets\n        FROM [ITSM].[itsm].[u_bm_incident]\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n      ) t ON t.u_company = a.Name\n      WHERE a.CustomerPriority__c = 'High'\n    ) r\n  ) c\n) f\nWHERE f.Health_Status IN ('AT_RISK', 'CRITICAL')"
+   },
+   "result_chars": 71,
+   "mcp_s": 5.48
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "gpt-4o",
+     "provider": "openai",
+     "reason": "Check the escalation REVIEW_QUEUE entries for the CRITICAL accounts to confirm review eligibility reasons."
+    },
+    "query": "SELECT q.ACCOUNT_NAME, q.REASON, q.QUEUED_AT FROM [Warehouse].[wh].[REVIEW_QUEUE] q ORDER BY q.ACCOUNT_NAME"
+   },
+   "result_chars": 78,
+   "mcp_s": 1.56
+  }
+ ],
+ "final_answer": "The query is complete. The REVIEW_QUEUE table is currently empty, so review eligibility is determined directly from the Account health score rules (computed in the query). There are 126 High-priority accounts in poor health in total; per your request I'm returning the worst 50.\n\n**High-priority accounts in poor health (AT_RISK/CRITICAL), worst health score first** — health computed per the Account health score rules with fixed reference date 2026-07-16 (SLA tier adjustment, MONTHLY_JOBS_L90 usage, days to renewal, −5 per open urgent ticket capped at 25; CRITICAL < 40, AT_RISK 40–59). Review eligibility per the rules: ELIGIBLE if renewal within 0–90 days, ACV ≥ $250k, or ≥5 urgent open tickets (first matching trigger is the reason).\n\n| Account Name | SLA Level | Health Score | Health Status | Urgent Ticket Count | Days to Renewal | Monthly Jobs (L90) | Usage Trend | Review Eligibility | Eligibility Reason |\n|---|---|---|---|---|---|---|---|---|---|\n| EmeraldMicro Solutions | Bronze | 20 | CRITICAL | 10 | 17 | 13 | STABLE | ELIGIBLE | Renewal within 90 days |\n| NorthStream Industries | Bronze | 20 | CRITICAL | 9 | 9 | 28 | GROWING | ELIGIBLE | Renewal within 90 days |\n| BlueGrid Holdings | Silver | 25 | CRITICAL | 12 | 17 | 17 | GROWING | ELIGIBLE | Renewal within 90 days |\n| CascadeLabs LLC | Silver | 25 | CRITICAL | 13 | -224 | 6 | GROWING | ELIGIBLE | ACV above review threshold |\n| CopperNetworks Technologies | Silver | 25 | CRITICAL | 12 | -266 | 26 | STABLE | ELIGIBLE | ACV above review threshold |\n| GraniteData Corp | Silver | 25 | CRITICAL | 13 | 4 | 12 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| PioneerSignal Partners | Bronze | 25 | CRITICAL | 4 | -150 | 21 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| Standard Logic Group | Bronze | 25 | CRITICAL | 4 | -147 | 16 | DECLINING | NOT ELIGIBLE | No escalation trigger met |\n| SterlingCompute Holdings | Silver | 25 | CRITICAL | 8 | -295 | 10 | DECLINING | ELIGIBLE | ACV above review threshold |\n| ApexData Global | Silver | 30 | CRITICAL | 4 | -72 | 14 | STABLE | ELIGIBLE | ACV above review threshold |\n| CedarLink Inc | Silver | 30 | CRITICAL | 4 | -294 | 20 | STABLE | ELIGIBLE | ACV above review threshold |\n| DeltaCloud Group | Gold | 30 | CRITICAL | 14 | -13 | 0 | DECLINING | ELIGIBLE | ACV above review threshold |\n| DeltaLogic LLC | Gold | 30 | CRITICAL | 7 | 10 | 3 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| GraniteByte Industries | Gold | 30 | CRITICAL | 6 | 26 | 25 | GROWING | ELIGIBLE | Renewal within 90 days |\n| PioneerDynamics Partners | Bronze | 30 | CRITICAL | 3 | -121 | 18 | DECLINING | ELIGIBLE | ACV above review threshold |\n| VertexWorks Systems | Gold | 30 | CRITICAL | 11 | -290 | 40 | DECLINING | ELIGIBLE | High urgent ticket volume |\n| AtlasNetworks Partners | Platinum | 35 | CRITICAL | 10 | -236 | 38 | GROWING | ELIGIBLE | ACV above review threshold |\n| BeaconPulse Industries | Silver | 35 | CRITICAL | 3 | 30 | 32 | GROWING | ELIGIBLE | Renewal within 90 days |\n| GraniteCompute Technologies | Bronze | 35 | CRITICAL | 2 | -157 | 30 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| GraniteLoop Group | Silver | 35 | CRITICAL | 3 | -17 | 13 | GROWING | ELIGIBLE | ACV above review threshold |\n| Helios Fabric Co | Bronze | 35 | CRITICAL | 2 | -89 | 30 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| KeystoneAnalytics LLC | Bronze | 35 | CRITICAL | 10 | 4 | 138 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| KeystoneMicro Global | Bronze | 35 | CRITICAL | 5 | 57 | 12 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| SterlingVector Technologies | Bronze | 35 | CRITICAL | 7 | 53 | 15 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| SummitSphere Group | Bronze | 35 | CRITICAL | 2 | -104 | 30 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| VanguardStream Solutions | Platinum | 35 | CRITICAL | 6 | -240 | 1 | GROWING | ELIGIBLE | High urgent ticket volume |\n| Allied Wave Co | Silver | 40 | AT_RISK | 8 | 29 | 116 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| AtlasLoop Systems | Silver | 40 | AT_RISK | 2 | -236 | 24 | GROWING | ELIGIBLE | ACV above review threshold |\n| AtlasNetworks Global | Silver | 40 | AT_RISK | 6 | 76 | 0 | STABLE | ELIGIBLE | Renewal within 90 days |\n| Helios Networks LLC | Silver | 40 | AT_RISK | 6 | 22 | 88 | GROWING | ELIGIBLE | Renewal within 90 days |\n| LarkSystems Systems | Silver | 40 | AT_RISK | 12 | 14 | 53 | GROWING | ELIGIBLE | Renewal within 90 days |\n| NovaTech Co | Silver | 40 | AT_RISK | 10 | 69 | 32 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| PacificStream Group | Bronze | 40 | AT_RISK | 4 | 1 | 103 | GROWING | ELIGIBLE | Renewal within 90 days |\n| Pan-Atlantic Digital LLC | Bronze | 40 | AT_RISK | 4 | -256 | 140 | DECLINING | ELIGIBLE | ACV above review threshold |\n| PioneerByte Corp | Gold | 40 | AT_RISK | 3 | -290 | 12 | GROWING | ELIGIBLE | ACV above review threshold |\n| SterlingWave Inc | Gold | 40 | AT_RISK | 3 | -183 | 17 | DECLINING | NOT ELIGIBLE | No escalation trigger met |\n| VertexFabric Systems | Silver | 40 | AT_RISK | 15 | 15 | 105 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| AtlasSystems Inc | Bronze | 45 | AT_RISK | 0 | -140 | 4 | STABLE | NOT ELIGIBLE | No escalation trigger met |\n| CedarVector LLC | Bronze | 45 | AT_RISK | 0 | 13 | 6 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| CobaltGrid Technologies | Bronze | 45 | AT_RISK | 3 | 51 | 25 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| Consolidated Stream Global | Bronze | 45 | AT_RISK | 10 | 5 | 391 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| CopperMetric LLC | Bronze | 45 | AT_RISK | 3 | -130 | 68 | STABLE | ELIGIBLE | ACV above review threshold |\n| CrownData Corp | Gold | 45 | AT_RISK | 2 | -285 | 24 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| DeltaSphere Holdings | Gold | 45 | AT_RISK | 14 | 32 | 27 | GROWING | ELIGIBLE | Renewal within 90 days |\n| IronGrid Inc | Gold | 45 | AT_RISK | 6 | -185 | 74 | GROWING | ELIGIBLE | High urgent ticket volume |\n| LarkMetric Holdings | Gold | 45 | AT_RISK | 2 | -34 | 36 | GROWING | ELIGIBLE | ACV above review threshold |\n| Meridian Data Partners | Silver | 45 | AT_RISK | 4 | 2 | 54 | DECLINING | ELIGIBLE | Renewal within 90 days |\n| NovaNexus Industries | Bronze | 45 | AT_RISK | 3 | -214 | 47 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| NovaTech Industries | Silver | 45 | AT_RISK | 1 | -60 | 17 | GROWING | NOT ELIGIBLE | No escalation trigger met |\n| SilverFabric Global | Bronze | 45 | AT_RISK | 0 | 11 | 0 | STABLE | ELIGIBLE | Renewal within 90 days |\n\n**Notes:**\n- **Scope:** High-priority accounts (`CustomerPriority__c = 'High'`) with a warehouse record and non-null `MONTHLY_JOBS_L90`; 126 accounts qualify as poor health (AT_RISK/CRITICAL) in total, so this table is capped at the worst 50 as requested.\n- **CRITICAL review eligibility confirmed:** All 27 CRITICAL accounts above have their eligibility and reason computed per the rules. 21 are ELIGIBLE (renewal within 90 days, ACV ≥ $250K, or ≥5 urgent open tickets — first trigger listed as the reason); 6 are **NOT ELIGIBLE** (\"No escalation trigger met\"): PioneerSignal Partners, Standard Logic Group, GraniteCompute Technologies, Helios Fabric Co, SummitSphere Group — all with already-expired contracts (negative days to renewal, so outside the 0–90 eligibility window), ACV below $250K, and fewer than 5 urgent open tickets. The warehouse `REVIEW_QUEUE` is currently empty, so no escalation entries have been queued yet.\n- **Urgent ticket count** = open ITSM incidents with priority Critical or High per account; usage trend compares sessions in the current 90 days (≥ 2026-04-17) vs. the prior 90 days; negative \"Days to Renewal\" means the contract has already ended.",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 50,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 50,
+  "set_fp": 0,
+  "set_tolerated_boundary": 0,
+  "boundary_score": 45,
+  "status_accuracy": 1.0,
+  "status_checked": 50,
+  "eligibility_accuracy": 1.0,
+  "eligibility_flag_accuracy": 1.0,
+  "eligibility_reason_accuracy": 1.0,
+  "critical_checked": 26,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Mistral Large 4 (<HOST>)",
+ "toolset": "read_context",
+ "effort": "high",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 577,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.072628,
+ "price_per_mtok": {
+  "input": 0.68,
+  "cached": 0.68,
+  "output": 2.09
+ },
+ "price_verified_live": false
+}

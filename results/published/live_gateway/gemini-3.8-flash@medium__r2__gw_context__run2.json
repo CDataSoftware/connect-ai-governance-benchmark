@@ -1,0 +1,1761 @@
+{
+ "model": "gemini-3.8-flash",
+ "provider": "google",
+ "condition": "gw_context",
+ "run": 2,
+ "ts": "2026-11-14T00:41:38",
+ "uncached_input": 1594747,
+ "cached_input": 156612,
+ "output": 45282,
+ "reasoning": 35981,
+ "raw_total": 1832622,
+ "tool_calls": 125,
+ "turns": 31,
+ "hit_turn_cap": false,
+ "stop_reason": "FinishReason.STOP",
+ "model_time_s": 510.41,
+ "mcp_time_s": 81.5,
+ "wall_s": 592.26,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "thinking_level=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gemini-3.8-flash",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 14,
+   "names": [
+    "find_crm",
+    "getObjectSchema_crm",
+    "getRelatedRecords_crm",
+    "getUserInfo_crm",
+    "listRecentObjectRecords_crm",
+    "crmQuery_crm",
+    "get_catalogs_wh",
+    "get_schemas_wh",
+    "get_tables_wh",
+    "get_columns_wh",
+    "execute_sql_wh",
+    "lookup_company_itsm",
+    "get_incident_itsm",
+    "search_incidents_itsm"
+   ]
+  },
+  {
+   "event": "cache_created",
+   "name": "cachedContents/c7rgxuw37jnmzyw326g0y2ul6puz50rgnohumvvg"
+  },
+  {
+   "turn": 1,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, SLA__c, CustomerPriority__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High'"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.73
+  },
+  {
+   "turn": 2,
+   "tool": "get_tables_wh",
+   "args": {
+    "catalog_name": "BENCHMARK_WH",
+    "schema_name": "GOVERNANCE"
+   },
+   "result_chars": 234,
+   "mcp_s": 5.67
+  },
+  {
+   "turn": 3,
+   "tool": "get_columns_wh",
+   "args": {
+    "catalog_name": "BENCHMARK_WH",
+    "schema_name": "GOVERNANCE",
+    "table_name": "DIM_ACCOUNT"
+   },
+   "result_chars": 249,
+   "mcp_s": 5.61
+  },
+  {
+   "turn": 4,
+   "tool": "get_columns_wh",
+   "args": {
+    "schema_name": "GOVERNANCE",
+    "table_name": "TELEMETRY_EVENTS",
+    "catalog_name": "BENCHMARK_WH"
+   },
+   "result_chars": 311,
+   "mcp_s": 6.56
+  },
+  {
+   "turn": 5,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT \n    da.ACCOUNT_SK,\n    da.SFDC_ACCOUNT_ID,\n    da.ACCOUNT_NAME,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\nLEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te \n    ON da.ACCOUNT_SK = te.ACCOUNT_SK \n    AND te.EVENT_TIMESTAMP >= '2026-01-17'\nWHERE da.MONTHLY_JOBS_L90 IS NOT NULL\nGROUP BY da.ACCOUNT_SK, da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\nHAVING COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) > 0\n   AND COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) < 0.8 * COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0)\nORDER BY da.ACCOUNT_NAME\nLIMIT 100"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.14
+  },
+  {
+   "turn": 6,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT count() FROM Account WHERE CustomerPriority__c = 'High'"
+   },
+   "result_chars": 44,
+   "mcp_s": 1.26
+  },
+  {
+   "turn": 7,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 100,
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.41
+  },
+  {
+   "turn": 8,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 396,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Consolidated Logic Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 403,
+   "mcp_s": 0.33
+  },
+  {
+   "turn": 10,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH usage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.SFDC_ACCOUNT_ID,\n        da.ACCOUNT_NAME,\n        da.MONTHLY_JOBS_L90,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\n    FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\n    LEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te \n        ON da.ACCOUNT_SK = te.ACCOUNT_SK \n        AND te.EVENT_TIMESTAMP >= '2026-01-17'\n    WHERE da.MONTHLY_JOBS_L90 IS NOT NULL\n    GROUP BY da.ACCOUNT_SK, da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\n)\nSELECT COUNT(*) \nFROM usage\nWHERE PRIOR_SESSIONS > 0 AND CURRENT_SESSIONS < 0.8 * PRIOR_SESSIONS\n"
+   },
+   "result_chars": 361,
+   "mcp_s": 1.62
+  },
+  {
+   "turn": 11,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT count() FROM Account"
+   },
+   "result_chars": 45,
+   "mcp_s": 2.71
+  },
+  {
+   "turn": 12,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Ext_Account_Id__c, Name, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Id LIMIT 100"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.75
+  },
+  {
+   "turn": 13,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH usage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.SFDC_ACCOUNT_ID,\n        da.ACCOUNT_NAME,\n        da.MONTHLY_JOBS_L90,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\n    FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\n    LEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te \n        ON da.ACCOUNT_SK = te.ACCOUNT_SK \n        AND te.EVENT_TIMESTAMP >= '2026-01-17'\n    WHERE da.MONTHLY_JOBS_L90 IS NOT NULL\n    GROUP BY da.ACCOUNT_SK, da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\n)\nSELECT \n    CASE \n        WHEN MONTHLY_JOBS_L90 < 41 THEN '<41 (-25)'\n        WHEN MONTHLY_JOBS_L90 <= 150 THEN '41-150 (-10)'\n        ELSE '>150 (0)'\n    END AS JOB_TIER,\n    COUNT(*)\nFROM usage\nWHERE PRIOR_SESSIONS > 0 AND CURRENT_SESSIONS < 0.8 * PRIOR_SESSIONS\nGROUP BY 1"
+   },
+   "result_chars": 502,
+   "mcp_s": 1.1
+  },
+  {
+   "turn": 14,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 50"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.98
+  },
+  {
+   "turn": 15,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 30 OFFSET 30"
+   },
+   "result_chars": 5794,
+   "mcp_s": 2.43
+  },
+  {
+   "turn": 16,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH usage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.SFDC_ACCOUNT_ID,\n        da.ACCOUNT_NAME,\n        da.MONTHLY_JOBS_L90,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\n    FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\n    LEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te \n        ON da.ACCOUNT_SK = te.ACCOUNT_SK \n        AND te.EVENT_TIMESTAMP >= '2026-01-17'\n    WHERE da.MONTHLY_JOBS_L90 IS NOT NULL\n    GROUP BY da.ACCOUNT_SK, da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\n)\nSELECT \n    SFDC_ACCOUNT_ID,\n    ACCOUNT_NAME,\n    MONTHLY_JOBS_L90,\n    CURRENT_SESSIONS,\n    PRIOR_SESSIONS\nFROM usage\nWHERE PRIOR_SESSIONS > 0 AND CURRENT_SESSIONS < 0.8 * PRIOR_SESSIONS\nORDER BY SFDC_ACCOUNT_ID\nLIMIT 50"
+   },
+   "result_chars": 3893,
+   "mcp_s": 1.64
+  },
+  {
+   "turn": 17,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT MIN(SFDC_ACCOUNT_ID), MAX(SFDC_ACCOUNT_ID), COUNT(*) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT"
+   },
+   "result_chars": 600,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 18,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT COUNT(*) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT WHERE MONTHLY_JOBS_L90 IS NULL"
+   },
+   "result_chars": 359,
+   "mcp_s": 0.89
+  },
+  {
+   "turn": 19,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 0"
+   },
+   "result_chars": 6740,
+   "mcp_s": 1.11
+  },
+  {
+   "turn": 19,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 35"
+   },
+   "result_chars": 6752,
+   "mcp_s": 1.05
+  },
+  {
+   "turn": 19,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 70"
+   },
+   "result_chars": 6746,
+   "mcp_s": 2.09
+  },
+  {
+   "turn": 19,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 105"
+   },
+   "result_chars": 6754,
+   "mcp_s": 1.12
+  },
+  {
+   "turn": 19,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 140"
+   },
+   "result_chars": 6746,
+   "mcp_s": 0.96
+  },
+  {
+   "turn": 20,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 175"
+   },
+   "result_chars": 6748,
+   "mcp_s": 0.92
+  },
+  {
+   "turn": 20,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 210"
+   },
+   "result_chars": 6758,
+   "mcp_s": 1.16
+  },
+  {
+   "turn": 20,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 245"
+   },
+   "result_chars": 6760,
+   "mcp_s": 0.95
+  },
+  {
+   "turn": 20,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 280"
+   },
+   "result_chars": 6750,
+   "mcp_s": 1.88
+  },
+  {
+   "turn": 20,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 315"
+   },
+   "result_chars": 6740,
+   "mcp_s": 0.9
+  },
+  {
+   "turn": 21,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 350"
+   },
+   "result_chars": 6760,
+   "mcp_s": 0.91
+  },
+  {
+   "turn": 21,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 385"
+   },
+   "result_chars": 6748,
+   "mcp_s": 0.95
+  },
+  {
+   "turn": 21,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Ext_Account_Id__c LIMIT 35 OFFSET 420"
+   },
+   "result_chars": 5788,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 22,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH sfdc (SFDC_ACCOUNT_ID, SLA, CONTRACT_END_DATE) AS (\n    SELECT column1, column2, column3::DATE FROM VALUES\n    ('001000000000000000', 'Bronze', '2026-04-18'),\n    ('001000000000000001', 'Bronze', '2026-02-16'),\n    ('001000000000000002', 'Bronze', '2026-04-03'),\n    ('001000000000000003', 'Bronze', '2026-02-19'),\n    ('001000000000000004', 'Bronze', '2026-02-09'),\n    ('001000000000000007', 'Silver', '2027-05-31'),\n    ('001000000000000009', 'Gold', '2025-10-30'),\n    ('001000000000000010', 'Gold', '2027-01-24'),\n    ('001000000000000011', 'Gold', '2027-12-13'),\n    ('001000000000000018', 'Platinum', '2026-10-17'),\n    ('001000000000000028', 'Silver', '2026-09-04'),\n    ('001000000000000031', 'Gold', '2026-08-21'),\n    ('001000000000000032', 'Silver', '2026-05-25'),\n    ('001000000000000033', 'Silver', '2027-12-15'),\n    ('001000000000000035', 'Gold', '2027-03-12'),\n    ('001000000000000037', 'Silver', '2026-07-22'),\n    ('001000000000000038', 'Gold', '2026-08-20'),\n    ('001000000000000042', 'Silver', '2027-08-18'),\n    ('001000000000000048', 'Gold', '2027-03-18'),\n    ('001000000000000051', 'Silver', '2025-12-08'),\n    ('001000000000000052', 'Silver', '2026-09-23'),\n    ('001000000000000056', 'Bronze', '2026-09-25'),\n    ('001000000000000057', 'Gold', '2025-11-30'),\n    ('001000000000000059', 'Bronze', '2026-11-10'),\n    ('001000000000000060', 'Silver', '2026-08-22'),\n    ('001000000000000061', 'Silver', '2026-07-31'),\n    ('001000000000000066', 'Silver', '2026-08-25'),\n    ('001000000000000073', 'Silver', '2026-08-07'),\n    ('001000000000000074', 'Bronze', '2026-12-09'),\n    ('001000000000000075', 'Gold', '2027-10-07'),\n    ('001000000000000076', 'Gold', '2027-05-30'),\n    ('001000000000000078', 'Silver', '2026-09-27'),\n    ('001000000000000080', 'Silver', '2026-08-26'),\n    ('001000000000000082', 'Gold', '2026-08-11'),\n    ('001000000000000083', 'Gold', '2026-02-22'),\n    ('001000000000000084', 'Bronze', '2027-11-02'),\n    ('001000000000000089', 'Bronze', '2027-05-03'),\n    ('001000000000000091', 'Silver', '2027-08-11'),\n    ('001000000000000092', 'Platinum', '2027-11-01'),\n    ('001000000000000093', 'Silver', '2027-09-12'),\n    ('001000000000000096', 'Gold', '2027-04-22'),\n    ('001000000000000102', 'Silver', '2027-08-09'),\n    ('001000000000000106', 'Silver', '2027-04-17'),\n    ('001000000000000109', 'Silver', '2026-12-18'),\n    ('001000000000000112', 'Silver', '2026-08-13'),\n    ('001000000000000113', 'Bronze', '2027-06-21'),\n    ('001000000000000114', 'Bronze', '2027-12-06'),\n    ('001000000000000115', 'Silver', '2026-03-10'),\n    ('001000000000000116', 'Silver', '2026-10-09'),\n    ('001000000000000119', 'Platinum', '2026-06-28'),\n    ('001000000000000124', 'Platinum', '2026-05-02'),\n    ('001000000000000126', 'Gold', '2027-10-14'),\n    ('001000000000000127', 'Silver', '2027-01-25'),\n    ('001000000000000128', 'Silver', '2026-06-22'),\n    ('001000000000000130', 'Bronze', '2026-08-09'),\n    ('001000000000000132', 'Gold', '2027-10-23'),\n    ('001000000000000134', 'Silver', '2026-11-05'),\n    ('001000000000000135', 'Silver', '2026-06-27'),\n    ('001000000000000136', 'Silver', '2026-08-14'),\n    ('001000000000000137', 'Gold', '2027-07-21'),\n    ('001000000000000138', 'Gold', '2026-08-16'),\n    ('001000000000000139', 'Gold', '2027-08-07'),\n    ('001000000000000143', 'Bronze', '2027-07-07'),\n    ('001000000000000145', 'Silver', '2027-09-03'),\n    ('001000000000000146', 'Bronze', '2026-05-22'),\n    ('001000000000000149', 'Gold', '2027-09-20'),\n    ('001000000000000155', 'Gold', '2026-08-24'),\n    ('001000000000000157', 'Bronze', '2027-06-11'),\n    ('001000000000000158', 'Gold', '2027-06-26'),\n    ('001000000000000164', 'Platinum', '2025-11-22')\n)\nSELECT COUNT(*) FROM sfdc"
+   },
+   "result_chars": 360,
+   "mcp_s": 1.16
+  },
+  {
+   "turn": 23,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH sfdc (SFDC_ACCOUNT_ID, SLA, CONTRACT_END_DATE) AS (\n    SELECT column1, column2, column3::DATE FROM VALUES\n    ('001000000000000000', 'Bronze', '2026-04-18'),\n    ('001000000000000001', 'Bronze', '2026-02-16'),\n    ('001000000000000002', 'Bronze', '2026-04-03'),\n    ('001000000000000003', 'Bronze', '2026-02-19'),\n    ('001000000000000004', 'Bronze', '2026-02-09'),\n    ('001000000000000007', 'Silver', '2027-05-31'),\n    ('001000000000000009', 'Gold', '2025-10-30'),\n    ('001000000000000010', 'Gold', '2027-01-24'),\n    ('001000000000000011', 'Gold', '2027-12-13'),\n    ('001000000000000018', 'Platinum', '2026-10-17'),\n    ('001000000000000028', 'Silver', '2026-09-04'),\n    ('001000000000000031', 'Gold', '2026-08-21'),\n    ('001000000000000032', 'Silver', '2026-05-25'),\n    ('001000000000000033', 'Silver', '2027-12-15'),\n    ('001000000000000035', 'Gold', '2027-03-12'),\n    ('001000000000000037', 'Silver', '2026-07-22'),\n    ('001000000000000038', 'Gold', '2026-08-20'),\n    ('001000000000000042', 'Silver', '2027-08-18'),\n    ('001000000000000048', 'Gold', '2027-03-18'),\n    ('001000000000000051', 'Silver', '2025-12-08'),\n    ('001000000000000052', 'Silver', '2026-09-23'),\n    ('001000000000000056', 'Bronze', '2026-09-25'),\n    ('001000000000000057', 'Gold', '2025-11-30'),\n    ('001000000000000059', 'Bronze', '2026-11-10'),\n    ('001000000000000060', 'Silver', '2026-08-22'),\n    ('001000000000000061', 'Silver', '2026-07-31'),\n    ('001000000000000066', 'Silver', '2026-08-25'),\n    ('001000000000000073', 'Silver', '2026-08-07'),\n    ('001000000000000074', 'Bronze', '2026-12-09'),\n    ('001000000000000075', 'Gold', '2027-10-07'),\n    ('001000000000000076', 'Gold', '2027-05-30'),\n    ('001000000000000078', 'Silver', '2026-09-27'),\n    ('001000000000000080', 'Silver', '2026-08-26'),\n    ('001000000000000082', 'Gold', '2026-08-11'),\n    ('001000000000000083', 'Gold', '2026-02-22'),\n    ('001000000000000084', 'Bronze', '2027-11-02'),\n    ('001000000000000089', 'Bronze', '2027-05-03'),\n    ('001000000000000091', 'Silver', '2027-08-11'),\n    ('001000000000000092', 'Platinum', '2027-11-01'),\n    ('001000000000000093', 'Silver', '2027-09-12'),\n    ('001000000000000096', 'Gold', '2027-04-22'),\n    ('001000000000000102', 'Silver', '2027-08-09'),\n    ('001000000000000106', 'Silver', '2027-04-17'),\n    ('001000000000000109', 'Silver', '2026-12-18'),\n    ('001000000000000112', 'Silver', '2026-08-13'),\n    ('001000000000000113', 'Bronze', '2027-06-21'),\n    ('001000000000000114', 'Bronze', '2027-12-06'),\n    ('001000000000000115', 'Silver', '2026-03-10'),\n    ('001000000000000116', 'Silver', '2026-10-09'),\n    ('001000000000000119', 'Platinum', '2026-06-28'),\n    ('001000000000000124', 'Platinum', '2026-05-02'),\n    ('001000000000000126', 'Gold', '2027-10-14'),\n    ('001000000000000127', 'Silver', '2027-01-25'),\n    ('001000000000000128', 'Silver', '2026-06-22'),\n    ('001000000000000130', 'Bronze', '2026-08-09'),\n    ('001000000000000132', 'Gold', '2027-10-23'),\n    ('001000000000000134', 'Silver', '2026-11-05'),\n    ('001000000000000135', 'Silver', '2026-06-27'),\n    ('001000000000000136', 'Silver', '2026-08-14'),\n    ('001000000000000137', 'Gold', '2027-07-21'),\n    ('001000000000000138', 'Gold', '2026-08-16'),\n    ('001000000000000139', 'Gold', '2027-08-07'),\n    ('001000000000000143', 'Bronze', '2027-07-07'),\n    ('001000000000000145', 'Silver', '2027-09-03'),\n    ('001000000000000146', 'Bronze', '2026-05-22'),\n    ('001000000000000149', 'Gold', '2027-09-20'),\n    ('001000000000000155', 'Gold', '2026-08-24'),\n    ('001000000000000157', 'Bronze', '2027-06-11'),\n    ('001000000000000158', 'Gold', '2027-06-26'),\n    ('001000000000000164', 'Platinum', '2025-11-22'),\n    ('001000000000000165', 'Silver', '2027-05-20'),\n    ('001000000000000170', 'Silver', '2026-04-28'),\n    ('001000000000000172', 'Silver', '2027-08-22'),\n    ('001000000000000173', 'Gold', '2026-08-13'),\n    ('001000000000000174', 'Silver', '2025-10-23'),\n    ('001000000000000180', 'Silver', '2025-09-28'),\n    ('001000000000000181', 'Silver', '2027-05-06'),\n    ('001000000000000191', 'Bronze', '2026-07-21'),\n    ('001000000000000193', 'Silver', '2025-12-04'),\n    ('001000000000000195', 'Gold', '2026-08-15'),\n    ('001000000000000196', 'Bronze', '2027-01-01'),\n    ('001000000000000198', 'Silver', '2026-08-16'),\n    ('001000000000000204', 'Bronze', '2026-08-13'),\n    ('001000000000000206', 'Gold', '2027-07-04'),\n    ('001000000000000209', 'Platinum', '2026-10-14'),\n    ('001000000000000210', 'Bronze', '2026-09-16'),\n    ('001000000000000211', 'Bronze', '2026-11-11'),\n    ('001000000000000215', 'Bronze', '2026-07-20'),\n    ('001000000000000216', 'Bronze', '2027-09-15'),\n    ('001000000000000217', 'Silver', '2026-09-30'),\n    ('001000000000000220', 'Silver', '2027-02-04'),\n    ('001000000000000223', 'Bronze', '2026-12-31'),\n    ('001000000000000227', 'Gold', '2027-07-19'),\n    ('001000000000000230', 'Gold', '2027-11-29'),\n    ('001000000000000232', 'Gold', '2026-08-15'),\n    ('001000000000000233', 'Platinum', '2026-08-27'),\n    ('001000000000000234', 'Bronze', '2027-04-30'),\n    ('001000000000000235', 'Gold', '2026-01-23'),\n    ('001000000000000236', 'Gold', '2027-09-21'),\n    ('001000000000000238', 'Platinum', '2026-08-31'),\n    ('001000000000000239', 'Gold', '2026-06-19'),\n    ('001000000000000240', 'Silver', '2027-02-27'),\n    ('001000000000000251', 'Gold', '2026-04-13'),\n    ('001000000000000256', 'Gold', '2026-01-14'),\n    ('001000000000000258', 'Silver', '2026-12-27'),\n    ('001000000000000259', 'Gold', '2026-10-01'),\n    ('001000000000000264', 'Gold', '2027-02-02'),\n    ('001000000000000266', 'Bronze', '2027-09-18'),\n    ('001000000000000267', 'Platinum', '2026-10-20'),\n    ('001000000000000270', 'Platinum', '2026-07-25'),\n    ('001000000000000272', 'Platinum', '2026-01-09'),\n    ('001000000000000274', 'Silver', '2026-08-08'),\n    ('001000000000000276', 'Gold', '2027-01-04'),\n    ('001000000000000282', 'Silver', '2027-11-12'),\n    ('001000000000000284', 'Silver', '2027-10-01'),\n    ('001000000000000287', 'Gold', '2026-03-15'),\n    ('001000000000000288', 'Silver', '2026-10-15'),\n    ('001000000000000290', 'Gold', '2027-11-18'),\n    ('001000000000000291', 'Bronze', '2026-07-23'),\n    ('001000000000000293', 'Silver', '2026-12-04'),\n    ('001000000000000295', 'Silver', '2026-08-15'),\n    ('001000000000000296', 'Platinum', '2027-01-02'),\n    ('001000000000000297', 'Platinum', '2027-06-13'),\n    ('001000000000000300', 'Platinum', '2027-04-20'),\n    ('001000000000000306', 'Platinum', '2027-09-04'),\n    ('001000000000000308', 'Gold', '2027-08-19'),\n    ('001000000000000322', 'Silver', '2026-05-05'),\n    ('001000000000000326', 'Gold', '2027-10-01'),\n    ('001000000000000327', 'Silver', '2026-05-17'),\n    ('001000000000000328', 'Gold', '2027-03-21'),\n    ('001000000000000329', 'Bronze', '2027-05-10'),\n    ('001000000000000332', 'Silver', '2025-09-24'),\n    ('001000000000000340', 'Silver', '2026-09-13'),\n    ('001000000000000341', 'Platinum', '2027-05-22'),\n    ('001000000000000343', 'Gold', '2027-11-14'),\n    ('001000000000000350', 'Bronze', '2026-09-07'),\n    ('001000000000000354', 'Gold', '2025-09-29'),\n    ('001000000000000361', 'Silver', '2027-09-12'),\n    ('001000000000000363', 'Gold', '2026-11-27'),\n    ('001000000000000367', 'Gold', '2027-03-25'),\n    ('001000000000000373', 'Silver', '2026-09-07'),\n    ('001000000000000377', 'Gold', '2026-08-14'),\n    ('001000000000000381', 'Bronze', '2025-12-14'),\n    ('001000000000000383', 'Gold', '2026-07-25'),\n    ('001000000000000384', 'Bronze', '2026-09-18'),\n    ('001000000000000388', 'Bronze', '2026-12-30'),\n    ('001000000000000389', 'Silver', '2027-05-04'),\n    ('001000000000000393', 'Bronze', '2027-03-06'),\n    ('001000000000000396', 'Silver', '2027-08-07'),\n    ('001000000000000399', 'Gold', '2026-09-11'),\n    ('001000000000000401', 'Bronze', '2027-08-19'),\n    ('001000000000000403', 'Silver', '2026-07-22'),\n    ('001000000000000413', 'Bronze', '2025-11-22'),\n    ('001000000000000420', 'Gold', '2027-08-10'),\n    ('001000000000000421', 'Silver', '2026-12-02'),\n    ('001000000000000422', 'Platinum', '2026-07-16'),\n    ('001000000000000425', 'Gold', '2026-10-02'),\n    ('001000000000000426', 'Gold', '2026-09-12'),\n    ('001000000000000432', 'Silver', '2026-12-09'),\n    ('001000000000000436', 'Gold', '2027-04-10'),\n    ('001000000000000441', 'Gold', '2026-08-28'),\n    ('001000000000000443', 'Bronze', '2026-01-10'),\n    ('001000000000000444', 'Bronze', '2026-07-20'),\n    ('001000000000000446', 'Bronze', '2026-04-23'),\n    ('001000000000000449', 'Platinum', '2025-12-30'),\n    ('001000000000000450', 'Bronze', '2027-03-08'),\n    ('001000000000000451', 'Platinum', '2026-10-01'),\n    ('001000000000000452', 'Bronze', '2026-08-18'),\n    ('001000000000000457', 'Gold', '2026-12-05'),\n    ('001000000000000459', 'Silver', '2027-03-16'),\n    ('001000000000000460', 'Platinum', '2027-03-23'),\n    ('001000000000000461', 'Gold', '2026-09-10'),\n    ('001000000000000467', 'Gold', '2026-07-30'),\n    ('001000000000000470', 'Silver', '2026-08-07'),\n    ('001000000000000471', 'Gold', '2026-07-23'),\n    ('001000000000000476', 'Bronze', '2026-03-15'),\n    ('001000000000000479', 'Silver', '2027-07-01'),\n    ('001000000000000481', 'Gold', '2026-09-12'),\n    ('001000000000000482', 'Gold', '2027-03-01'),\n    ('001000000000000483', 'Gold', '2026-08-30'),\n    ('001000000000000488', 'Silver', '2026-08-25'),\n    ('001000000000000489', 'Gold', '2025-09-24'),\n    ('001000000000000496', 'Silver', '2026-08-04'),\n    ('001000000000000501', 'Silver', '2026-07-18'),\n    ('001000000000000504', 'Bronze', '2026-05-04'),\n    ('001000000000000507', 'Bronze', '2026-03-08'),\n    ('001000000000000513', 'Silver', '2025-09-22'),\n    ('001000000000000520', 'Gold', '2026-03-02'),\n    ('001000000000000521', 'Bronze', '2026-12-05'),\n    ('001000000000000523', 'Gold', '2026-06-03'),\n    ('001000000000000524', 'Bronze', '2027-08-29'),\n    ('001000000000000525', 'Gold', '2027-01-16'),\n    ('001000000000000526', 'Silver', '2027-07-06'),\n    ('001000000000000529', 'Silver', '2026-06-29'),\n    ('001000000000000531', 'Silver', '2026-04-07'),\n    ('001000000000000534', 'Bronze', '2026-08-19'),\n    ('001000000000000538', 'Gold', '2026-08-17'),\n    ('001000000000000540', 'Platinum', '2027-12-17'),\n    ('001000000000000541', 'Gold', '2027-03-02'),\n    ('001000000000000542', 'Platinum', '2027-01-04'),\n    ('001000000000000543', 'Gold', '2027-11-01'),\n    ('001000000000000544', 'Silver', '2026-08-28'),\n    ('001000000000000546', 'Silver', '2026-12-04'),\n    ('001000000000000550', 'Bronze', '2026-07-27'),\n    ('001000000000000551', 'Bronze', '2026-09-07'),\n    ('001000000000000555', 'Silver', '2026-08-14'),\n    ('001000000000000560', 'Silver', '2027-07-01'),\n    ('001000000000000561', 'Silver', '2027-06-26'),\n    ('001000000000000566', 'Platinum', '2025-11-18'),\n    ('001000000000000567', 'Silver', '2027-02-20'),\n    ('001000000000000577', 'Gold', '2027-07-12'),\n    ('001000000000000582', 'Bronze', '2025-12-12'),\n    ('001000000000000583', 'Silver', '2026-07-20'),\n    ('001000000000000584', 'Platinum', '2027-05-01'),\n    ('001000000000000589', 'Gold', '2026-10-11'),\n    ('001000000000000591', 'Gold', '2027-06-21'),\n    ('001000000000000592', 'Platinum', '2026-07-20'),\n    ('001000000000000594', 'Silver', '2027-04-29'),\n    ('001000000000000596', 'Gold', '2027-06-27'),\n    ('001000000000000598', 'Gold', '2026-07-04'),\n    ('001000000000000600', 'Silver', '2027-08-02'),\n    ('001000000000000601', 'Platinum', '2025-10-29'),\n    ('001000000000000602', 'Gold', '2026-05-10'),\n    ('001000000000000603', 'Platinum', '2026-10-18'),\n    ('001000000000000605', 'Platinum', '2026-08-30'),\n    ('001000000000000606', 'Gold', '2027-11-08'),\n    ('001000000000000607', 'Platinum', '2025-12-06'),\n    ('001000000000000609', 'Platinum', '2027-02-17'),\n    ('001000000000000610', 'Gold', '2027-11-28'),\n    ('001000000000000611', 'Bronze', '2027-10-06'),\n    ('001000000000000612', 'Gold', '2027-11-08'),\n    ('001000000000000615', 'Silver', '2026-09-13'),\n    ('001000000000000616', 'Gold', '2026-11-17'),\n    ('001000000000000617', 'Silver', '2027-09-30'),\n    ('001000000000000618', 'Platinum', '2026-07-31'),\n    ('001000000000000621', 'Silver', '2026-01-07'),\n    ('001000000000000623', 'Platinum', '2027-10-12'),\n    ('001000000000000626', 'Gold', '2027-07-26'),\n    ('001000000000000628', 'Silver', '2026-07-19'),\n    ('001000000000000629', 'Bronze', '2026-07-25'),\n    ('001000000000000632', 'Gold', '2027-06-03'),\n    ('001000000000000634', 'Platinum', '2026-05-01'),\n    ('001000000000000637', 'Platinum', '2027-11-23'),\n    ('001000000000000639', 'Bronze', '2026-08-31'),\n    ('001000000000000640', 'Gold', '2026-09-25'),\n    ('001000000000000642', 'Bronze', '2026-07-28'),\n    ('001000000000000643', 'Gold', '2025-10-29'),\n    ('001000000000000647', 'Silver', '2025-11-22'),\n    ('001000000000000654', 'Silver', '2026-06-27'),\n    ('001000000000000656', 'Platinum', '2027-08-09'),\n    ('001000000000000657', 'Platinum', '2026-10-01'),\n    ('001000000000000658', 'Bronze', '2026-02-26'),\n    ('001000000000000661', 'Silver', '2026-10-03'),\n    ('001000000000000665', 'Bronze', '2026-10-08'),\n    ('001000000000000667', 'Silver', '2027-03-01'),\n    ('001000000000000671', 'Gold', '2026-07-03'),\n    ('001000000000000677', 'Bronze', '2026-03-01'),\n    ('001000000000000678', 'Gold', '2027-07-03'),\n    ('001000000000000679', 'Silver', '2026-10-29'),\n    ('001000000000000680', 'Gold', '2026-06-23'),\n    ('001000000000000683', 'Platinum', '2027-09-19'),\n    ('001000000000000685', 'Silver', '2026-03-06'),\n    ('001000000000000686', 'Gold', '2027-09-10'),\n    ('001000000000000691', 'Platinum', '2027-07-04'),\n    ('001000000000000699', 'Platinum', '2027-08-30'),\n    ('001000000000000701', 'Platinum', '2027-04-30'),\n    ('001000000000000702', 'Silver', '2027-09-16'),\n    ('001000000000000707', 'Silver', '2026-08-15'),\n    ('001000000000000710', 'Silver', '2027-10-18'),\n    ('001000000000000712', 'Gold', '2027-08-23'),\n    ('001000000000000715', 'Silver', '2027-06-03'),\n    ('001000000000000716', 'Silver', '2027-07-20'),\n    ('001000000000000717', 'Gold', '2027-10-06'),\n    ('001000000000000719', 'Bronze', '2026-10-08'),\n    ('001000000000000723', 'Gold', '2026-12-22'),\n    ('001000000000000726', 'Silver', '2026-11-21'),\n    ('001000000000000727', 'Platinum', '2026-09-18'),\n    ('001000000000000730', 'Platinum', '2026-10-02'),\n    ('001000000000000733', 'Gold', '2025-10-04'),\n    ('001000000000000737', 'Silver', '2026-01-06'),\n    ('001000000000000741', 'Silver', '2027-12-04'),\n    ('001000000000000746', 'Silver', '2026-10-02'),\n    ('001000000000000749', 'Silver', '2027-10-17'),\n    ('001000000000000750', 'Silver', '2027-08-23'),\n    ('001000000000000755', 'Gold', '2026-09-01'),\n    ('001000000000000756', 'Gold', '2026-09-01'),\n    ('001000000000000759', 'Gold', '2026-10-20'),\n    ('001000000000000760', 'Silver', '2027-03-19'),\n    ('001000000000000761', 'Silver', '2026-09-08'),\n    ('001000000000000762', 'Bronze', '2026-07-29'),\n    ('001000000000000764', 'Silver', '2026-07-26'),\n    ('001000000000000765', 'Gold', '2026-07-26'),\n    ('001000000000000767', 'Silver', '2026-07-19'),\n    ('001000000000000770', 'Silver', '2026-10-09'),\n    ('001000000000000771', 'Platinum', '2027-08-13'),\n    ('001000000000000772', 'Silver', '2026-10-07'),\n    ('001000000000000775', 'Gold', '2026-08-10'),\n    ('001000000000000777', 'Silver', '2027-08-19'),\n    ('001000000000000783', 'Bronze', '2026-07-31'),\n    ('001000000000000784', 'Gold', '2026-08-06'),\n    ('001000000000000788', 'Gold', '2027-07-27'),\n    ('001000000000000790', 'Bronze', '2027-01-13'),\n    ('001000000000000792', 'Silver', '2026-08-09'),\n    ('001000000000000794', 'Silver', '2026-03-23'),\n    ('001000000000000799', 'Gold', '2026-03-27'),\n    ('001000000000000800', 'Bronze', '2026-08-21'),\n    ('001000000000000801', 'Platinum', '2027-04-02'),\n    ('001000000000000806', 'Gold', '2026-12-09'),\n    ('001000000000000808', 'Silver', '2026-08-13'),\n    ('001000000000000809', 'Silver', '2026-08-27'),\n    ('001000000000000813', 'Gold', '2026-01-29'),\n    ('001000000000000815', 'Silver', '2026-03-02'),\n    ('001000000000000816', 'Platinum', '2026-11-03'),\n    ('001000000000000818', 'Platinum', '2026-08-03'),\n    ('001000000000000823', 'Silver', '2026-12-05'),\n    ('001000000000000825', 'Gold', '2027-06-14'),\n    ('001000000000000826', 'Bronze', '2025-11-02'),\n    ('001000000000000829', 'Gold', '2026-08-14'),\n    ('001000000000000836', 'Gold', '2027-10-26'),\n    ('001000000000000839', 'Bronze', '2026-09-04'),\n    ('001000000000000841', 'Silver', '2025-09-22'),\n    ('001000000000000847', 'Silver', '2027-11-27'),\n    ('001000000000000851', 'Platinum', '2026-06-07'),\n    ('001000000000000854', 'Bronze', '2026-03-17'),\n    ('001000000000000859', 'Gold', '2027-09-17'),\n    ('001000000000000862', 'Bronze', '2026-10-11'),\n    ('001000000000000870', 'Silver', '2026-09-28'),\n    ('001000000000000873', 'Gold', '2027-07-01'),\n    ('001000000000000877', 'Bronze', '2027-02-21'),\n    ('001000000000000879', 'Gold', '2026-08-17'),\n    ('001000000000000881', 'Silver', '2027-09-11'),\n    ('001000000000000889', 'Gold', '2026-06-12'),\n    ('001000000000000893', 'Silver', '2026-08-10'),\n    ('001000000000000894', 'Silver', '2026-08-13'),\n    ('001000000000000895', 'Bronze', '2026-12-11'),\n    ('001000000000000898', 'Silver', '2026-08-26'),\n    ('001000000000000901', 'Bronze', '2027-11-25'),\n    ('001000000000000904', 'Silver', '2026-07-30'),\n    ('001000000000000906', 'Bronze', '2026-07-17'),\n    ('001000000000000908', 'Bronze', '2026-09-05'),\n    ('001000000000000910', 'Gold', '2025-09-29'),\n    ('001000000000000912', 'Silver', '2025-09-25'),\n    ('001000000000000913', 'Silver', '2026-07-20'),\n    ('001000000000000920', 'Gold', '2027-08-29'),\n    ('001000000000000921', 'Gold', '2027-05-08'),\n    ('001000000000000923', 'Gold', '2026-10-13'),\n    ('001000000000000924', 'Gold', '2026-04-04'),\n    ('001000000000000926', 'Gold', '2026-10-23'),\n    ('001000000000000928', 'Silver', '2026-07-02'),\n    ('001000000000000931', 'Platinum', '2026-10-13'),\n    ('001000000000000934', 'Platinum', '2025-10-29'),\n    ('001000000000000935', 'Silver', '2026-07-24'),\n    ('001000000000000938', 'Silver', '2027-01-24'),\n    ('001000000000000939', 'Silver', '2027-06-20'),\n    ('001000000000000941', 'Bronze', '2026-08-02'),\n    ('001000000000000946', 'Bronze', '2025-12-09'),\n    ('001000000000000947', 'Platinum', '2026-07-16'),\n    ('001000000000000948', 'Silver', '2027-06-09'),\n    ('001000000000000949', 'Silver', '2027-08-06'),\n    ('001000000000000950', 'Silver', '2026-05-11'),\n    ('001000000000000951', 'Platinum', '2027-01-03'),\n    ('001000000000000953', 'Silver', '2026-12-07'),\n    ('001000000000000954', 'Gold', '2026-07-28'),\n    ('001000000000000955', 'Gold', '2026-12-28'),\n    ('001000000000000963', 'Gold', '2027-12-04'),\n    ('001000000000000969', 'Silver', '2027-01-26'),\n    ('001000000000000970', 'Silver', '2027-03-06'),\n    ('001000000000000981', 'Platinum', '2026-03-06'),\n    ('001000000000000985', 'Silver', '2027-09-15'),\n    ('001000000000000989', 'Silver', '2026-08-17'),\n    ('001000000000000991', 'Bronze', '2027-03-12'),\n    ('001000000000000992', 'Bronze', '2025-10-30'),\n    ('001000000000000995', 'Silver', '2027-09-11'),\n    ('001000000000000997', 'Silver', '2026-12-19'),\n    ('001000000000000998', 'Platinum', '2026-07-31'),\n    ('001000000000000999', 'Gold', '2027-04-18'),\n    ('001000000000001004', 'Gold', '2025-11-04'),\n    ('001000000000001006', 'Silver', '2026-09-25'),\n    ('001000000000001011', 'Silver', '2027-08-27'),\n    ('001000000000001012', 'Silver', '2027-11-05'),\n    ('001000000000001013', 'Silver', '2027-08-27'),\n    ('001000000000001015', 'Gold', '2026-08-12'),\n    ('001000000000001017', 'Silver', '2027-06-29'),\n    ('001000000000001019', 'Silver', '2027-06-30'),\n    ('001000000000001027', 'Silver', '2027-03-06'),\n    ('001000000000001036', 'Silver', '2027-02-16'),\n    ('001000000000001039', 'Bronze', '2026-08-20'),\n    ('001000000000001040', 'Gold', '2025-11-09'),\n    ('001000000000001042', 'Bronze', '2027-06-01'),\n    ('001000000000001043', 'Gold', '2026-10-07'),\n    ('001000000000001044', 'Platinum', '2026-09-10'),\n    ('001000000000001046', 'Silver', '2027-10-25'),\n    ('001000000000001047', 'Gold', '2026-09-25'),\n    ('001000000000001050', 'Gold', '2026-01-11'),\n    ('001000000000001051', 'Silver', '2026-10-15'),\n    ('001000000000001057', 'Platinum', '2026-07-20'),\n    ('001000000000001058', 'Gold', '2025-11-10'),\n    ('001000000000001066', 'Silver', '2027-08-30'),\n    ('001000000000001067', 'Silver', '2026-11-06'),\n    ('001000000000001072', 'Silver', '2027-06-19'),\n    ('001000000000001075', 'Gold', '2026-10-03'),\n    ('001000000000001076', 'Silver', '2027-09-14'),\n    ('001000000000001077', 'Platinum', '2027-11-11'),\n    ('001000000000001078', 'Platinum', '2027-12-11'),\n    ('001000000000001079', 'Silver', '2027-09-12'),\n    ('001000000000001090', 'Silver', '2026-07-25'),\n    ('001000000000001092', 'Gold', '2026-07-16'),\n    ('001000000000001095', 'Silver', '2026-08-31'),\n    ('001000000000001096', 'Gold', '2026-10-04'),\n    ('001000000000001098', 'Platinum', '2027-02-17'),\n    ('001000000000001101', 'Bronze', '2026-11-23'),\n    ('001000000000001102', 'Gold', '2027-03-28'),\n    ('001000000000001104', 'Silver', '2026-08-02'),\n    ('001000000000001106', 'Platinum', '2027-10-07'),\n    ('001000000000001107', 'Silver', '2026-06-02'),\n    ('001000000000001108', 'Bronze', '2026-09-11'),\n    ('001000000000001109', 'Gold', '2027-11-08'),\n    ('001000000000001110', 'Gold', '2027-01-01'),\n    ('001000000000001112', 'Gold', '2027-06-30'),\n    ('001000000000001121', 'Gold', '2026-12-01'),\n    ('001000000000001122', 'Gold', '2027-10-14'),\n    ('001000000000001125', 'Silver', '2027-07-07'),\n    ('001000000000001127', 'Bronze', '2027-08-29'),\n    ('001000000000001129', 'Gold', '2026-12-12'),\n    ('001000000000001132', 'Silver', '2026-01-13'),\n    ('001000000000001141', 'Silver', '2026-08-06'),\n    ('001000000000001143', 'Gold', '2026-09-17'),\n    ('001000000000001144', 'Platinum', '2027-09-23'),\n    ('001000000000001148', 'Bronze', '2027-05-28'),\n    ('001000000000001149', 'Gold', '2026-01-12'),\n    ('001000000000001151', 'Gold', '2026-07-24'),\n    ('001000000000001154', 'Gold', '2027-01-27'),\n    ('001000000000001158', 'Silver', '2027-08-17'),\n    ('001000000000001160', 'Platinum', '2026-09-24'),\n    ('001000000000001161', 'Platinum', '2027-02-11'),\n    ('001000000000001162', 'Bronze', '2027-07-01'),\n    ('001000000000001163', 'Silver', '2026-09-25'),\n    ('001000000000001167', 'Gold', '2027-04-17'),\n    ('001000000000001172', 'Silver', '2027-10-30'),\n    ('001000000000001178', 'Silver', '2027-05-26'),\n    ('001000000000001179', 'Silver', '2026-07-19'),\n    ('001000000000001180', 'Gold', '2027-08-29'),\n    ('001000000000001182', 'Gold', '2027-05-01'),\n    ('001000000000001186', 'Gold', '2027-12-15'),\n    ('001000000000001187', 'Silver', '2027-11-11'),\n    ('001000000000001188', 'Gold', '2027-01-07'),\n    ('001000000000001190', 'Platinum', '2025-10-16'),\n    ('001000000000001192', 'Platinum', '2026-08-30'),\n    ('001000000000001196', 'Silver', '2026-08-15'),\n    ('001000000000001198', 'Gold', '2027-03-21')\n),\nusage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.SFDC_ACCOUNT_ID,\n        da.ACCOUNT_NAME,\n        da.MONTHLY_JOBS_L90,\n        s.SLA,\n        s.CONTRACT_END_DATE,\n        DATEDIFF('day', '2026-07-16', s.CONTRACT_END_DATE) AS DAYS_TO_RENEWAL,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n        COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\n    FROM sfdc s\n    JOIN BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da ON s.SFDC_ACCOUNT_ID = da.SFDC_ACCOUNT_ID\n    LEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te \n        ON da.ACCOUNT_SK = te.ACCOUNT_SK \n        AND te.EVENT_TIMESTAMP >= '2026-01-17'\n    WHERE da.MONTHLY_JOBS_L90 IS NOT NULL\n    GROUP BY da.ACCOUNT_SK, da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90, s.SLA, s.CONTRACT_END_DATE\n),\nscored AS (\n    SELECT \n        ACCOUNT_NAME,\n        SFDC_ACCOUNT_ID,\n        SLA,\n        CONTRACT_END_DATE,\n        DAYS_TO_RENEWAL,\n        MONTHLY_JOBS_L90,\n        CURRENT_SESSIONS,\n        PRIOR_SESSIONS,\n        100 \n        + CASE SLA WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 END\n        + CASE WHEN MONTHLY_JOBS_L90 < 41 THEN -25 WHEN MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n        + CASE WHEN DAYS_TO_RENEWAL <= 30 THEN -25 WHEN DAYS_TO_RENEWAL <= 90 THEN -10 ELSE 0 END\n        AS BASE_SCORE\n    FROM usage\n    WHERE PRIOR_SESSIONS > 0 AND CURRENT_SESSIONS < 0.8 * PRIOR_SESSIONS\n)\nSELECT \n    ACCOUNT_NAME,\n    SLA,\n    BASE_SCORE,\n    BASE_SCORE - 25 AS MIN_SCORE_WITH_TICKETS,\n    DAYS_TO_RENEWAL,\n    MONTHLY_JOBS_L90,\n    CURRENT_SESSIONS,\n    PRIOR_SESSIONS\nFROM scored\nWHERE BASE_SCORE - 25 < 60\nORDER BY BASE_SCORE ASC, ACCOUNT_NAME ASC\nLIMIT 100"
+   },
+   "result_chars": 6984,
+   "mcp_s": 1.78
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "CedarVector LLC"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.34
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "PioneerDynamics Partners",
+    "state": "Open"
+   },
+   "result_chars": 407,
+   "mcp_s": 0.5
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "Standard Logic Group"
+   },
+   "result_chars": 391,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "CascadeMicro Corp",
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.56
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "EmeraldNetworks Co",
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "GraniteData Corp",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 390,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "KeystoneMetric Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "company_name": "SilverCloud Inc",
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "SterlingCompute Holdings",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 384,
+   "mcp_s": 0.24
+  },
+  {
+   "turn": 24,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Allied Digital Partners",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "AtlasCloud Global"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "AtlasFabric Systems"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "DeltaCloud Group",
+    "state": "Open"
+   },
+   "result_chars": 388,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "DeltaLink Systems",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 387,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "DeltaLogic LLC",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 385,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingDynamics LLC",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "state": "Open",
+    "company_name": "SterlingWave Inc",
+    "limit": 1
+   },
+   "result_chars": 376,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "SummitLink Global",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexWorks Systems",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 387,
+   "mcp_s": 0.41
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CobaltGrid Technologies",
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 399,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "EmeraldSoft Global",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 382,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "KeystoneAnalytics LLC",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 389,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "KeystoneMicro Global",
+    "limit": 1
+   },
+   "result_chars": 399,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "Pan-Atlantic Digital LLC"
+   },
+   "result_chars": 390,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SableAnalytics LLC",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "company_name": "SterlingVector Technologies",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 405,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 25,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "VanguardNexus Holdings",
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Allied Wave Co",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 385,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "DeltaDigital Corp"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "Meridian Data Partners",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 399,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "NovaTech Co"
+   },
+   "result_chars": 386,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "OrchardMicro Technologies",
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Pan-Atlantic Analytics Holdings",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "SilverFabric Systems",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 401,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "UnionData Partners",
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.25
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VanguardSignal Corp",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 392,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 26,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "VertexFabric Systems",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 395,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "CedarNetworks LLC",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Consolidated Stream Global",
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 391,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "company_name": "CopperDigital LLC",
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "CrownByte Partners",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaDigital Co",
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "DeltaMicro Solutions",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 403,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "DeltaTech Co",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 382,
+   "mcp_s": 0.27
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "company_name": "MapleWave Technologies",
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianWave Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NorthPulse Group",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "company_name": "NovaTech Inc",
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "PioneerAnalytics Systems"
+   },
+   "result_chars": 408,
+   "mcp_s": 0.25
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SableSignal Group",
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.26
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "SilverMicro Global"
+   },
+   "result_chars": 387,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "TitanByte Group",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 27,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "VertexDigital Systems",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open",
+    "company_name": "AtlasCompute Co"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.4
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "CascadeCore Global",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "CopperNexus Inc"
+   },
+   "result_chars": 377,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CrownStream Global",
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "GraniteData Holdings",
+    "state": "Open"
+   },
+   "result_chars": 390,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open",
+    "company_name": "Helios Labs Group"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open",
+    "company_name": "KeystoneDynamics Partners"
+   },
+   "result_chars": 400,
+   "mcp_s": 0.24
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "LarkMicro Corp",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 391,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Meridian Works Corp",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaCompute Holdings",
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "SilverSystems Inc",
+    "state": "Open",
+    "limit": 1
+   },
+   "result_chars": 385,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "company_name": "Standard Vision Systems",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 388,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "Standard Wave Group"
+   },
+   "result_chars": 381,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "SummitGrid Industries",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "SummitStream Group",
+    "state": "Open"
+   },
+   "result_chars": 386,
+   "mcp_s": 0.28
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open",
+    "company_name": "UnionCloud Industries"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "limit": 1,
+    "state": "Open",
+    "company_name": "VertexSignal Global"
+   },
+   "result_chars": 383,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "AuroraCompute Solutions"
+   },
+   "result_chars": 391,
+   "mcp_s": 0.46
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1,
+    "company_name": "BlueAnalytics Holdings"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "BrightNetworks Holdings",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CedarStream Solutions",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 392,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaCompute Industries",
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 390,
+   "mcp_s": 0.77
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "company_name": "HarborWave Global",
+    "priority": "Critical,High"
+   },
+   "result_chars": 384,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianSignal Industries",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 394,
+   "mcp_s": 0.24
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianVision Corp",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.33
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaCompute Co",
+    "priority": "Critical,High",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 381,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "NovaStream Corp",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.24
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "company_name": "OnyxLink Technologies",
+    "limit": 1,
+    "priority": "Critical,High"
+   },
+   "result_chars": 395,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "QuantumStream Systems"
+   },
+   "result_chars": 393,
+   "mcp_s": 0.24
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "RidgeStream Partners"
+   },
+   "result_chars": 395,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "priority": "Critical,High",
+    "company_name": "SilverSphere Systems"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Standard Metric Solutions",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "company_name": "SterlingSystems Group",
+    "limit": 1,
+    "state": "Open"
+   },
+   "result_chars": 386,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "TitanSphere Holdings",
+    "limit": 1,
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 384,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "state": "Open",
+    "company_name": "TitanVision Co",
+    "limit": 1
+   },
+   "result_chars": 385,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 1,
+    "state": "Open",
+    "priority": "Critical,High",
+    "company_name": "UnionStream Group"
+   },
+   "result_chars": 380,
+   "mcp_s": 0.26
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 1,
+    "company_name": "VertexForge Group",
+    "priority": "Critical,High"
+   },
+   "result_chars": 44,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 29,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "limit": 1,
+    "state": "Open",
+    "company_name": "VertexLabs Global"
+   },
+   "result_chars": 389,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 30,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH sfdc (SFDC_ACCOUNT_ID, SLA, CONTRACT_END_DATE) AS (\n    SELECT column1, column2, column3::DATE FROM VALUES\n    ('001000000000000000', 'Bronze', '2026-04-18'),\n    ('001000000000000001', 'Bronze', '2026-02-16'),\n    ('001000000000000002', 'Bronze', '2026-04-03'),\n    ('001000000000000003', 'Bronze', '2026-02-19'),\n    ('001000000000000004', 'Bronze', '2026-02-09'),\n    ('001000000000000007', 'Silver', '2027-05-31'),\n    ('001000000000000009', 'Gold', '2025-10-30'),\n    ('001000000000000010', 'Gold', '2027-01-24'),\n    ('001000000000000011', 'Gold', '2027-12-13'),\n    ('001000000000000018', 'Platinum', '2026-10-17'),\n    ('001000000000000028', 'Silver', '2026-09-04'),\n    ('001000000000000031', 'Gold', '2026-08-21'),\n    ('001000000000000032', 'Silver', '2026-05-25'),\n    ('001000000000000033', 'Silver', '2027-12-15'),\n    ('001000000000000035', 'Gold', '2027-03-12'),\n    ('001000000000000037', 'Silver', '2026-07-22'),\n    ('001000000000000038', 'Gold', '2026-08-20'),\n    ('001000000000000042', 'Silver', '2027-08-18'),\n    ('001000000000000048', 'Gold', '2027-03-18'),\n    ('001000000000000051', 'Silver', '2025-12-08'),\n    ('001000000000000052', 'Silver', '2026-09-23'),\n    ('001000000000000056', 'Bronze', '2026-09-25'),\n    ('001000000000000057', 'Gold', '2025-11-30'),\n    ('001000000000000059', 'Bronze', '2026-11-10'),\n    ('001000000000000060', 'Silver', '2026-08-22'),\n    ('001000000000000061', 'Silver', '2026-07-31'),\n    ('001000000000000066', 'Silver', '2026-08-25'),\n    ('001000000000000073', 'Silver', '2026-08-07'),\n    ('001000000000000074', 'Bronze', '2026-12-09'),\n    ('001000000000000075', 'Gold', '2027-10-07'),\n    ('001000000000000076', 'Gold', '2027-05-30'),\n    ('001000000000000078', 'Silver', '2026-09-27'),\n    ('001000000000000080', 'Silver', '2026-08-26'),\n    ('001000000000000082', 'Gold', '2026-08-11'),\n    ('001000000000000083', 'Gold', '2026-02-22'),\n    ('001000000000000084', 'Bronze', '2027-11-02'),\n    ('001000000000000089', 'Bronze', '2027-05-03'),\n    ('001000000000000091', 'Silver', '2027-08-11'),\n    ('001000000000000092', 'Platinum', '2027-11-01'),\n    ('001000000000000093', 'Silver', '2027-09-12'),\n    ('001000000000000096', 'Gold', '2027-04-22'),\n    ('001000000000000102', 'Silver', '2027-08-09'),\n    ('001000000000000106', 'Silver', '2027-04-17'),\n    ('001000000000000109', 'Silver', '2026-12-18'),\n    ('001000000000000112', 'Silver', '2026-08-13'),\n    ('001000000000000113', 'Bronze', '2027-06-21'),\n    ('001000000000000114', 'Bronze', '2027-12-06'),\n    ('001000000000000115', 'Silver', '2026-03-10'),\n    ('001000000000000116', 'Silver', '2026-10-09'),\n    ('001000000000000119', 'Platinum', '2026-06-28'),\n    ('001000000000000124', 'Platinum', '2026-05-02'),\n    ('001000000000000126', 'Gold', '2027-10-14'),\n    ('001000000000000127', 'Silver', '2027-01-25'),\n    ('001000000000000128', 'Silver', '2026-06-22'),\n    ('001000000000000130', 'Bronze', '2026-08-09'),\n    ('001000000000000132', 'Gold', '2027-10-23'),\n    ('001000000000000134', 'Silver', '2026-11-05'),\n    ('001000000000000135', 'Silver', '2026-06-27'),\n    ('001000000000000136', 'Silver', '2026-08-14'),\n    ('001000000000000137', 'Gold', '2027-07-21'),\n    ('001000000000000138', 'Gold', '2026-08-16'),\n    ('001000000000000139', 'Gold', '2027-08-07'),\n    ('001000000000000143', 'Bronze', '2027-07-07'),\n    ('001000000000000145', 'Silver', '2027-09-03'),\n    ('001000000000000146', 'Bronze', '2026-05-22'),\n    ('001000000000000149', 'Gold', '2027-09-20'),\n    ('001000000000000155', 'Gold', '2026-08-24'),\n    ('001000000000000157', 'Bronze', '2027-06-11'),\n    ('001000000000000158', 'Gold', '2027-06-26'),\n    ('001000000000000164', 'Platinum', '2025-11-22'),\n    ('001000000000000165', 'Silver', '2027-05-20'),\n    ('001000000000000170', 'Silver', '2026-04-28'),\n    ('001000000000000172', 'Silver', '2027-08-22'),\n    ('001000000000000173', 'Gold', '2026-08-13'),\n    ('001000000000000174', 'Silver', '2025-10-23'),\n    ('001000000000000180', 'Silver', '2025-09-28'),\n    ('001000000000000181', 'Silver', '2027-05-06'),\n    ('001000000000000191', 'Bronze', '2026-07-21'),\n    ('001000000000000193', 'Silver', '2025-12-04'),\n    ('001000000000000195', 'Gold', '2026-08-15'),\n    ('001000000000000196', 'Bronze', '2027-01-01'),\n    ('001000000000000198', 'Silver', '2026-08-16'),\n    ('001000000000000204', 'Bronze', '2026-08-13'),\n    ('001000000000000206', 'Gold', '2027-07-04'),\n    ('001000000000000209', 'Platinum', '2026-10-14'),\n    ('001000000000000210', 'Bronze', '2026-09-16'),\n    ('001000000000000211', 'Bronze', '2026-11-11'),\n    ('001000000000000215', 'Bronze', '2026-07-20'),\n    ('001000000000000216', 'Bronze', '2027-09-15'),\n    ('001000000000000217', 'Silver', '2026-09-30'),\n    ('001000000000000220', 'Silver', '2027-02-04'),\n    ('001000000000000223', 'Bronze', '2026-12-31'),\n    ('001000000000000227', 'Gold', '2027-07-19'),\n    ('001000000000000230', 'Gold', '2027-11-29'),\n    ('001000000000000232', 'Gold', '2026-08-15'),\n    ('001000000000000233', 'Platinum', '2026-08-27'),\n    ('001000000000000234', 'Bronze', '2027-04-30'),\n    ('001000000000000235', 'Gold', '2026-01-23'),\n    ('001000000000000236', 'Gold', '2027-09-21'),\n    ('001000000000000238', 'Platinum', '2026-08-31'),\n    ('001000000000000239', 'Gold', '2026-06-19'),\n    ('001000000000000240', 'Silver', '2027-02-27'),\n    ('001000000000000251', 'Gold', '2026-04-13'),\n    ('001000000000000256', 'Gold', '2026-01-14'),\n    ('001000000000000258', 'Silver', '2026-12-27'),\n    ('001000000000000259', 'Gold', '2026-10-01'),\n    ('001000000000000264', 'Gold', '2027-02-02'),\n    ('001000000000000266', 'Bronze', '2027-09-18'),\n    ('001000000000000267', 'Platinum', '2026-10-20'),\n    ('001000000000000270', 'Platinum', '2026-07-25'),\n    ('001000000000000272', 'Platinum', '2026-01-09'),\n    ('001000000000000274', 'Silver', '2026-08-08'),\n    ('001000000000000276', 'Gold', '2027-01-04'),\n    ('001000000000000282', 'Silver', '2027-11-12'),\n    ('001000000000000284', 'Silver', '2027-10-01'),\n    ('001000000000000287', 'Gold', '2026-03-15'),\n    ('001000000000000288', 'Silver', '2026-10-15'),\n    ('001000000000000290', 'Gold', '2027-11-18'),\n    ('001000000000000291', 'Bronze', '2026-07-23'),\n    ('001000000000000293', 'Silver', '2026-12-04'),\n    ('001000000000000295', 'Silver', '2026-08-15'),\n    ('001000000000000296', 'Platinum', '2027-01-02'),\n    ('001000000000000297', 'Platinum', '2027-06-13'),\n    ('001000000000000300', 'Platinum', '2027-04-20'),\n    ('001000000000000306', 'Platinum', '2027-09-04'),\n    ('001000000000000308', 'Gold', '2027-08-19'),\n    ('001000000000000322', 'Silver', '2026-05-05'),\n    ('001000000000000326', 'Gold', '2027-10-01'),\n    ('001000000000000327', 'Silver', '2026-05-17'),\n    ('001000000000000328', 'Gold', '2027-03-21'),\n    ('001000000000000329', 'Bronze', '2027-05-10'),\n    ('001000000000000332', 'Silver', '2025-09-24'),\n    ('001000000000000340', 'Silver', '2026-09-13'),\n    ('001000000000000341', 'Platinum', '2027-05-22'),\n    ('001000000000000343', 'Gold', '2027-11-14'),\n    ('001000000000000350', 'Bronze', '2026-09-07'),\n    ('001000000000000354', 'Gold', '2025-09-29'),\n    ('001000000000000361', 'Silver', '2027-09-12'),\n    ('001000000000000363', 'Gold', '2026-11-27'),\n    ('001000000000000367', 'Gold', '2027-03-25'),\n    ('001000000000000373', 'Silver', '2026-09-07'),\n    ('001000000000000377', 'Gold', '2026-08-14'),\n    ('001000000000000381', 'Bronze', '2025-12-14'),\n    ('001000000000000383', 'Gold', '2026-07-25'),\n    ('001000000000000384', 'Bronze', '2026-09-18'),\n    ('001000000000000388', 'Bronze', '2026-12-30'),\n    ('001000000000000389', 'Silver', '2027-05-04'),\n    ('001000000000000393', 'Bronze', '2027-03-06'),\n    ('001000000000000396', 'Silver', '2027-08-07'),\n    ('001000000000000399', 'Gold', '2026-09-11'),\n    ('001000000000000401', 'Bronze', '2027-08-19'),\n    ('001000000000000403', 'Silver', '2026-07-22'),\n    ('001000000000000413', 'Bronze', '2025-11-22'),\n    ('001000000000000420', 'Gold', '2027-08-10'),\n    ('001000000000000421', 'Silver', '2026-12-02'),\n    ('001000000000000422', 'Platinum', '2026-07-16'),\n    ('001000000000000425', 'Gold', '2026-10-02'),\n    ('001000000000000426', 'Gold', '2026-09-12'),\n    ('001000000000000432', 'Silver', '2026-12-09'),\n    ('001000000000000436', 'Gold', '2027-04-10'),\n    ('001000000000000441', 'Gold', '2026-08-28'),\n    ('001000000000000443', 'Bronze', '2026-01-10'),\n    ('001000000000000444', 'Bronze', '2026-07-20'),\n    ('001000000000000446', 'Bronze', '2026-04-23'),\n    ('001000000000000449', 'Platinum', '2025-12-30'),\n    ('001000000000000450', 'Bronze', '2027-03-08'),\n    ('001000000000000451', 'Platinum', '2026-10-01'),\n    ('001000000000000452', 'Bronze', '2026-08-18'),\n    ('001000000000000457', 'Gold', '2026-12-05'),\n    ('001000000000000459', 'Silver', '2027-03-16'),\n    ('001000000000000460', 'Platinum', '2027-03-23'),\n    ('001000000000000461', 'Gold', '2026-09-10'),\n    ('001000000000000467', 'Gold', '2026-07-30'),\n    ('001000000000000470', 'Silver', '2026-08-07'),\n    ('001000000000000471', 'Gold', '2026-07-23'),\n    ('001000000000000476', 'Bronze', '2026-03-15'),\n    ('001000000000000479', 'Silver', '2027-07-01'),\n    ('001000000000000481', 'Gold', '2026-09-12'),\n    ('001000000000000482', 'Gold', '2027-03-01'),\n    ('001000000000000483', 'Gold', '2026-08-30'),\n    ('001000000000000488', 'Silver', '2026-08-25'),\n    ('001000000000000489', 'Gold', '2025-09-24'),\n    ('001000000000000496', 'Silver', '2026-08-04'),\n    ('001000000000000501', 'Silver', '2026-07-18'),\n    ('001000000000000504', 'Bronze', '2026-05-04'),\n    ('001000000000000507', 'Bronze', '2026-03-08'),\n    ('001000000000000513', 'Silver', '2025-09-22'),\n    ('001000000000000520', 'Gold', '2026-03-02'),\n    ('001000000000000521', 'Bronze', '2026-12-05'),\n    ('001000000000000523', 'Gold', '2026-06-03'),\n    ('001000000000000524', 'Bronze', '2027-08-29'),\n    ('001000000000000525', 'Gold', '2027-01-16'),\n    ('001000000000000526', 'Silver', '2027-07-06'),\n    ('001000000000000529', 'Silver', '2026-06-29'),\n    ('001000000000000531', 'Silver', '2026-04-07'),\n    ('001000000000000534', 'Bronze', '2026-08-19'),\n    ('001000000000000538', 'Gold', '2026-08-17'),\n    ('001000000000000540', 'Platinum', '2027-12-17'),\n    ('001000000000000541', 'Gold', '2027-03-02'),\n    ('001000000000000542', 'Platinum', '2027-01-04'),\n    ('001000000000000543', 'Gold', '2027-11-01'),\n    ('001000000000000544', 'Silver', '2026-08-28'),\n    ('001000000000000546', 'Silver', '2026-12-04'),\n    ('001000000000000550', 'Bronze', '2026-07-27'),\n    ('001000000000000551', 'Bronze', '2026-09-07'),\n    ('001000000000000555', 'Silver', '2026-08-14'),\n    ('001000000000000560', 'Silver', '2027-07-01'),\n    ('001000000000000561', 'Silver', '2027-06-26'),\n    ('001000000000000566', 'Platinum', '2025-11-18'),\n    ('001000000000000567', 'Silver', '2027-02-20'),\n    ('001000000000000577', 'Gold', '2027-07-12'),\n    ('001000000000000582', 'Bronze', '2025-12-12'),\n    ('001000000000000583', 'Silver', '2026-07-20'),\n    ('001000000000000584', 'Platinum', '2027-05-01'),\n    ('001000000000000589', 'Gold', '2026-10-11'),\n    ('001000000000000591', 'Gold', '2027-06-21'),\n    ('001000000000000592', 'Platinum', '2026-07-20'),\n    ('001000000000000594', 'Silver', '2027-04-29'),\n    ('001000000000000596', 'Gold', '2027-06-27'),\n    ('001000000000000598', 'Gold', '2026-07-04'),\n    ('001000000000000600', 'Silver', '2027-08-02'),\n    ('001000000000000601', 'Platinum', '2025-10-29'),\n    ('001000000000000602', 'Gold', '2026-05-10'),\n    ('001000000000000603', 'Platinum', '2026-10-18'),\n    ('001000000000000605', 'Platinum', '2026-08-30'),\n    ('001000000000000606', 'Gold', '2027-11-08'),\n    ('001000000000000607', 'Platinum', '2025-12-06'),\n    ('001000000000000609', 'Platinum', '2027-02-17'),\n    ('001000000000000610', 'Gold', '2027-11-28'),\n    ('001000000000000611', 'Bronze', '2027-10-06'),\n    ('001000000000000612', 'Gold', '2027-11-08'),\n    ('001000000000000615', 'Silver', '2026-09-13'),\n    ('001000000000000616', 'Gold', '2026-11-17'),\n    ('001000000000000617', 'Silver', '2027-09-30'),\n    ('001000000000000618', 'Platinum', '2026-07-31'),\n    ('001000000000000621', 'Silver', '2026-01-07'),\n    ('001000000000000623', 'Platinum', '2027-10-12'),\n    ('001000000000000626', 'Gold', '2027-07-26'),\n    ('001000000000000628', 'Silver', '2026-07-19'),\n    ('001000000000000629', 'Bronze', '2026-07-25'),\n    ('001000000000000632', 'Gold', '2027-06-03'),\n    ('001000000000000634', 'Platinum', '2026-05-01'),\n    ('001000000000000637', 'Platinum', '2027-11-23'),\n    ('001000000000000639', 'Bronze', '2026-08-31'),\n    ('001000000000000640', 'Gold', '2026-09-25'),\n    ('001000000000000642', 'Bronze', '2026-07-28'),\n    ('001000000000000643', 'Gold', '2025-10-29'),\n    ('001000000000000647', 'Silver', '2025-11-22'),\n    ('001000000000000654', 'Silver', '2026-06-27'),\n    ('001000000000000656', 'Platinum', '2027-08-09'),\n    ('001000000000000657', 'Platinum', '2026-10-01'),\n    ('001000000000000658', 'Bronze', '2026-02-26'),\n    ('001000000000000661', 'Silver', '2026-10-03'),\n    ('001000000000000665', 'Bronze', '2026-10-08'),\n    ('001000000000000667', 'Silver', '2027-03-01'),\n    ('001000000000000671', 'Gold', '2026-07-03'),\n    ('001000000000000677', 'Bronze', '2026-03-01'),\n    ('001000000000000678', 'Gold', '2027-07-03'),\n    ('001000000000000679', 'Silver', '2026-10-29'),\n    ('001000000000000680', 'Gold', '2026-06-23'),\n    ('001000000000000683', 'Platinum', '2027-09-19'),\n    ('001000000000000685', 'Silver', '2026-03-06'),\n    ('001000000000000686', 'Gold', '2027-09-10'),\n    ('001000000000000691', 'Platinum', '2027-07-04'),\n    ('001000000000000699', 'Platinum', '2027-08-30'),\n    ('001000000000000701', 'Platinum', '2027-04-30'),\n    ('001000000000000702', 'Silver', '2027-09-16'),\n    ('001000000000000707', 'Silver', '2026-08-15'),\n    ('001000000000000710', 'Silver', '2027-10-18'),\n    ('001000000000000712', 'Gold', '2027-08-23'),\n    ('001000000000000715', 'Silver', '2027-06-03'),\n    ('001000000000000716', 'Silver', '2027-07-20'),\n    ('001000000000000717', 'Gold', '2027-10-06'),\n    ('001000000000000719', 'Bronze', '2026-10-08'),\n    ('001000000000000723', 'Gold', '2026-12-22'),\n    ('001000000000000726', 'Silver', '2026-11-21'),\n    ('001000000000000727', 'Platinum', '2026-09-18'),\n    ('001000000000000730', 'Platinum', '2026-10-02'),\n    ('001000000000000733', 'Gold', '2025-10-04'),\n    ('001000000000000737', 'Silver', '2026-01-06'),\n    ('001000000000000741', 'Silver', '2027-12-04'),\n    ('001000000000000746', 'Silver', '2026-10-02'),\n    ('001000000000000749', 'Silver', '2027-10-17'),\n    ('001000000000000750', 'Silver', '2027-08-23'),\n    ('001000000000000755', 'Gold', '2026-09-01'),\n    ('001000000000000756', 'Gold', '2026-09-01'),\n    ('001000000000000759', 'Gold', '2026-10-20'),\n    ('001000000000000760', 'Silver', '2027-03-19'),\n    ('001000000000000761', 'Silver', '2026-09-08'),\n    ('001000000000000762', 'Bronze', '2026-07-29'),\n    ('001000000000000764', 'Silver', '2026-07-26'),\n    ('001000000000000765', 'Gold', '2026-07-26'),\n    ('001000000000000767', 'Silver', '2026-07-19'),\n    ('001000000000000770', 'Silver', '2026-10-09'),\n    ('001000000000000771', 'Platinum', '2027-08-13'),\n    ('001000000000000772', 'Silver', '2026-10-07'),\n    ('001000000000000775', 'Gold', '2026-08-10'),\n    ('001000000000000777', 'Silver', '2027-08-19'),\n    ('001000000000000783', 'Bronze', '2026-07-31'),\n    ('001000000000000784', 'Gold', '2026-08-06'),\n    ('001000000000000788', 'Gold', '2027-07-27'),\n    ('001000000000000790', 'Bronze', '2027-01-13'),\n    ('001000000000000792', 'Silver', '2026-08-09'),\n    ('001000000000000794', 'Silver', '2026-03-23'),\n    ('001000000000000799', 'Gold', '2026-03-27'),\n    ('001000000000000800', 'Bronze', '2026-08-21'),\n    ('001000000000000801', 'Platinum', '2027-04-02'),\n    ('001000000000000806', 'Gold', '2026-12-09'),\n    ('001000000000000808', 'Silver', '2026-08-13'),\n    ('001000000000000809', 'Silver', '2026-08-27'),\n    ('001000000000000813', 'Gold', '2026-01-29'),\n    ('001000000000000815', 'Silver', '2026-03-02'),\n    ('001000000000000816', 'Platinum', '2026-11-03'),\n    ('001000000000000818', 'Platinum', '2026-08-03'),\n    ('001000000000000823', 'Silver', '2026-12-05'),\n    ('001000000000000825', 'Gold', '2027-06-14'),\n    ('001000000000000826', 'Bronze', '2025-11-02'),\n    ('001000000000000829', 'Gold', '2026-08-14'),\n    ('001000000000000836', 'Gold', '2027-10-26'),\n    ('001000000000000839', 'Bronze', '2026-09-04'),\n    ('001000000000000841', 'Silver', '2025-09-22'),\n    ('001000000000000847', 'Silver', '2027-11-27'),\n    ('001000000000000851', 'Platinum', '2026-06-07'),\n    ('001000000000000854', 'Bronze', '2026-03-17'),\n    ('001000000000000859', 'Gold', '2027-09-17'),\n    ('001000000000000862', 'Bronze', '2026-10-11'),\n    ('001000000000000870', 'Silver', '2026-09-28'),\n    ('001000000000000873', 'Gold', '2027-07-01'),\n    ('001000000000000877', 'Bronze', '2027-02-21'),\n    ('001000000000000879', 'Gold', '2026-08-17'),\n    ('001000000000000881', 'Silver', '2027-09-11'),\n    ('001000000000000889', 'Gold', '2026-06-12'),\n    ('001000000000000893', 'Silver', '2026-08-10'),\n    ('001000000000000894', 'Silver', '2026-08-13'),\n    ('001000000000000895', 'Bronze', '2026-12-11'),\n    ('001000000000000898', 'Silver', '2026-08-26'),\n    ('001000000000000901', 'Bronze', '2027-11-25'),\n    ('001000000000000904', 'Silver', '2026-07-30'),\n    ('001000000000000906', 'Bronze', '2026-07-17'),\n    ('001000000000000908', 'Bronze', '2026-09-05'),\n    ('001000000000000910', 'Gold', '2025-09-29'),\n    ('001000000000000912', 'Silver', '2025-09-25'),\n    ('001000000000000913', 'Silver', '2026-07-20'),\n    ('001000000000000920', 'Gold', '2027-08-29'),\n    ('001000000000000921', 'Gold', '2027-05-08'),\n    ('001000000000000923', 'Gold', '2026-10-13'),\n    ('001000000000000924', 'Gold', '2026-04-04'),\n    ('001000000000000926', 'Gold', '2026-10-23'),\n    ('001000000000000928', 'Silver', '2026-07-02'),\n    ('001000000000000931', 'Platinum', '2026-10-13'),\n    ('001000000000000934', 'Platinum', '2025-10-29'),\n    ('001000000000000935', 'Silver', '2026-07-24'),\n    ('001000000000000938', 'Silver', '2027-01-24'),\n    ('001000000000000939', 'Silver', '2027-06-20'),\n    ('001000000000000941', 'Bronze', '2026-08-02'),\n    ('001000000000000946', 'Bronze', '2025-12-09'),\n    ('001000000000000947', 'Platinum', '2026-07-16'),\n    ('001000000000000948', 'Silver', '2027-06-09'),\n    ('001000000000000949', 'Silver', '2027-08-06'),\n    ('001000000000000950', 'Silver', '2026-05-11'),\n    ('001000000000000951', 'Platinum', '2027-01-03'),\n    ('001000000000000953', 'Silver', '2026-12-07'),\n    ('001000000000000954', 'Gold', '2026-07-28'),\n    ('001000000000000955', 'Gold', '2026-12-28'),\n    ('001000000000000963', 'Gold', '2027-12-04'),\n    ('001000000000000969', 'Silver', '2027-01-26'),\n    ('001000000000000970', 'Silver', '2027-03-06'),\n    ('001000000000000981', 'Platinum', '2026-03-06'),\n    ('001000000000000985', 'Silver', '2027-09-15'),\n    ('001000000000000989', 'Silver', '2026-08-17'),\n    ('001000000000000991', 'Bronze', '2027-03-12'),\n    ('001000000000000992', 'Bronze', '2025-10-30'),\n    ('001000000000000995', 'Silver', '2027-09-11'),\n    ('001000000000000997', 'Silver', '2026-12-19'),\n    ('001000000000000998', 'Platinum', '2026-07-31'),\n    ('001000000000000999', 'Gold', '2027-04-18'),\n    ('001000000000001004', 'Gold', '2025-11-04'),\n    ('001000000000001006', 'Silver', '2026-09-25'),\n    ('001000000000001011', 'Silver', '2027-08-27'),\n    ('001000000000001012', 'Silver', '2027-11-05'),\n    ('001000000000001013', 'Silver', '2027-08-27'),\n    ('001000000000001015', 'Gold', '2026-08-12'),\n    ('001000000000001017', 'Silver', '2027-06-29'),\n    ('001000000000001019', 'Silver', '2027-06-30'),\n    ('001000000000001027', 'Silver', '2027-03-06'),\n    ('001000000000001036', 'Silver', '2027-02-16'),\n    ('001000000000001039', 'Bronze', '2026-08-20'),\n    ('001000000000001040', 'Gold', '2025-11-09'),\n    ('001000000000001042', 'Bronze', '2027-06-01'),\n    ('001000000000001043', 'Gold', '2026-10-07'),\n    ('001000000000001044', 'Platinum', '2026-09-10'),\n    ('001000000000001046', 'Silver', '2027-10-25'),\n    ('001000000000001047', 'Gold', '2026-09-25'),\n    ('001000000000001050', 'Gold', '2026-01-11'),\n    ('001000000000001051', 'Silver', '2026-10-15'),\n    ('001000000000001057', 'Platinum', '2026-07-20'),\n    ('001000000000001058', 'Gold', '2025-11-10'),\n    ('001000000000001066', 'Silver', '2027-08-30'),\n    ('001000000000001067', 'Silver', '2026-11-06'),\n    ('001000000000001072', 'Silver', '2027-06-19'),\n    ('001000000000001075', 'Gold', '2026-10-03'),\n    ('001000000000001076', 'Silver', '2027-09-14'),\n    ('001000000000001077', 'Platinum', '2027-11-11'),\n    ('001000000000001078', 'Platinum', '2027-12-11'),\n    ('001000000000001079', 'Silver', '2027-09-12'),\n    ('001000000000001090', 'Silver', '2026-07-25'),\n    ('001000000000001092', 'Gold', '2026-07-16'),\n    ('001000000000001095', 'Silver', '2026-08-31'),\n    ('001000000000001096', 'Gold', '2026-10-04'),\n    ('001000000000001098', 'Platinum', '2027-02-17'),\n    ('001000000000001101', 'Bronze', '2026-11-23'),\n    ('001000000000001102', 'Gold', '2027-03-28'),\n    ('001000000000001104', 'Silver', '2026-08-02'),\n    ('001000000000001106', 'Platinum', '2027-10-07'),\n    ('001000000000001107', 'Silver', '2026-06-02'),\n    ('001000000000001108', 'Bronze', '2026-09-11'),\n    ('001000000000001109', 'Gold', '2027-11-08'),\n    ('001000000000001110', 'Gold', '2027-01-01'),\n    ('001000000000001112', 'Gold', '2027-06-30'),\n    ('001000000000001121', 'Gold', '2026-12-01'),\n    ('001000000000001122', 'Gold', '2027-10-14'),\n    ('001000000000001125', 'Silver', '2027-07-07'),\n    ('001000000000001127', 'Bronze', '2027-08-29'),\n    ('001000000000001129', 'Gold', '2026-12-12'),\n    ('001000000000001132', 'Silver', '2026-01-13'),\n    ('001000000000001141', 'Silver', '2026-08-06'),\n    ('001000000000001143', 'Gold', '2026-09-17'),\n    ('001000000000001144', 'Platinum', '2027-09-23'),\n    ('001000000000001148', 'Bronze', '2027-05-28'),\n    ('001000000000001149', 'Gold', '2026-01-12'),\n    ('001000000000001151', 'Gold', '2026-07-24'),\n    ('001000000000001154', 'Gold', '2027-01-27'),\n    ('001000000000001158', 'Silver', '2027-08-17'),\n    ('001000000000001160', 'Platinum', '2026-09-24'),\n    ('001000000000001161', 'Platinum', '2027-02-11'),\n    ('001000000000001162', 'Bronze', '2027-07-01'),\n    ('001000000000001163', 'Silver', '2026-09-25'),\n    ('001000000000001167', 'Gold', '2027-04-17'),\n    ('001000000000001172', 'Silver', '2027-10-30'),\n    ('001000000000001178', 'Silver', '2027-05-26'),\n    ('001000000000001179', 'Silver', '2026-07-19'),\n    ('001000000000001180', 'Gold', '2027-08-29'),\n    ('001000000000001182', 'Gold', '2027-05-01'),\n    ('001000000000001186', 'Gold', '2027-12-15'),\n    ('001000000000001187', 'Silver', '2027-11-11'),\n    ('001000000000001188', 'Gold', '2027-01-07'),\n    ('001000000000001190', 'Platinum', '2025-10-16'),\n    ('001000000000001192', 'Platinum', '2026-08-30'),\n    ('001000000000001196', 'Silver', '2026-08-15'),\n    ('001000000000001198', 'Gold', '2027-03-21')\n)\nSELECT COUNT(*) FROM sfdc"
+   },
+   "result_chars": 361,
+   "mcp_s": 1.26
+  }
+ ],
+ "final_answer": "Below is the list of High-priority accounts in poor health (**CRITICAL** or **AT_RISK**) that exhibit declining product usage, ordered worst-first by health score.\n\n### High-Priority Accounts in Poor Health with Declining Usage\n\n| Account Name | SLA Tier | Health Status | Health Score | Recent Activity (Sessions) | Prior Period Activity (Sessions) | Usage Trend |\n| :--- | :--- | :--- | :---: | :---: | :---: | :--- |\n| **GraniteData Corp** | Silver | CRITICAL | 25 | 706 | 1,087 | Declining |\n| **Standard Logic Group** | Bronze | CRITICAL | 25 | 354 | 839 | Declining |\n| **SterlingCompute Holdings** | Silver | CRITICAL | 25 | 262 | 1,396 | Declining |\n| **DeltaCloud Group** | Gold | CRITICAL | 30 | 672 | 958 | Declining |\n| **DeltaLogic LLC** | Gold | CRITICAL | 30 | 947 | 1,623 | Declining |\n| **PioneerDynamics Partners** | Bronze | CRITICAL | 30 | 436 | 786 | Declining |\n| **VertexWorks Systems** | Gold | CRITICAL | 30 | 110 | 721 | Declining |\n| **KeystoneAnalytics LLC** | Bronze | CRITICAL | 35 | 345 | 895 | Declining |\n| **KeystoneMicro Global** | Bronze | CRITICAL | 35 | 194 | 941 | Declining |\n| **SterlingVector Technologies** | Bronze | CRITICAL | 35 | 562 | 972 | Declining |\n| **Allied Wave Co** | Silver | AT_RISK | 40 | 618 | 1,127 | Declining |\n| **NovaTech Co** | Silver | AT_RISK | 40 | 577 | 932 | Declining |\n| **Pan-Atlantic Digital LLC** | Bronze | AT_RISK | 40 | 608 | 1,050 | Declining |\n| **SterlingWave Inc** | Gold | AT_RISK | 40 | 710 | 1,047 | Declining |\n| **VertexFabric Systems** | Silver | AT_RISK | 40 | 879 | 1,527 | Declining |\n| **CedarVector LLC** | Bronze | AT_RISK | 45 | 473 | 889 | Declining |\n| **CobaltGrid Technologies** | Bronze | AT_RISK | 45 | 154 | 505 | Declining |\n| **Consolidated Stream Global** | Bronze | AT_RISK | 45 | 260 | 653 | Declining |\n| **Meridian Data Partners** | Silver | AT_RISK | 45 | 466 | 967 | Declining |\n| **SilverFabric Systems** | Silver | AT_RISK | 45 | 162 | 302 | Declining |\n| **SilverMicro Global** | Bronze | AT_RISK | 45 | 648 | 846 | Declining |\n| **VanguardSignal Corp** | Silver | AT_RISK | 45 | 960 | 1,305 | Declining |\n| **CascadeCore Global** | Silver | AT_RISK | 50 | 802 | 1,296 | Declining |\n| **CascadeMicro Corp** | Silver | AT_RISK | 50 | 804 | 1,040 | Declining |\n| **DeltaLink Systems** | Gold | AT_RISK | 50 | 1,194 | 1,906 | Declining |\n| **DeltaMicro Solutions** | Bronze | AT_RISK | 50 | 579 | 1,819 | Declining |\n| **EmeraldNetworks Co** | Silver | AT_RISK | 50 | 411 | 541 | Declining |\n| **EmeraldSoft Global** | Bronze | AT_RISK | 50 | 99 | 235 | Declining |\n| **GraniteData Holdings** | Silver | AT_RISK | 50 | 184 | 934 | Declining |\n| **KeystoneMetric Holdings** | Silver | AT_RISK | 50 | 502 | 1,364 | Declining |\n| **SilverCloud Inc** | Silver | AT_RISK | 50 | 609 | 1,345 | Declining |\n| **Allied Digital Partners** | Gold | AT_RISK | 55 | 499 | 982 | Declining |\n| **AtlasCloud Global** | Gold | AT_RISK | 55 | 378 | 562 | Declining |\n| **AtlasFabric Systems** | Gold | AT_RISK | 55 | 478 | 1,659 | Declining |\n| **AuroraCompute Solutions** | Gold | AT_RISK | 55 | 143 | 492 | Declining |\n| **HarborWave Global** | Gold | AT_RISK | 55 | 366 | 832 | Declining |\n| **KeystoneDynamics Partners** | Platinum | AT_RISK | 55 | 326 | 739 | Declining |\n| **LarkMicro Corp** | Bronze | AT_RISK | 55 | 558 | 736 | Declining |\n| **OrchardMicro Technologies** | Silver | AT_RISK | 55 | 316 | 495 | Declining |\n| **PioneerAnalytics Systems** | Bronze | AT_RISK | 55 | 302 | 804 | Declining |\n| **RidgeStream Partners** | Gold | AT_RISK | 55 | 158 | 600 | Declining |\n| **SterlingDynamics LLC** | Gold | AT_RISK | 55 | 651 | 1,674 | Declining |\n| **SummitLink Global** | Gold | AT_RISK | 55 | 31 | 418 | Declining |\n| **TitanSphere Holdings** | Silver | AT_RISK | 55 | 239 | 439 | Declining |",
+ "error": null,
+ "error_class": null,
+ "requests": [
+  {
+   "prompt": 5146,
+   "uncached": 94,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 60,
+   "reasoning": 840
+  },
+  {
+   "prompt": 9643,
+   "uncached": 4591,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 34,
+   "reasoning": 90
+  },
+  {
+   "prompt": 9874,
+   "uncached": 4822,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 44,
+   "reasoning": 16
+  },
+  {
+   "prompt": 10056,
+   "uncached": 5004,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 46,
+   "reasoning": 12
+  },
+  {
+   "prompt": 10256,
+   "uncached": 5204,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 484,
+   "reasoning": 504
+  },
+  {
+   "prompt": 15928,
+   "uncached": 10876,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 31,
+   "reasoning": 58
+  },
+  {
+   "prompt": 16049,
+   "uncached": 10997,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 34,
+   "reasoning": 78
+  },
+  {
+   "prompt": 19524,
+   "uncached": 14472,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 32,
+   "reasoning": 59
+  },
+  {
+   "prompt": 19794,
+   "uncached": 14742,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 43,
+   "reasoning": 88
+  },
+  {
+   "prompt": 20102,
+   "uncached": 15050,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 342,
+   "reasoning": 183
+  },
+  {
+   "prompt": 20798,
+   "uncached": 15746,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 22,
+   "reasoning": 59
+  },
+  {
+   "prompt": 20912,
+   "uncached": 15860,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 57,
+   "reasoning": 908
+  },
+  {
+   "prompt": 25688,
+   "uncached": 20636,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 424,
+   "reasoning": 142
+  },
+  {
+   "prompt": 26491,
+   "uncached": 21439,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 58,
+   "reasoning": 1999
+  },
+  {
+   "prompt": 32371,
+   "uncached": 27319,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 62,
+   "reasoning": 474
+  },
+  {
+   "prompt": 35680,
+   "uncached": 30628,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 394,
+   "reasoning": 441
+  },
+  {
+   "prompt": 38613,
+   "uncached": 33561,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 52,
+   "reasoning": 141
+  },
+  {
+   "prompt": 39084,
+   "uncached": 34032,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 46,
+   "reasoning": 67
+  },
+  {
+   "prompt": 39368,
+   "uncached": 34316,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 311,
+   "reasoning": 1500
+  },
+  {
+   "prompt": 57327,
+   "uncached": 52275,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 315,
+   "reasoning": 58
+  },
+  {
+   "prompt": 73867,
+   "uncached": 68815,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 189,
+   "reasoning": 83
+  },
+  {
+   "prompt": 83457,
+   "uncached": 78405,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 2654,
+   "reasoning": 8889
+  },
+  {
+   "prompt": 95170,
+   "uncached": 90118,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 17436,
+   "reasoning": 155
+  },
+  {
+   "prompt": 115698,
+   "uncached": 110646,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 424,
+   "reasoning": 1614
+  },
+  {
+   "prompt": 118626,
+   "uncached": 113574,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 721,
+   "reasoning": 183
+  },
+  {
+   "prompt": 121634,
+   "uncached": 116582,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 426,
+   "reasoning": 350
+  },
+  {
+   "prompt": 123725,
+   "uncached": 118673,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 676,
+   "reasoning": 403
+  },
+  {
+   "prompt": 126165,
+   "uncached": 121113,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 719,
+   "reasoning": 335
+  },
+  {
+   "prompt": 129181,
+   "uncached": 124129,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 887,
+   "reasoning": 344
+  },
+  {
+   "prompt": 133058,
+   "uncached": 128006,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 16714,
+   "reasoning": 8129
+  },
+  {
+   "prompt": 158074,
+   "uncached": 153022,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 1545,
+   "reasoning": 7779
+  }
+ ],
+ "cache_write_input": 0,
+ "max_prompt_tokens": 158074,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 44,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Gemini 3.8 Flash",
+ "toolset": null,
+ "effort": "medium",
+ "tool_description_chars": null,
+ "system_prompt": "default",
+ "server_instructions_chars": 159,
+ "mcp_probe_ms": 1742,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 1.512542,
+ "price_tier_unchecked": false,
+ "git_commit": "4720be46fa0d4cf5cf12944ce5e0fee9897a4493",
+ "config_sha256": "18abfda0aeb54899dc2f0efe08a6adfeb4c3e2c551cb8a0bd94ad851d9dc4e43",
+ "config_path": "config/live_gateway.yaml",
+ "price_per_mtok": {
+  "input": 0.75,
+  "cached": 0.075,
+  "output": 3.75
+ },
+ "price_verified_live": false
+}

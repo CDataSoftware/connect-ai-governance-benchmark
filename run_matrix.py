@@ -16,7 +16,7 @@ endpoint as its ?ops= allowlist. Instructions an endpoint returns from initializ
 system prompt, as MCP clients such as Claude Desktop and Claude Code do.
 
   python3 run_matrix.py                 # everything enabled in the config
-  python3 run_matrix.py --task r2       # one task (repeatable)
+  python3 run_matrix.py --task r2       # one task (repeatable; also runs a disabled task)
   python3 run_matrix.py --model gpt-5.5 # one model  (repeatable; runs in the order given)
   python3 run_matrix.py --condition a1/validated_tool   # one task/condition (repeatable)
   python3 run_matrix.py --dry-run       # print the plan and exit
@@ -70,7 +70,7 @@ RESULTS = os.path.join(HERE, CFG.get("results_dir", os.path.join("results", "mat
 # published number traces back to what produced it.
 CONFIG_SHA256 = hashlib.sha256(json.dumps(CFG, sort_keys=True, default=str).encode()).hexdigest()
 def _git_commit():
-    # A copy without .git (the cloud VM's push) carries the commit in REVISION, written at push time.
+    # A copy without .git (for example one pushed to a cloud machine) carries the commit in REVISION.
     try:
         sha = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         if sha:
@@ -341,7 +341,8 @@ def main():
     results_dir = os.path.join(HERE, args.out_dir) if args.out_dir else RESULTS
     os.makedirs(results_dir, exist_ok=True)
 
-    tasks = [t for t in CFG["tasks"] if not args.task or t["id"] in args.task]
+    # a task with `enabled: false` runs only when named with --task
+    tasks = [t for t in CFG["tasks"] if (t["id"] in args.task if args.task else t.get("enabled", True))]
     if not tasks:
         raise SystemExit(f"no tasks matched {args.task}")
     by_id = {m["id"]: m for m in CFG["models"]}

@@ -1,4 +1,4 @@
-"""Offline tests for the harness fixes of 2026-11-06: cost, tool-call retries, OpenAI parameter
+"""Offline tests for the harness: cost, tool-call retries, OpenAI parameter
 fallback, tool-surface capture and kept attempts. No network, no models, no verifier."""
 import json, os, sys, types
 

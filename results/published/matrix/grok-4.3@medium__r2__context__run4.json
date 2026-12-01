@@ -1,0 +1,139 @@
+{
+ "model": "grok-4.3",
+ "provider": "xai",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-03T02:56:15",
+ "uncached_input": 27375,
+ "cached_input": 15616,
+ "output": 2736,
+ "reasoning": 1656,
+ "raw_total": 47383,
+ "tool_calls": 4,
+ "turns": 5,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 33.4,
+ "mcp_time_s": 23.28,
+ "wall_s": 56.69,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "grok-4.3",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts in poor health AT_RISK or CRITICAL with declining product usage recent activity down compared to prior period",
+    "userContext": true
+   },
+   "result_chars": 9147,
+   "mcp_s": 8.91,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "CRM",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-4o",
+     "reason": "Need driver-specific syntax for cross-connection queries and health score calculations"
+    }
+   },
+   "result_chars": 3969,
+   "mcp_s": 0.86
+  },
+  {
+   "turn": 3,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules for health score and usage trend",
+    "catalog": "CRM"
+   },
+   "result_chars": 9190,
+   "mcp_s": 5.87,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account health score rules",
+    "/Account usage trend"
+   ]
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n  acc.Name AS \"Account Name\",\n  acc.SLA__c AS \"SLA Level\",\n  CASE \n    WHEN (100 \n      + CASE WHEN acc.SLA__c = 'Platinum' THEN 10 WHEN acc.SLA__c = 'Gold' THEN 5 WHEN acc.SLA__c = 'Bronze' THEN -5 ELSE 0 END \n      + CASE WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) < 41 THEN -25 WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) <= 150 THEN -10 ELSE 0 END \n      + CASE WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END \n      + LEAST(COALESCE(inc.urgent_tickets, 0) * -5, -25)\n    ) < 40 THEN 'CRITICAL' \n    WHEN (100 \n      + CASE WHEN acc.SLA__c = 'Platinum' THEN 10 WHEN acc.SLA__c = 'Gold' THEN 5 WHEN acc.SLA__c = 'Bronze' THEN -5 ELSE 0 END \n      + CASE WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) < 41 THEN -25 WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) <= 150 THEN -10 ELSE 0 END \n      + CASE WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END \n      + LEAST(COALESCE(inc.urgent_tickets, 0) * -5, -25)\n    ) < 60 THEN 'AT_RISK' \n    ELSE 'OTHER' \n  END AS \"Health Status\",\n  (100 \n    + CASE WHEN acc.SLA__c = 'Platinum' THEN 10 WHEN acc.SLA__c = 'Gold' THEN 5 WHEN acc.SLA__c = 'Bronze' THEN -5 ELSE 0 END \n    + CASE WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) < 41 THEN -25 WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) <= 150 THEN -10 ELSE 0 END \n    + CASE WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END \n    + LEAST(COALESCE(inc.urgent_tickets, 0) * -5, -25)\n  ) AS \"Health Score\",\n  ut.Usage_Trend AS \"Usage Trend\",\n  ut.Sessions_Cur90 AS \"Recent Activity (Cur90)\",\n  ut.Sessions_Prev90 AS \"Prior Period Activity (Prev90)\"\nFROM [CRM].[crm].[Account] acc\nLEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] da ON acc.Ext_Account_Id__c = da.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT u_company, COUNT(*) AS urgent_tickets \n  FROM [ITSM].[itsm].[u_bm_incident] \n  WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' \n  GROUP BY u_company\n) inc ON acc.Name = inc.u_company\nLEFT JOIN (\n  SELECT \n    da2.SFDC_ACCOUNT_ID,\n    SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n    SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90,\n    CASE \n      WHEN SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) < 0.8 * SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) THEN 'DECLINING' \n      WHEN SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) > 1.2 * SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) THEN 'GROWING' \n      ELSE 'STABLE' \n    END AS Usage_Trend\n  FROM [Warehouse].[wh].[TELEMETRY_EVENTS] te\n  JOIN [Warehouse].[wh].[DIM_ACCOUNT] da2 ON te.ACCOUNT_SK = da2.ACCOUNT_SK\n  GROUP BY da2.SFDC_ACCOUNT_ID\n) ut ON acc.Ext_Account_Id__c = ut.SFDC_ACCOUNT_ID\nWHERE acc.CustomerPriority__c = 'High'\n  AND da.MONTHLY_JOBS_L90 IS NOT NULL\n  AND (100 \n    + CASE WHEN acc.SLA__c = 'Platinum' THEN 10 WHEN acc.SLA__c = 'Gold' THEN 5 WHEN acc.SLA__c = 'Bronze' THEN -5 ELSE 0 END \n    + CASE WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) < 41 THEN -25 WHEN COALESCE(da.MONTHLY_JOBS_L90, 0) <= 150 THEN -10 ELSE 0 END \n    + CASE WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', acc.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END \n    + LEAST(COALESCE(inc.urgent_tickets, 0) * -5, -25)\n  ) BETWEEN 0 AND 59\n  AND ut.Usage_Trend = 'DECLINING'\nORDER BY \"Health Score\" ASC\nLIMIT 50",
+    "schemaOnly": false
+   },
+   "result_chars": 3089,
+   "mcp_s": 7.64
+  }
+ ],
+ "final_answer": "**Final Answer**\n\n| Account Name | SLA Level | Health Status | Health Score | Usage Trend | Recent Activity (Cur90) | Prior Period Activity (Prev90) |\n|--------------|-----------|---------------|--------------|-------------|-------------------------|--------------------------------|\n| VertexWorks Systems | Gold | CRITICAL | 0 | DECLINING | 110 | 721 |\n| TitanSphere Holdings | Silver | CRITICAL | 5 | DECLINING | 239 | 439 |\n| CascadeCore Global | Silver | CRITICAL | 10 | DECLINING | 802 | 1296 |\n| SterlingCompute Holdings | Silver | CRITICAL | 10 | DECLINING | 262 | 1396 |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 10 | DECLINING | 345 | 895 |\n| AuroraCloud Group | Platinum | CRITICAL | 10 | DECLINING | 484 | 678 |\n| GraniteData Holdings | Silver | CRITICAL | 10 | DECLINING | 184 | 934 |\n| NovaTech Co | Silver | CRITICAL | 15 | DECLINING | 577 | 932 |\n| Standard Logic Group | Bronze | CRITICAL | 20 | DECLINING | 354 | 839 |\n| Consolidated Stream Global | Bronze | CRITICAL | 20 | DECLINING | 260 | 653 |\n| DeltaLogic LLC | Gold | CRITICAL | 20 | DECLINING | 947 | 1623 |\n| CobaltFabric LLC | Platinum | CRITICAL | 20 | DECLINING | 197 | 1141 |\n| PioneerDynamics Partners | Bronze | CRITICAL | 20 | DECLINING | 436 | 786 |\n| CedarVector LLC | Bronze | CRITICAL | 20 | DECLINING | 473 | 889 |\n| KeystoneLabs Systems | Platinum | CRITICAL | 25 | DECLINING | 520 | 825 |\n| SterlingVector Technologies | Bronze | CRITICAL | 25 | DECLINING | 562 | 972 |\n| Allied Wave Co | Silver | CRITICAL | 25 | DECLINING | 618 | 1127 |\n| CedarCore Partners | Platinum | CRITICAL | 25 | DECLINING | 630 | 1216 |\n| CascadeMicro Corp | Silver | CRITICAL | 25 | DECLINING | 804 | 1040 |\n| EmeraldNetworks Co | Silver | CRITICAL | 25 | DECLINING | 411 | 541 |\n| SilverCloud Inc | Silver | CRITICAL | 25 | DECLINING | 609 | 1345 |\n| KeystoneMetric Holdings | Silver | CRITICAL | 25 | DECLINING | 502 | 1364 |\n| SterlingWave Inc | Gold | CRITICAL | 30 | DECLINING | 710 | 1047 |\n| CascadeMetric LLC | Gold | CRITICAL | 30 | DECLINING | 589 | 1299 |\n| BeaconLogic Partners | Silver | CRITICAL | 30 | DECLINING | 171 | 329 |\n| DeltaLink Systems | Gold | CRITICAL | 30 | DECLINING | 1194 | 1906 |\n| SummitLink Global | Gold | CRITICAL | 30 | DECLINING | 31 | 418 |\n| SterlingDynamics LLC | Gold | CRITICAL | 30 | DECLINING | 651 | 1674 |\n| AtlasFabric Systems | Gold | CRITICAL | 30 | DECLINING | 478 | 1659 |\n| AtlasCloud Global | Gold | CRITICAL | 30 | DECLINING | 378 | 562 |\n| Allied Digital Partners | Gold | CRITICAL | 30 | DECLINING | 499 | 982 |\n| RidgeStream Partners | Gold | CRITICAL | 35 | DECLINING | 158 | 600 |\n| LarkPulse Systems | Gold | CRITICAL | 35 | DECLINING | 640 | 1073 |\n| EmeraldSoft Global | Bronze | CRITICAL | 35 | DECLINING | 99 | 235 |\n| Pan-Atlantic Digital LLC | Bronze | CRITICAL | 35 | DECLINING | 608 | 1050 |\n| CobaltGrid Technologies | Bronze | CRITICAL | 35 | DECLINING | 154 | 505 |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | DECLINING | 194 | 941 |\n| SableAnalytics LLC | Platinum | CRITICAL | 35 | DECLINING | 223 | 948 |\n| VanguardNexus Holdings | Bronze | CRITICAL | 35 | DECLINING | 162 | 544 |\n| VanguardSignal Corp | Silver | AT_RISK | 40 | DECLINING | 960 | 1305 |\n| SilverFabric Systems | Silver | AT_RISK | 40 | DECLINING | 162 | 302 |\n| Meridian Data Partners | Silver | AT_RISK | 40 | DECLINING | 466 | 967 |\n| OrchardMicro Technologies | Silver | AT_RISK | 40 | DECLINING | 316 | 495 |\n| CobaltCompute Partners | Silver | AT_RISK | 40 | DECLINING | 419 | 1208 |\n| UnionData Partners | Silver | AT_RISK | 40 | DECLINING | 293 | 1563 |\n| DeltaDigital Corp | Silver | AT_RISK | 40 | DECLINING | 376 | 1642 |\n| Pan-Atlantic Analytics Holdings | Silver | AT_RISK | 40 | DECLINING | 602 | 856 |\n| MeridianWave Technologies | Bronze | AT_RISK | 45 | DECLINING | 1025 | 1370 |\n| DeltaMicro Solutions | Bronze | AT_RISK | 45 | DECLINING | 579 | 1819 |\n| HarborWave Global | Gold | AT_RISK | 45 | DECLINING | 366 | 832 |",
+ "error": null,
+ "error_class": null,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 73.0,
+  "rows_returned": 50,
+  "set_recall": 0.818,
+  "set_precision": 0.72,
+  "set_f1": 0.766,
+  "overlap_at_50": 0.818,
+  "rank_corr": 0.4,
+  "set_tp": 36,
+  "set_fp": 14,
+  "status_accuracy": 0.389,
+  "status_checked": 36,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 36,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 36,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Grok 4.3",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 595,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.044182,
+ "price_per_mtok": {
+  "input": 1.25,
+  "cached": 0.2,
+  "output": 2.5
+ },
+ "price_verified_live": true
+}

@@ -1,0 +1,375 @@
+{
+ "endpoint": "gw_r3_write",
+ "server_instructions": "This is a virtual MCP server that combines multiple MCP servers into a single endpoint. It is used to provide a single point of entry for multiple MCP servers.",
+ "tools": [
+  {
+   "name": "find_crm",
+   "description": "Executes a text search across multiple objects simultaneously.\nUse this instead of `crm_query` when: (1) searching for a term that could exist in multiple object types, (2) you don't know which object contains the data, or (3) you need relevance-ranked text matching.\nReturns a maximum of 2,000 records total—if you need more results, use CRM instead.\nUse search groups to narrow scope: `IN ALL FIELDS` (default), `IN NAME FIELDS`, `IN EMAIL FIELDS`, or `IN PHONE FIELDS`. Example: `FIND {Acme} IN NAME FIELDS RETURNING Account(Id, Name), Contact(Id, Name, Email), Opportunity(Id, Name)`\n\n**When to use CRM vs CRM**: Use CRM for \"find me anything matching X\" scenarios. It cannot traverse relationships or sort results by field values—if you need related records after finding matches, follow up with a CRM query using the returned IDs. Limited to 20 CRM queries per transaction (vs. 100 for CRM).\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "The CRM query string.\n\n**Examples:**\n- FIND {\"Joe Smith\"}\n- FIND {415901} IN Phone FIELDS RETURNING Contact(Id, Phone, FirstName, LastName), Lead(Id, Phone, FirstName, LastName)\n- FIND {\"Acme*\"} IN Name FIELDS RETURNING Account(Id, Name), Opportunity(Id, Name)\n- FIND {\"*\"} IN ALL FIELDS RETURNING Account(Id, Name)\n"
+     }
+    },
+    "required": [
+     "q"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getObjectSchema_crm",
+   "description": "Returns CRM schema information optimized for LLM consumption.\nCall with NO PARAMETERS first to get an index of all queryable objects—this helps you understand what data exists (80-90% smaller than raw describe).\nThen call with a specific OBJECT_NAME to get field-level details when you need to construct queries or understand a specific object's structure.\nIncludes admin-authored guidance about data quality and business definitions (e.g., \"use Calculated_ACV__c instead of Amount for accurate forecasting)\";\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "objects": {
+      "type": "string",
+      "description": "Comma-separated object API names (e.g., \"Account,Opportunity\"). If omitted, returns an index of all objects."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getRelatedRecords_crm",
+   "description": "Retrieves child records related to a parent record by traversing relationships.\nUse this instead of a separate CRM query when you already have a record ID and need its related records (e.g., get all Contacts for an Account, or all Opportunity Line Items for an Opportunity).\nSupports multi-level traversal (Account → Contacts → Cases).\nMore efficient than multiple queries when navigating object relationships.\nRequires: parent object name, parent record ID, and relationship name (e.g., \"Contacts\", \"Opportunities\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "object-name": {
+      "type": "string",
+      "description": "Path parameter: object-name"
+     },
+     "id": {
+      "type": "string",
+      "description": "Path parameter: id"
+     },
+     "relationship-path": {
+      "type": "string",
+      "description": "Relationship path (supports multiple levels, e.g., 'Account/Owner'). See: <URL>\n"
+     }
+    },
+    "required": [
+     "object-name",
+     "id",
+     "relationship-path"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getUserInfo_crm",
+   "description": "Returns current user's identity, role, and preferences.\nCall this when you need to personalize responses, understand the user's team context, or apply their preferred defaults for currency, date ranges, or report formatting.\nReturns: User ID, name, role, profile, manager, local time, timezone, and user-specific preferences configured by admins (e.g., \"When showing pipeline, always break out by AE\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listRecentObjectRecords_crm",
+   "description": "Returns records of a specific type that the user recently viewed or modified.\nUse this as a starting point when the user refers to \"my accounts,\" \"recent cases,\" or \"that opportunity I was looking at\" without providing specific record IDs or names.\nReturns up to 2,000 records ordered by last viewed date.\nRequires the object API name (e.g., \"Account\", \"Case\", \"Opportunity\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "object-name": {
+      "type": "string",
+      "description": "Path parameter: object-name"
+     }
+    },
+    "required": [
+     "object-name"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "crmQuery_crm",
+   "description": "Executes a CRM query to retrieve CRM records.\nUse this when you know which object and fields you need—it's the primary way to read data.\nCRM syntax: `SELECT fields FROM Object WHERE conditions ORDER BY field LIMIT n`.\nSupports relationship queries to traverse lookups (e.g., `Contact.Account.Name`) and subqueries for child records (e.g., `(SELECT Id FROM Contacts)`).\nAlways include a WHERE clause to filter results and a LIMIT clause to control result size.\nFor large objects, filter on indexed fields (Id, Name, foreign keys, External IDs) to avoid timeout errors.\nMaximum 50,000 total records per transaction across all queries. Example: `SELECT Id, Name, Industry FROM Account WHERE Industry = 'Technology' LIMIT 100`\n\n**When to use CRM vs CRM**: Use CRM when you know which object contains your data and need precise filtering, sorting, aggregation, or relationship traversal. CRM supports complex WHERE clauses, JOINs via relationships, GROUP BY, and ORDER BY.\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "Query parameter: q"
+     }
+    },
+    "required": [
+     "q"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_catalogs_wh",
+   "description": "Lists available catalogs (Warehouse databases). Returns CSV.",
+   "input_schema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "get_schemas_wh",
+   "description": "Lists schemas in a catalog. Returns CSV.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "catalog_name": {
+      "type": "string",
+      "description": "Catalog (database) name, exactly as returned by get_catalogs."
+     },
+     "schema_name": {
+      "type": "string",
+      "description": "Optional SQL LIKE filter, e.g. 'SALES%'. Omit to return all schemas."
+     }
+    },
+    "required": [
+     "catalog_name"
+    ]
+   }
+  },
+  {
+   "name": "get_tables_wh",
+   "description": "Lists tables in a schema with type, row count, and comment. Returns CSV.\nUse get_columns to see a table's columns.\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "catalog_name": {
+      "type": "string",
+      "description": "Catalog (database) name."
+     },
+     "schema_name": {
+      "type": "string",
+      "description": "Schema name."
+     },
+     "table_name": {
+      "type": "string",
+      "description": "Optional SQL LIKE filter on table name. Omit to return all tables."
+     }
+    },
+    "required": [
+     "catalog_name",
+     "schema_name"
+    ]
+   }
+  },
+  {
+   "name": "get_columns_wh",
+   "description": "Lists columns for a table with data types and comments. Use before writing a query. Returns CSV.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "catalog_name": {
+      "type": "string",
+      "description": "Catalog (database) name."
+     },
+     "schema_name": {
+      "type": "string",
+      "description": "Schema name."
+     },
+     "table_name": {
+      "type": "string",
+      "description": "Table name."
+     },
+     "column_name": {
+      "type": "string",
+      "description": "Optional SQL LIKE filter, e.g. '%ID%'. Omit to return all columns."
+     }
+    },
+    "required": [
+     "catalog_name",
+     "schema_name",
+     "table_name"
+    ]
+   }
+  },
+  {
+   "name": "execute_sql_wh",
+   "description": "Executes a Warehouse SQL SELECT statement and returns the results.\nPrerequisites: use get_catalogs, get_schemas, get_tables, and get_columns to confirm\nthe tables and columns exist before querying. Do not guess names.\nRules:\n- Only SELECT statements. Use execute_insert for writes.\n- Use fully qualified names: \"DB\".\"SCHEMA\".\"TABLE\".\n- Warehouse SQL dialect: identifiers are uppercase unless double-quoted; use TRUE/FALSE for booleans;\n  date functions include DATE_TRUNC, DATEADD, DATEDIFF.\n- Aggregate in SQL and always include a LIMIT.\n- Before filtering on a categorical column, check its values with SELECT DISTINCT ... LIMIT 20.\n",
+   "input_schema": {
+    "type": "object",
+    "description": "Tool to execute a SQL query.",
+    "properties": {
+     "sql": {
+      "description": "Single SQL query to execute.",
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "execute_insert_wh",
+   "description": "Executes a Warehouse SQL INSERT statement. Only INSERT statements are allowed; SELECT is\nrejected (use execute_sql). Use fully qualified names: \"DB\".\"SCHEMA\".\"TABLE\".\nPass values through parameters (e.g. VALUES (@name, @amount)); do not build values inline.\nReturns a confirmation message with the affected-row count.\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "The INSERT statement, using @name placeholders for values."
+     },
+     "parameters": {
+      "type": "string",
+      "description": "A JSON object, as text, of parameter names (starting with @) and their values, e.g. {\"@name\": \"Acme\", \"@amount\": 100}."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "name": "lookup_company_itsm",
+   "description": "Finds companies whose name contains the given text (case-insensitive) and returns each company record: sys_id, name, country, account manager.\n\n    Args:\n        name_contains: Text to search for in the company name.\n        limit: Rows per page, 1-200 (default 20).\n        offset: Rows to skip, for paging (default 0).\n    ",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "name_contains": {
+      "title": "Name Contains",
+      "type": "string"
+     },
+     "limit": {
+      "default": 20,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name_contains"
+    ],
+    "title": "lookup_companyArguments"
+   }
+  },
+  {
+   "name": "get_incident_itsm",
+   "description": "Retrieves one incident by its sys_id: short description, state, priority, category, assignment group, company, opened and resolved timestamps, and reopen count. Incidents are identified by sys_id.\n\n    Args:\n        incident_sys_id: The 32-character sys_id of the incident.\n    ",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "incident_sys_id": {
+      "title": "Incident Sys Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "incident_sys_id"
+    ],
+    "title": "get_incidentArguments"
+   }
+  },
+  {
+   "name": "search_incidents_itsm",
+   "description": "Lists incidents matching any combination of filters, newest first. Every filter is optional. state, priority, category and assignment_group accept one value or a comma-separated list (e.g. \"Critical,High\").\n\n    Args:\n        company_name: Exact company name.\n        state: Open or Closed.\n        priority: Critical, High, Moderate or Low.\n        category: Access, Database, Hardware, Network, Performance, Security or Software.\n        assignment_group: DBA, L1-Support, L2-Support, Network-Ops or SecOps.\n        opened_after: Only incidents opened on or after this date (YYYY-MM-DD).\n        opened_before: Only incidents opened before this date (YYYY-MM-DD).\n        limit: Rows per page, 1-200 (default 50).\n        offset: Rows to skip, for paging (default 0).\n\nThis server exposes an IT service management system: customer support incidents and the companies they belong to. It is read-only.\n\nValid field values (case-sensitive):\n- state: Open, Closed\n- priority: Critical, High, Moderate, Low\n- category: Access, Database, Hardware, Network, Performance, Security, Software\n- assignment_group: DBA, L1-Support, L2-Support, Network-Ops, SecOps\n\nList tools return a page of results with total, limit and offset. Use offset to fetch the next page.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "company_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Company Name"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "State"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Priority"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Category"
+     },
+     "assignment_group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Assignment Group"
+     },
+     "opened_after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Opened After"
+     },
+     "opened_before": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Opened Before"
+     },
+     "limit": {
+      "default": 50,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer"
+     }
+    },
+    "title": "search_incidentsArguments"
+   }
+  }
+ ],
+ "sha256": "91cd3e798a2656f51b73adadd7facd4bb88520e4f73b0f9b1b7b0f0d95da921e",
+ "captured_at": "2026-11-10T11:05:29",
+ "tool_description_chars": null
+}

@@ -1,0 +1,129 @@
+{
+ "model": "meta-models/Muse-Glimmer-30B",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 1,
+ "ts": "2026-11-03T09:02:04",
+ "uncached_input": 15843,
+ "cached_input": 26464,
+ "output": 8087,
+ "reasoning": 0,
+ "raw_total": 50394,
+ "tool_calls": 4,
+ "turns": 5,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 78.55,
+ "mcp_time_s": 15.52,
+ "wall_s": 94.07,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "meta-models/Muse-Glimmer-30B",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts health status AT_RISK CRITICAL health score SLA level product usage trend recent vs prior period activity declining",
+    "userContext": true
+   },
+   "result_chars": 10248,
+   "mcp_s": 8.61,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.49
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  t.account_name,\n  t.sla_level,\n  t.health_score,\n  CASE WHEN t.health_score < 40 THEN 'CRITICAL' WHEN t.health_score BETWEEN 40 AND 59 THEN 'AT_RISK' END AS health_status,\n  t.sessions_cur90,\n  t.sessions_prev90,\n  CASE\n    WHEN t.sessions_prev90 = 0 THEN CASE WHEN t.sessions_cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n    WHEN t.sessions_cur90 < 0.8 * t.sessions_prev90 THEN 'DECLINING'\n    WHEN t.sessions_cur90 > 1.2 * t.sessions_prev90 THEN 'GROWING'\n    ELSE 'STABLE'\n  END AS usage_trend\nFROM (\n  SELECT\n    a.Name AS account_name,\n    a.SLA__c AS sla_level,\n    100\n      + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n      + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10 ELSE 0 END\n      + CASE WHEN (a.ContractEndDate__c::date - DATE '2026-07-16') <= 30 THEN -25 WHEN (a.ContractEndDate__c::date - DATE '2026-07-16') BETWEEN 31 AND 90 THEN -10 ELSE 0 END\n      - LEAST(COALESCE(u.urgent_count,0)*5,25) AS health_score,\n    COALESCE(us.sessions_cur90,0) AS sessions_cur90,\n    COALESCE(us.sessions_prev90,0) AS sessions_prev90\n  FROM [CRM].[crm].[Account] a\n  JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  LEFT JOIN (\n    SELECT u_company, COUNT(*) AS urgent_count\n    FROM [ITSM].[itsm].[u_bm_incident]\n    WHERE u_priority IN ('Critical','High') AND u_state = 'Open'\n    GROUP BY u_company\n  ) u ON u.u_company = a.Name\n  LEFT JOIN (\n    SELECT d2.SFDC_ACCOUNT_ID,\n           SUM(CASE WHEN t2.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN t2.SESSION_COUNT ELSE 0 END) AS sessions_cur90,\n           SUM(CASE WHEN t2.EVENT_TIMESTAMP >= DATE '2026-01-17' AND t2.EVENT_TIMESTAMP < DATE '2026-04-17' THEN t2.SESSION_COUNT ELSE 0 END) AS sessions_prev90\n    FROM [Warehouse].[wh].[TELEMETRY_EVENTS] t2\n    JOIN [Warehouse].[wh].[DIM_ACCOUNT] d2 ON t2.ACCOUNT_SK = d2.ACCOUNT_SK\n    GROUP BY d2.SFDC_ACCOUNT_ID\n  ) us ON us.SFDC_ACCOUNT_ID = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n) t\nWHERE t.health_score BETWEEN 0 AND 59\n  AND (\n    t.sessions_prev90 = 0 AND t.sessions_cur90 = 0\n    OR t.sessions_prev90 > 0 AND t.sessions_cur90 < 0.8 * t.sessions_prev90\n  )\nORDER BY t.health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 2455,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  t.account_name,\n  t.sla_level,\n  t.health_score,\n  CASE WHEN t.health_score < 40 THEN 'CRITICAL' WHEN t.health_score BETWEEN 40 AND 59 THEN 'AT_RISK' END AS health_status,\n  t.sessions_cur90,\n  t.sessions_prev90,\n  CASE\n    WHEN t.sessions_prev90 = 0 THEN CASE WHEN t.sessions_cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n    WHEN t.sessions_cur90 < 0.8 * t.sessions_prev90 THEN 'DECLINING'\n    WHEN t.sessions_cur90 > 1.2 * t.sessions_prev90 THEN 'GROWING'\n    ELSE 'STABLE'\n  END AS usage_trend\nFROM (\n  SELECT\n    a.Name AS account_name,\n    a.SLA__c AS sla_level,\n    100\n      + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n      + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10 ELSE 0 END\n      + CASE WHEN (CAST(a.ContractEndDate__c AS date) - DATE '2026-07-16') <= 30 THEN -25 WHEN (CAST(a.ContractEndDate__c AS date) - DATE '2026-07-16') BETWEEN 31 AND 90 THEN -10 ELSE 0 END\n      - LEAST(COALESCE(u.urgent_count,0)*5,25) AS health_score,\n    COALESCE(us.sessions_cur90,0) AS sessions_cur90,\n    COALESCE(us.sessions_prev90,0) AS sessions_prev90\n  FROM [CRM].[crm].[Account] a\n  JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  LEFT JOIN (\n    SELECT u_company, COUNT(*) AS urgent_count\n    FROM [ITSM].[itsm].[u_bm_incident]\n    WHERE u_priority IN ('Critical','High') AND u_state = 'Open'\n    GROUP BY u_company\n  ) u ON u.u_company = a.Name\n  LEFT JOIN (\n    SELECT d2.SFDC_ACCOUNT_ID,\n           SUM(CASE WHEN t2.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN t2.SESSION_COUNT ELSE 0 END) AS sessions_cur90,\n           SUM(CASE WHEN t2.EVENT_TIMESTAMP >= DATE '2026-01-17' AND t2.EVENT_TIMESTAMP < DATE '2026-04-17' THEN t2.SESSION_COUNT ELSE 0 END) AS sessions_prev90\n    FROM [Warehouse].[wh].[TELEMETRY_EVENTS] t2\n    JOIN [Warehouse].[wh].[DIM_ACCOUNT] d2 ON t2.ACCOUNT_SK = d2.ACCOUNT_SK\n    GROUP BY d2.SFDC_ACCOUNT_ID\n  ) us ON us.SFDC_ACCOUNT_ID = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n) t\nWHERE t.health_score < 60\n  AND t.sessions_prev90 > 0\n  AND t.sessions_cur90 < 0.8 * t.sessions_prev90\nORDER BY t.health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 2673,
+   "mcp_s": 6.13
+  }
+ ],
+ "final_answer": "| Account Name | SLA Level | Health Status | Health Score | Usage Trend |\n|---|---|---|---|---|\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 vs 839 – DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 vs 1396 – DECLINING |\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 vs 1087 – DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 vs 721 – DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 vs 958 – DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 vs 1623 – DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 vs 786 – DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 vs 972 – DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 vs 895 – DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 vs 941 – DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 vs 932 – DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 vs 1527 – DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 vs 1047 – DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 vs 1127 – DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 vs 1050 – DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 vs 1305 – DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 vs 653 – DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 vs 302 – DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 vs 967 – DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 vs 505 – DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 vs 846 – DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 vs 889 – DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 vs 1819 – DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 vs 1296 – DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 vs 235 – DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 vs 934 – DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1194 vs 1906 – DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 vs 1040 – DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 vs 541 – DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 vs 1345 – DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 vs 1364 – DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 vs 439 – DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 vs 600 – DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 vs 492 – DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 vs 736 – DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 vs 832 – DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 vs 495 – DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 vs 804 – DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 vs 739 – DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 vs 418 – DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 vs 1674 – DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 vs 1659 – DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 vs 562 – DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 vs 982 – DECLINING |\n\n*Health score computed per Account health score rules with reference date 2026-07-16 for High-priority accounts with non-null MONTHLY_JOBS_L90. Health status: CRITICAL <40, AT_RISK 40-59. Usage trend compares Sessions_Cur90 (EVENT_TIMESTAMP ≥ 2026-04-17) vs Sessions_Prev90 (2026-01-17 to 2026-04-16); DECLINING = current < 80% of prior. Results ordered worst-first by health score, up to 50 rows.*",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 44,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Muse Glimmer 30B (Together)",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 593,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.026938,
+ "price_per_mtok": {
+  "input": 0.35,
+  "cached": 0.35,
+  "output": 1.5
+ },
+ "price_verified_live": true
+}

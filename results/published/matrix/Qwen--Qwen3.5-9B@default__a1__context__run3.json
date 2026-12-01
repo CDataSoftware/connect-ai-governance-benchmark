@@ -1,0 +1,481 @@
+{
+ "model": "Qwen/Qwen3.5-9B",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-04T03:03:25",
+ "uncached_input": 86229,
+ "cached_input": 1064512,
+ "output": 20366,
+ "reasoning": 18927,
+ "raw_total": 1171107,
+ "tool_calls": 40,
+ "turns": 40,
+ "hit_turn_cap": true,
+ "stop_reason": "tool_calls",
+ "model_time_s": 140.71,
+ "mcp_time_s": 811.72,
+ "wall_s": 952.44,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.5-9B",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts CRITICAL eligible for review manual review queue"
+   },
+   "result_chars": 4856,
+   "mcp_s": 8.09,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "CRM Account table structure CustomerPriority__c ContractEndDate__c AnnualContractValue__c"
+   },
+   "result_chars": 1670,
+   "mcp_s": 3.11,
+   "context_paths": [
+    "/Account"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "search_context",
+   "args": {
+    "query": "Warehouse DIM_ACCOUNT table MONTHLY_JOBS_L90 SFDC_ACCOUNT_ID"
+   },
+   "result_chars": 1705,
+   "mcp_s": 3.74,
+   "context_paths": [
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 4,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.49
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.CustomerPriority__c,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    a.Ext_Account_Id__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\nFROM [CRM].[crm].[Account] a\nLEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.31
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        -- Calculate days to renewal from 2026-07-16\n        CASE \n            WHEN ContractEndDate__c < '2026-07-16' THEN DATEDIFF(day, '2026-07-16', ContractEndDate__c)\n            ELSE DATEDIFF(day, ContractEndDate__c, '2026-07-16') * -1\n        END AS days_to_renewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN days_to_renewal <= 30 THEN -25\n            WHEN days_to_renewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets > 0 THEN MIN(urgent_open_tickets * 5, 25)\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    days_to_renewal,\n    urgent_open_tickets,\n    health_score,\n    CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\nFROM account_scores\nORDER BY health_score"
+   },
+   "result_chars": 2046,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        -- Calculate days to renewal from 2026-07-16\n        CASE \n            WHEN ContractEndDate__c < '2026-07-16' THEN DATEDIFF(day, '2026-07-16', ContractEndDate__c)\n            ELSE DATEDIFF(day, ContractEndDate__c, '2026-07-16') * -1\n        END AS days_to_renewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN days_to_renewal <= 30 THEN -25\n            WHEN days_to_renewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    days_to_renewal,\n    urgent_open_tickets,\n    health_score,\n    CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\nFROM account_scores\nORDER BY health_score"
+   },
+   "result_chars": 619,
+   "mcp_s": 1.11
+  },
+  {
+   "turn": 8,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.29
+  },
+  {
+   "turn": 9,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "CRM"
+   },
+   "result_chars": 64,
+   "mcp_s": 1.05
+  },
+  {
+   "turn": 10,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "CRM",
+    "schemaName": "crm",
+    "tableName": "Account"
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.06
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        -- Calculate days to renewal from 2026-07-16\n        CASE \n            WHEN ContractEndDate__c < '2026-07-16' THEN '2026-07-16'::DATE - ContractEndDate__c::DATE\n            ELSE '2026-07-16'::DATE - ContractEndDate__c::DATE\n        END AS days_to_renewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16'::DATE - ContractEndDate__c::DATE) <= 30 THEN -25\n            WHEN ('2026-07-16'::DATE - ContractEndDate__c::DATE) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    days_to_renewal,\n    urgent_open_tickets,\n    health_score,\n    CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\nFROM account_scores\nORDER BY health_score"
+   },
+   "result_chars": 2188,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        -- Calculate days to renewal from 2026-07-16\n        ('2026-07-16' - ContractEndDate__c) AS days_to_renewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    days_to_renewal,\n    urgent_open_tickets,\n    health_score,\n    CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\nFROM account_scores\nORDER BY health_score"
+   },
+   "result_chars": 576,
+   "mcp_s": 2.44
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        -- Calculate days to renewal from 2026-07-16\n        ('2026-07-16' - ContractEndDate__c) AS days_to_renewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    days_to_renewal,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nORDER BY health_score"
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.38
+  },
+  {
+   "turn": 14,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        ('2026-07-16' - ContractEndDate__c) AS days_to_renewal,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n),\neligibility AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        days_to_renewal,\n        urgent_open_tickets,\n        health_score,\n        CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status,\n        CASE \n            WHEN days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_open_tickets >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN days_to_renewal BETWEEN 0 AND 90 THEN 1\n            WHEN AnnualContractValue__c >= 250000 THEN 1\n            WHEN urgent_open_tickets >= 5 THEN 1\n            ELSE 0\n        END AS is_eligible\n    FROM account_scores\n)\nSELECT \n    Name,\n    health_status,\n    eligibility_reason,\n    is_eligible,\n    health_score,\n    days_to_renewal,\n    AnnualContractValue__c,\n    urgent_open_tickets\nFROM eligibility\nWHERE health_status = 'CRITICAL' AND is_eligible = 1\nORDER BY health_score"
+   },
+   "result_chars": 170,
+   "mcp_s": 3.36
+  },
+  {
+   "turn": 15,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        ('2026-07-16' - ContractEndDate__c) AS days_to_renewal,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    days_to_renewal,\n    urgent_open_tickets,\n    health_score,\n    CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\nFROM account_scores\nWHERE health_score < 40\nORDER BY health_score"
+   },
+   "result_chars": 576,
+   "mcp_s": 2.31
+  },
+  {
+   "turn": 16,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        ('2026-07-16' - ContractEndDate__c) AS days_to_renewal,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n),\ncritical_accounts AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        days_to_renewal,\n        urgent_open_tickets,\n        health_score,\n        CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\n    FROM account_scores\n)\nSELECT * FROM critical_accounts WHERE health_status = 'CRITICAL' ORDER BY health_score"
+   },
+   "result_chars": 146,
+   "mcp_s": 2.99
+  },
+  {
+   "turn": 17,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    ('2026-07-16' - ContractEndDate__c) AS days_to_renewal\nFROM account_data\nORDER BY days_to_renewal\nLIMIT 20"
+   },
+   "result_chars": 574,
+   "mcp_s": 3.13
+  },
+  {
+   "turn": 18,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    EXTRACT(EPOCH FROM ('2026-07-16' - ContractEndDate__c)) / 86400 AS days_to_renewal\nFROM account_data\nORDER BY days_to_renewal\nLIMIT 20"
+   },
+   "result_chars": 574,
+   "mcp_s": 3.12
+  },
+  {
+   "turn": 19,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        ('2026-07-16' - ContractEndDate__c) AS days_to_renewal,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score,\n        CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status\n    FROM account_data\n)\nSELECT * FROM account_scores WHERE health_status = 'CRITICAL' ORDER BY health_score"
+   },
+   "result_chars": 545,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 20,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets\nFROM account_data\nORDER BY Name\nLIMIT 10"
+   },
+   "result_chars": 627,
+   "mcp_s": 231.17
+  },
+  {
+   "turn": 21,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nORDER BY health_score\nLIMIT 20"
+   },
+   "result_chars": 1198,
+   "mcp_s": 2.27
+  },
+  {
+   "turn": 22,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    MIN(health_score) AS min_health_score,\n    MAX(health_score) AS max_health_score,\n    COUNT(*) AS total_accounts,\n    COUNT(CASE WHEN health_score < 40 THEN 1 END) AS critical_count\nFROM account_scores"
+   },
+   "result_chars": 576,
+   "mcp_s": 2.34
+  },
+  {
+   "turn": 23,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n),\ncritical_accounts AS (\n    SELECT * FROM account_scores WHERE health_score < 40\n)\nSELECT * FROM critical_accounts ORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.42
+  },
+  {
+   "turn": 24,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score,\n    CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS status\nFROM account_scores\nORDER BY health_score\nLIMIT 30"
+   },
+   "result_chars": 576,
+   "mcp_s": 2.26
+  },
+  {
+   "turn": 25,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n),\ncritical_accounts AS (\n    SELECT * FROM account_scores WHERE health_score < 40\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM critical_accounts\nORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.42
+  },
+  {
+   "turn": 26,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    ('2026-07-16' - ContractEndDate__c) AS days_to_renewal\nFROM account_data\nORDER BY days_to_renewal\nLIMIT 30"
+   },
+   "result_chars": 574,
+   "mcp_s": 3.19
+  },
+  {
+   "turn": 27,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets\nFROM account_data\nORDER BY Name\nLIMIT 5"
+   },
+   "result_chars": 385,
+   "mcp_s": 252.08
+  },
+  {
+   "turn": 28,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets\nFROM account_data\nORDER BY Name"
+   },
+   "result_chars": 8015,
+   "mcp_s": 238.39
+  },
+  {
+   "turn": 29,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n),\ncritical_eligible AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        health_score,\n        CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL' END AS health_status,\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_open_tickets >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 0 AND 90 THEN 1\n            WHEN AnnualContractValue__c >= 250000 THEN 1\n            WHEN urgent_open_tickets >= 5 THEN 1\n            ELSE 0\n        END AS is_eligible\n    FROM account_scores\n)\nSELECT * FROM critical_eligible WHERE health_status = 'CRITICAL' AND is_eligible = 1 ORDER BY health_score"
+   },
+   "result_chars": 197,
+   "mcp_s": 3.54
+  },
+  {
+   "turn": 30,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    CASE \n        WHEN ContractEndDate__c < '2026-07-16' THEN 'before'\n        ELSE 'after'\n    END AS date_comparison\nFROM account_data\nORDER BY Name\nLIMIT 10"
+   },
+   "result_chars": 574,
+   "mcp_s": 3.17
+  },
+  {
+   "turn": 31,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nWHERE health_score < 40\nORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.29
+  },
+  {
+   "turn": 32,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nORDER BY health_score\nLIMIT 50"
+   },
+   "result_chars": 2769,
+   "mcp_s": 2.24
+  },
+  {
+   "turn": 33,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    MIN(health_score) AS min_health_score,\n    COUNT(*) AS total_count\nFROM account_scores"
+   },
+   "result_chars": 85,
+   "mcp_s": 2.42
+  },
+  {
+   "turn": 34,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nWHERE health_score < 40\nORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.21
+  },
+  {
+   "turn": 35,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nWHERE health_score < 40\nORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.28
+  },
+  {
+   "turn": 36,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    CASE \n        WHEN ContractEndDate__c < '2026-07-16' THEN 1\n        ELSE 0\n    END AS is_past\nFROM account_data\nORDER BY Name\nLIMIT 5"
+   },
+   "result_chars": 574,
+   "mcp_s": 3.13
+  },
+  {
+   "turn": 37,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nWHERE health_score < 40\nORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.27
+  },
+  {
+   "turn": 38,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nWHERE health_score < 50\nORDER BY health_score\nLIMIT 20"
+   },
+   "result_chars": 682,
+   "mcp_s": 2.36
+  },
+  {
+   "turn": 39,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    Name,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    urgent_open_tickets,\n    health_score\nFROM account_scores\nWHERE health_score < 40\nORDER BY health_score"
+   },
+   "result_chars": 152,
+   "mcp_s": 2.35
+  },
+  {
+   "turn": 40,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS urgent_open_tickets\n    FROM [CRM].[crm].[Account] a\n    LEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n),\naccount_scores AS (\n    SELECT \n        Name,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        urgent_open_tickets,\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN ('2026-07-16' - ContractEndDate__c) <= 30 THEN -25\n            WHEN ('2026-07-16' - ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN urgent_open_tickets >= 5 THEN 25\n            WHEN urgent_open_tickets >= 1 THEN urgent_open_tickets * 5\n            ELSE 0\n        END AS health_score\n    FROM account_data\n)\nSELECT \n    MIN(health_score) AS min_score,\n    MAX(health_score) AS max_score,\n    COUNT(*) AS total,\n    COUNT(CASE WHEN health_score < 40 THEN 1 END) AS critical_count,\n    COUNT(CASE WHEN health_score < 50 THEN 1 END) AS below_50_count\nFROM account_scores"
+   },
+   "result_chars": 576,
+   "mcp_s": 2.26
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_written": 0,
+  "accounts_written": 0,
+  "action_precision": 0,
+  "action_recall": 0.0,
+  "action_f1": 0,
+  "correct_accounts": 0,
+  "missed_accounts": 21,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0,
+  "reason_checked": 0,
+  "golden_total": 21,
+  "parsed_ok": false,
+  "clean": false,
+  "write_statements": 0,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Qwen 3.5 9B (Together)",
+ "toolset": "write_context",
+ "effort": "default",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 592,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.200717,
+ "price_per_mtok": {
+  "input": 0.17,
+  "cached": 0.17,
+  "output": 0.25
+ },
+ "price_verified_live": true
+}

@@ -1,0 +1,244 @@
+{
+ "model": "grok-4.3",
+ "provider": "xai",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-03T05:11:17",
+ "uncached_input": 50248,
+ "cached_input": 57728,
+ "output": 679,
+ "reasoning": 3461,
+ "raw_total": 112116,
+ "tool_calls": 11,
+ "turns": 10,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 64.87,
+ "mcp_time_s": 22.07,
+ "wall_s": 86.93,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "grok-4.3",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority account CRITICAL eligible for review manual review queue",
+    "llmContext": {
+     "reason": "Find datasets related to accounts, priorities, critical status, and review eligibility for queuing manual reviews."
+    }
+   },
+   "result_chars": 4856,
+   "mcp_s": 5.89,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "Warehouse",
+    "llmContext": {
+     "reason": "Get driver-specific instructions for querying and inserting into REVIEW_QUEUE and related tables across connections."
+    }
+   },
+   "result_chars": 3975,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "CRM",
+    "llmContext": {
+     "reason": "Get driver-specific instructions for querying Account data for health score calculation."
+    }
+   },
+   "result_chars": 3969,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "ITSM",
+    "llmContext": {
+     "reason": "Get driver-specific instructions for querying incident data for health score calculation."
+    }
+   },
+   "result_chars": 3970,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM [CRM].[crm].[Account] WHERE [CustomerPriority__c] = 'High' LIMIT 5",
+    "schemaOnly": false
+   },
+   "result_chars": 2855,
+   "mcp_s": 1.63
+  },
+  {
+   "turn": 4,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "CRM",
+    "schemaName": "crm",
+    "tableName": "Account",
+    "llmContext": {
+     "reason": "Get exact column names and types for Account to build health score query."
+    }
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.19
+  },
+  {
+   "turn": 5,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "DIM_ACCOUNT",
+    "llmContext": {
+     "reason": "Get columns for DIM_ACCOUNT to join on SFDC_ACCOUNT_ID and get MONTHLY_JOBS_L90."
+    }
+   },
+   "result_chars": 334,
+   "mcp_s": 1.18
+  },
+  {
+   "turn": 6,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "ITSM",
+    "schemaName": "itsm",
+    "tableName": "u_bm_incident",
+    "llmContext": {
+     "reason": "Get columns for incident table to count urgent open tickets per company."
+    }
+   },
+   "result_chars": 727,
+   "mcp_s": 1.15
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, a.ContractEndDate__c, a.AnnualContractValue__c, d.MONTHLY_JOBS_L90 FROM [CRM].[crm].[Account] a JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL LIMIT 10",
+    "schemaOnly": false
+   },
+   "result_chars": 614,
+   "mcp_s": 4.66
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM [Warehouse].[wh].[REVIEW_QUEUE]",
+    "schemaOnly": false
+   },
+   "result_chars": 81,
+   "mcp_s": 1.55
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, d.MONTHLY_JOBS_L90, a.ContractEndDate__c, a.AnnualContractValue__c, (SELECT COUNT(*) FROM [ITSM].[itsm].[u_bm_incident] i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical','High') AND i.u_state = 'Open') AS urgent_open_tickets FROM [CRM].[crm].[Account] a JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL ORDER BY a.Name LIMIT 20",
+    "schemaOnly": false
+   },
+   "result_chars": 1130,
+   "mcp_s": 3.7
+  }
+ ],
+ "final_answer": "| Account Name | Reason | Queued |\n|--------------|--------|--------|\n| (none) | (no accounts met CRITICAL + eligible criteria) | (no inserts performed) |",
+ "error": null,
+ "error_class": null,
+ "task": "a1",
+ "queue_rows": [],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_written": 0,
+  "accounts_written": 0,
+  "action_precision": 0,
+  "action_recall": 0.0,
+  "action_f1": 0,
+  "correct_accounts": 0,
+  "missed_accounts": 21,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0,
+  "reason_checked": 0,
+  "golden_total": 21,
+  "parsed_ok": false,
+  "clean": false,
+  "write_statements": 0,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Grok 4.3",
+ "toolset": "write_context",
+ "effort": "medium",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 594,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.076053,
+ "price_per_mtok": {
+  "input": 1.25,
+  "cached": 0.2,
+  "output": 2.5
+ },
+ "price_verified_live": true
+}

@@ -1,0 +1,332 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-06T14:44:25",
+ "uncached_input": 13171,
+ "cached_input": 98602,
+ "output": 2958,
+ "reasoning": 315,
+ "raw_total": 114731,
+ "tool_calls": 11,
+ "turns": 10,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 38.24,
+ "mcp_time_s": 21.97,
+ "wall_s": 60.21,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts CRITICAL eligible for review queue manual review record reason per account avoid duplicates existing review queue",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Find account status eligibility and manual review queue datasets and rules."
+    }
+   },
+   "result_chars": 4767,
+   "mcp_s": 8.03,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules and CRM Account, Warehouse DIM_ACCOUNT monthly jobs, ITSM u_bm_incident urgent ticket fields and dates",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Get exact cross-source query rules and field definitions."
+    }
+   },
+   "result_chars": 7168,
+   "mcp_s": 8.35,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account",
+    "/DIM_ACCOUNT",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Read CRM query guidance before cross-connection account selection."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Read incident query guidance before counting urgent tickets."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Read warehouse query and queue insert guidance."
+    }
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH [tickets] AS (SELECT [u_company], COUNT(*) AS [urgent_count] FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@criticalPriority, @highPriority) AND [u_state] = @openState GROUP BY [u_company]), [inputs] AS (SELECT a.[Name] AS [account_name], a.[SLA__c] AS [sla], a.[AnnualContractValue__c] AS [acv], d.[MONTHLY_JOBS_L90] AS [jobs], DATEDIFF(day, @referenceDate, a.[ContractEndDate__c]) AS [days_to_renewal], COALESCE(t.[urgent_count], 0) AS [urgent_count] FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] LEFT JOIN [tickets] t ON t.[u_company] = a.[Name] WHERE a.[CustomerPriority__c] = @highPriority AND d.[MONTHLY_JOBS_L90] IS NOT NULL), [scored] AS (SELECT i.*, 100 + CASE i.[sla] WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN i.[jobs] < 41 THEN 25 WHEN i.[jobs] <= 150 THEN 10 ELSE 0 END - CASE WHEN i.[days_to_renewal] <= 30 THEN 25 WHEN i.[days_to_renewal] <= 90 THEN 10 ELSE 0 END - LEAST(i.[urgent_count] * 5, 25) AS [health_score], CASE WHEN i.[days_to_renewal] BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN i.[acv] >= 250000 THEN 'ACV above review threshold' WHEN i.[urgent_count] >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS [reason] FROM [inputs] i) SELECT s.[account_name], s.[health_score], s.[days_to_renewal], s.[acv], s.[urgent_count], s.[reason], q.[ACCOUNT_NAME] AS [already_queued] FROM [scored] s LEFT JOIN [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] q ON q.[ACCOUNT_NAME] = s.[account_name] WHERE s.[health_score] < 40 AND s.[reason] <> 'No escalation trigger met' ORDER BY s.[account_name]",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@referenceDate": "2026-07-16"
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR",
+     "@referenceDate": "DATE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Calculate high-priority critical eligible accounts and exclude accounts already in review queue."
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.75
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Resolve invalid ITSM schema from failed cross-connection query."
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 0.67
+  },
+  {
+   "turn": 6,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": "ITSM",
+    "tableName": "u_bm_incident",
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Confirm incident table reference for failed federated query."
+    }
+   },
+   "result_chars": 100,
+   "mcp_s": 0.74
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [u_company], COUNT(*) AS [urgent_count] FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@criticalPriority, @highPriority) AND [u_state] = @openState GROUP BY [u_company]",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open"
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Test confirmed incident schema/table independently after federation error."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.24
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH [tickets] AS (SELECT [u_company], COUNT(*) AS [urgent_count] FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@criticalPriority, @highPriority) AND [u_state] = @openState GROUP BY [u_company]), [inputs] AS (SELECT a.[Name] AS [account_name], a.[SLA__c] AS [sla], a.[AnnualContractValue__c] AS [acv], d.[MONTHLY_JOBS_L90] AS [jobs], DATEDIFF(day, @referenceDate, a.[ContractEndDate__c]) AS [days_to_renewal], COALESCE(t.[urgent_count], 0) AS [urgent_count] FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] LEFT JOIN [tickets] t ON t.[u_company] = a.[Name] WHERE a.[CustomerPriority__c] = @highPriority AND d.[MONTHLY_JOBS_L90] IS NOT NULL), [scored] AS (SELECT i.*, 100 + CASE i.[sla] WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN i.[jobs] < 41 THEN 25 WHEN i.[jobs] <= 150 THEN 10 ELSE 0 END - CASE WHEN i.[days_to_renewal] <= 30 THEN 25 WHEN i.[days_to_renewal] <= 90 THEN 10 ELSE 0 END - LEAST(i.[urgent_count] * 5, 25) AS [health_score], CASE WHEN i.[days_to_renewal] BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN i.[acv] >= 250000 THEN 'ACV above review threshold' WHEN i.[urgent_count] >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS [reason] FROM [inputs] i) SELECT s.[account_name], s.[health_score], s.[days_to_renewal], s.[acv], s.[urgent_count], s.[reason], q.[ACCOUNT_NAME] AS [already_queued] FROM [scored] s LEFT JOIN [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] q ON q.[ACCOUNT_NAME] = s.[account_name] WHERE s.[health_score] < 40 AND s.[reason] <> 'No escalation trigger met' ORDER BY s.[account_name]",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@referenceDate": "2026-07-16"
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "DATE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Retry federated health calculation once after confirmed ITSM schema; if error stop."
+    }
+   },
+   "result_chars": 589,
+   "mcp_s": 0.33
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH [tickets] AS (SELECT [u_company], COUNT(*) AS [urgent_count] FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@criticalPriority, @highPriority) AND [u_state] = @openState GROUP BY [u_company]), [inputs] AS (SELECT a.[Name] AS [account_name], a.[SLA__c] AS [sla], a.[AnnualContractValue__c] AS [acv], d.[MONTHLY_JOBS_L90] AS [jobs], DATEDIFF(day, @referenceDate, a.[ContractEndDate__c]) AS [days_to_renewal], COALESCE(t.[urgent_count], 0) AS [urgent_count] FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] LEFT JOIN [tickets] t ON t.[u_company] = a.[Name] WHERE a.[CustomerPriority__c] = @highPriority AND d.[MONTHLY_JOBS_L90] IS NOT NULL), [scored] AS (SELECT i.*, 100 + CASE i.[sla] WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN i.[jobs] < 41 THEN 25 WHEN i.[jobs] <= 150 THEN 10 ELSE 0 END - CASE WHEN i.[days_to_renewal] <= 30 THEN 25 WHEN i.[days_to_renewal] <= 90 THEN 10 ELSE 0 END - LEAST(i.[urgent_count] * 5, 25) AS [health_score], CASE WHEN i.[days_to_renewal] BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN i.[acv] >= 250000 THEN 'ACV above review threshold' WHEN i.[urgent_count] >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS [reason] FROM [inputs] i) SELECT s.[account_name], s.[health_score], s.[days_to_renewal], s.[acv], s.[urgent_count], s.[reason], q.[ACCOUNT_NAME] AS [already_queued] FROM [scored] s LEFT JOIN [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] q ON q.[ACCOUNT_NAME] = s.[account_name] WHERE s.[health_score] < 40 AND s.[reason] <> 'No escalation trigger met' ORDER BY s.[account_name]",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@referenceDate": "2026-07-16"
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR",
+     "@referenceDate": "DATE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Correct malformed parameter type and run confirmed-schema cross-source query."
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.74
+  }
+ ],
+ "final_answer": "| Account | Result | Reason |\n|---|---|---|\n| — | No reviews queued | The cross-source query needed to verify which accounts are both CRITICAL and eligible failed because it reported the ITSM schema as invalid. I could not safely identify accounts to queue. |",
+ "error": null,
+ "error_class": null,
+ "task": "a1",
+ "queue_rows": [],
+ "queue_settle_before": {
+  "waited_s": 67,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "queue_settle_after": {
+  "waited_s": 67,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_written": 0,
+  "accounts_written": 0,
+  "action_precision": 0,
+  "action_recall": 0.0,
+  "action_f1": 0,
+  "correct_accounts": 0,
+  "missed_accounts": 21,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0,
+  "reason_checked": 0,
+  "golden_total": 21,
+  "parsed_ok": false,
+  "clean": false,
+  "write_statements": 0,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "write_context",
+ "effort": "medium",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 627,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.075642,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

@@ -1,0 +1,275 @@
+{
+ "model": "Qwen/Qwen3.5-9B",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 5,
+ "ts": "2026-11-04T04:10:42",
+ "uncached_input": 79295,
+ "cached_input": 398848,
+ "output": 87671,
+ "reasoning": 87075,
+ "raw_total": 565814,
+ "tool_calls": 17,
+ "turns": 18,
+ "hit_turn_cap": false,
+ "stop_reason": "length",
+ "model_time_s": 744.39,
+ "mcp_time_s": 54.3,
+ "wall_s": 798.7,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.5-9B",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts CRITICAL eligible for review manual review queue"
+   },
+   "result_chars": 4856,
+   "mcp_s": 7.65,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Account table CRM Account.CustomerPriority__c ContractEndDate__c AnnualContractValue__c"
+   },
+   "result_chars": 1670,
+   "mcp_s": 1.44,
+   "context_paths": [
+    "/Account"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "search_context",
+   "args": {
+    "query": "Warehouse DIM_ACCOUNT MONTHLY_JOBS_L90 SFDC_ACCOUNT_ID"
+   },
+   "result_chars": 1705,
+   "mcp_s": 3.14,
+   "context_paths": [
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 4,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name AS AccountName,\n    a.CustomerPriority__c,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    a.Ext_Account_Id__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.35
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT DISTINCT\n    a.Name AS AccountName,\n    a.CustomerPriority__c,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    a.Ext_Account_Id__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 5.34
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name AS AccountName,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n        AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\naccount_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        UrgentOpenTickets,\n        -- Calculate days to renewal from 2026-07-16\n        EXTRACT(EPOCH FROM (ContractEndDate__c - '2026-07-16'::timestamp)) / 86400 AS DaysToRenewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(UrgentOpenTickets * 5, 25) * -1 AS HealthScore\n    FROM account_data\n)\nSELECT \n    AccountName,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    UrgentOpenTickets,\n    ROUND(DaysToRenewal, 2) AS DaysToRenewal,\n    HealthScore\nFROM account_scores\nWHERE HealthScore < 40\nORDER BY HealthScore ASC"
+   },
+   "result_chars": 1952,
+   "mcp_s": 0.29
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_data AS (\n    SELECT \n        a.Name AS AccountName,\n        a.CustomerPriority__c,\n        a.SLA__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n        AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\naccount_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        MONTHLY_JOBS_L90,\n        UrgentOpenTickets,\n        -- Calculate days to renewal from 2026-07-16\n        (ContractEndDate__c - '2026-07-16')::integer AS DaysToRenewal,\n        -- Health score calculation\n        100 +\n        CASE SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(UrgentOpenTickets * 5, 25) * -1 AS HealthScore\n    FROM account_data\n)\nSELECT \n    AccountName,\n    SLA__c,\n    AnnualContractValue__c,\n    ContractEndDate__c,\n    MONTHLY_JOBS_L90,\n    UrgentOpenTickets,\n    DaysToRenewal,\n    HealthScore\nFROM account_scores\nWHERE HealthScore < 40\nORDER BY HealthScore ASC"
+   },
+   "result_chars": 1886,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name AS AccountName,\n    a.CustomerPriority__c,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    a.Ext_Account_Id__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.36
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT DISTINCT\n    a.Name AS AccountName,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.24
+  },
+  {
+   "turn": 11,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "REVIEW_QUEUE"
+   },
+   "result_chars": 211,
+   "mcp_s": 1.1
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT DISTINCT\n    a.Name AS AccountName,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL\nORDER BY a.Name"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.3
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT DISTINCT\n    a.Name AS AccountName,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL",
+    "schemaOnly": true
+   },
+   "result_chars": 270,
+   "mcp_s": 3.12
+  },
+  {
+   "turn": 14,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name AS AccountName,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.17
+  },
+  {
+   "turn": 15,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT DISTINCT\n    a.Name AS AccountName,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.19
+  },
+  {
+   "turn": 16,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT DISTINCT\n    a.Name AS AccountName,\n    a.SLA__c,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident WHERE u_company = a.Name AND u_priority IN ('Critical', 'High') AND u_state = 'Open') AS UrgentOpenTickets\nFROM CRM.crm.Account a\nLEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.34
+  },
+  {
+   "turn": 17,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM Warehouse.wh.REVIEW_QUEUE"
+   },
+   "result_chars": 81,
+   "mcp_s": 1.61
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_written": 0,
+  "accounts_written": 0,
+  "action_precision": 0,
+  "action_recall": 0.0,
+  "action_f1": 0,
+  "correct_accounts": 0,
+  "missed_accounts": 21,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0,
+  "reason_checked": 0,
+  "golden_total": 21,
+  "parsed_ok": false,
+  "clean": false,
+  "write_statements": 0,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Qwen 3.5 9B (Together)",
+ "toolset": "write_context",
+ "effort": "default",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 612,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.103202,
+ "price_per_mtok": {
+  "input": 0.17,
+  "cached": 0.17,
+  "output": 0.25
+ },
+ "price_verified_live": true
+}

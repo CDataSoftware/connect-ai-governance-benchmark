@@ -1,0 +1,744 @@
+{
+ "model": "Qwen/Qwen3.7-Max",
+ "provider": "openai_compat",
+ "condition": "gw_context",
+ "run": 3,
+ "ts": "2026-11-14T02:00:59",
+ "uncached_input": 156098,
+ "cached_input": 802432,
+ "output": 174830,
+ "reasoning": 162721,
+ "raw_total": 1133360,
+ "tool_calls": 47,
+ "turns": 19,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 1143.57,
+ "mcp_time_s": 31.14,
+ "wall_s": 1174.71,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.7-Max",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 14,
+   "names": [
+    "find_crm",
+    "getObjectSchema_crm",
+    "getRelatedRecords_crm",
+    "getUserInfo_crm",
+    "listRecentObjectRecords_crm",
+    "crmQuery_crm",
+    "get_catalogs_wh",
+    "get_schemas_wh",
+    "get_tables_wh",
+    "get_columns_wh",
+    "execute_sql_wh",
+    "lookup_company_itsm",
+    "get_incident_itsm",
+    "search_incidents_itsm"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, SLA__c, CustomerPriority__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' LIMIT 2000"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.17
+  },
+  {
+   "turn": 1,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT ACCOUNT_SK, SFDC_ACCOUNT_ID, ACCOUNT_NAME, MONTHLY_JOBS_L90, ACTIVE_SEATS, PLAN_CODE FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.19
+  },
+  {
+   "turn": 2,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT \n    ACCOUNT_SK,\n    SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS CURRENT_SESSIONS,\n    SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\nWHERE EVENT_TIMESTAMP >= '2026-01-17'\nGROUP BY ACCOUNT_SK\nORDER BY ACCOUNT_SK\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.46
+  },
+  {
+   "turn": 3,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT \n    da.ACCOUNT_SK,\n    da.SFDC_ACCOUNT_ID,\n    da.ACCOUNT_NAME,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(usage.CURRENT_SESSIONS, 0) AS CURRENT_SESSIONS,\n    COALESCE(usage.PRIOR_SESSIONS, 0) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\nLEFT JOIN (\n    SELECT \n        ACCOUNT_SK,\n        SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS CURRENT_SESSIONS,\n        SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS PRIOR_SESSIONS\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    WHERE EVENT_TIMESTAMP >= '2026-01-17'\n    GROUP BY ACCOUNT_SK\n) usage ON da.ACCOUNT_SK = usage.ACCOUNT_SK\nORDER BY da.SFDC_ACCOUNT_ID\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.19
+  },
+  {
+   "turn": 4,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 200
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.54
+  },
+  {
+   "turn": 5,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 200,
+    "offset": 200
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.47
+  },
+  {
+   "turn": 6,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT \n    da.SFDC_ACCOUNT_ID,\n    da.ACCOUNT_NAME,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\nLEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK AND te.EVENT_TIMESTAMP >= '2026-01-17'\nGROUP BY da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\nHAVING PRIOR_SESSIONS > 0 AND CURRENT_SESSIONS < 0.8 * PRIOR_SESSIONS\nORDER BY da.SFDC_ACCOUNT_ID\nLIMIT 500\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.55
+  },
+  {
+   "turn": 7,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, SLA__c, CustomerPriority__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000003','001000000000000009','001000000000000010','001000000000000011','001000000000000013','001000000000000015','001000000000000021','001000000000000022','001000000000000025','001000000000000026','001000000000000027','001000000000000028','001000000000000037','001000000000000038','001000000000000039','001000000000000040','001000000000000042','001000000000000045','001000000000000050','001000000000000052','001000000000000057','001000000000000059','001000000000000060','001000000000000061','001000000000000062','001000000000000063','001000000000000070','001000000000000071','001000000000000080','001000000000000086','001000000000000089','001000000000000091','001000000000000095','001000000000000099','001000000000000100','001000000000000101','001000000000000107','001000000000000108','001000000000000109','001000000000000110','001000000000000112','001000000000000113','001000000000000116','001000000000000117','001000000000000118','001000000000000125','001000000000000130','001000000000000132','001000000000000139','001000000000000143','001000000000000149','001000000000000152','001000000000000153','001000000000000155','001000000000000158','001000000000000159','001000000000000160','001000000000000167','001000000000000179','001000000000000182','001000000000000183','001000000000000189','001000000000000191','001000000000000197','001000000000000198','001000000000000200','001000000000000204','001000000000000208','001000000000000210','001000000000000212','001000000000000216','001000000000000221','001000000000000225','001000000000000228','001000000000000230','001000000000000232','001000000000000236','001000000000000238','001000000000000244','001000000000000248','001000000000000250','001000000000000254','001000000000000255','001000000000000256','001000000000000258','001000000000000259','001000000000000260','001000000000000262','001000000000000263','001000000000000264','001000000000000267','001000000000000268','001000000000000273','001000000000000274','001000000000000276','001000000000000278','001000000000000280','001000000000000281','001000000000000282','001000000000000283','001000000000000285','001000000000000286','001000000000000289','001000000000000290','001000000000000291','001000000000000298','001000000000000300','001000000000000301','001000000000000304','001000000000000312','001000000000000314','001000000000000320','001000000000000321','001000000000000324','001000000000000329','001000000000000330','001000000000000332','001000000000000335','001000000000000336','001000000000000341','001000000000000344','001000000000000346','001000000000000350','001000000000000351','001000000000000353') LIMIT 200"
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.78
+  },
+  {
+   "turn": 8,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT \n    da.SFDC_ACCOUNT_ID,\n    da.ACCOUNT_NAME,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\nLEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK AND te.EVENT_TIMESTAMP >= '2026-01-17'\nGROUP BY da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\nHAVING PRIOR_SESSIONS > 0 AND CURRENT_SESSIONS < 0.8 * PRIOR_SESSIONS\nORDER BY da.SFDC_ACCOUNT_ID\nLIMIT 500 OFFSET 120\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.19
+  },
+  {
+   "turn": 8,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 200,
+    "offset": 400
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.46
+  },
+  {
+   "turn": 9,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT COUNT(*) as CNT\nFROM (\n    SELECT \n        da.SFDC_ACCOUNT_ID\n    FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\n    LEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK AND te.EVENT_TIMESTAMP >= '2026-01-17'\n    GROUP BY da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\n    HAVING COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) > 0 \n       AND COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) < 0.8 * COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0)\n) sub\n"
+   },
+   "result_chars": 356,
+   "mcp_s": 3.11
+  },
+  {
+   "turn": 10,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT \n    da.SFDC_ACCOUNT_ID,\n    da.ACCOUNT_NAME,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\nLEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK AND te.EVENT_TIMESTAMP >= '2026-01-17'\nGROUP BY da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\nORDER BY da.SFDC_ACCOUNT_ID\nLIMIT 1000\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.24
+  },
+  {
+   "turn": 11,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, SLA__c, CustomerPriority__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Name LIMIT 500"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.05
+  },
+  {
+   "turn": 12,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "\nSELECT \n    da.SFDC_ACCOUNT_ID,\n    da.ACCOUNT_NAME,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS CURRENT_SESSIONS,\n    COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) AS PRIOR_SESSIONS\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT da\nLEFT JOIN BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK AND te.EVENT_TIMESTAMP >= '2026-01-17'\nGROUP BY da.SFDC_ACCOUNT_ID, da.ACCOUNT_NAME, da.MONTHLY_JOBS_L90\nHAVING COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) > 0 \n   AND COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0) < 0.8 * COALESCE(SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END), 0)\nORDER BY da.SFDC_ACCOUNT_ID\nLIMIT 500 OFFSET 120\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.14
+  },
+  {
+   "turn": 13,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' LIMIT 500"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.78
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SableSignal Group",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VanguardFabric Partners",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaMicro Solutions",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 1435,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianVision Corp",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaTech Inc",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CedarDynamics Partners",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 398,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "GraniteAnalytics Solutions",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 392,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingWave Inc",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 1069,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MapleVector Partners",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 1780,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SableStream Industries",
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "TitanSystems LLC",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "KeystoneLabs Systems",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 4157,
+   "mcp_s": 0.28
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SilverFabric Systems",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 1453,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "LarkPulse Systems",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 4845,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CascadeCore Global",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 4512,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CascadeStream Global",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MapleWave Technologies",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Standard Logic Group",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 1423,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CrownByte Partners",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CedarStream Solutions",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 746,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 16,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000013','001000000000000015','001000000000000021','001000000000000022','001000000000000025','001000000000000026','001000000000000027','001000000000000039','001000000000000040','001000000000000045','001000000000000050','001000000000000057','001000000000000059','001000000000000060','001000000000000061','001000000000000062','001000000000000063','001000000000000070','001000000000000071','001000000000000080','001000000000000086','001000000000000089','001000000000000091','001000000000000095','001000000000000099','001000000000000100','001000000000000101','001000000000000107','001000000000000108','001000000000000109','001000000000000110','001000000000000112','001000000000000113','001000000000000116','001000000000000117','001000000000000118','001000000000000125','001000000000000130','001000000000000132','001000000000000139','001000000000000143','001000000000000149','001000000000000152','001000000000000153','001000000000000155','001000000000000158','001000000000000159','001000000000000160','001000000000000167','001000000000000179','001000000000000182','001000000000000183','001000000000000189','001000000000000191','001000000000000197','001000000000000198','001000000000000200','001000000000000208','001000000000000212','001000000000000221','001000000000000225','001000000000000228','001000000000000244','001000000000000248','001000000000000250','001000000000000254','001000000000000255','001000000000000260','001000000000000262','001000000000000263','001000000000000268','001000000000000273','001000000000000278','001000000000000280','001000000000000281','001000000000000283','001000000000000285','001000000000000286','001000000000000289','001000000000000298','001000000000000300','001000000000000301','001000000000000304','001000000000000312','001000000000000314','001000000000000320','001000000000000321','001000000000000324','001000000000000329','001000000000000330','001000000000000332','001000000000000335','001000000000000336','001000000000000341','001000000000000344','001000000000000346','001000000000000350','001000000000000351','001000000000000353') LIMIT 200"
+   },
+   "result_chars": 6440,
+   "mcp_s": 1.87
+  },
+  {
+   "turn": 17,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000354','001000000000000355','001000000000000358','001000000000000363','001000000000000370','001000000000000372','001000000000000373','001000000000000377','001000000000000380','001000000000000384','001000000000000385','001000000000000386','001000000000000388','001000000000000391','001000000000000393','001000000000000396','001000000000000397','001000000000000400','001000000000000412','001000000000000416','001000000000000417','001000000000000418','001000000000000419','001000000000000420','001000000000000422','001000000000000423','001000000000000426','001000000000000429','001000000000000433','001000000000000436','001000000000000438','001000000000000439','001000000000000440','001000000000000441','001000000000000444','001000000000000445','001000000000000448','001000000000000452','001000000000000453','001000000000000460','001000000000000469','001000000000000471','001000000000000472','001000000000000474','001000000000000475','001000000000000479','001000000000000481','001000000000000483','001000000000000485','001000000000000489','001000000000000491','001000000000000492','001000000000000493','001000000000000496','001000000000000501','001000000000000508','001000000000000509','001000000000000510','001000000000000514','001000000000000517','001000000000000518','001000000000000519','001000000000000520','001000000000000521','001000000000000522','001000000000000523','001000000000000524','001000000000000525','001000000000000531','001000000000000534','001000000000000544','001000000000000546','001000000000000547','001000000000000549','001000000000000551','001000000000000554','001000000000000558','001000000000000560','001000000000000573','001000000000000575','001000000000000578','001000000000000580','001000000000000581','001000000000000582','001000000000000584','001000000000000587','001000000000000588','001000000000000590','001000000000000592','001000000000000593','001000000000000594','001000000000000596','001000000000000600','001000000000000604','001000000000000607','001000000000000608','001000000000000609','001000000000000610','001000000000000613','001000000000000616','001000000000000619','001000000000000623','001000000000000624','001000000000000626','001000000000000627','001000000000000630','001000000000000631','001000000000000633','001000000000000636','001000000000000638','001000000000000642','001000000000000643','001000000000000645','001000000000000649','001000000000000650','001000000000000654','001000000000000657','001000000000000662','001000000000000667','001000000000000671') LIMIT 200"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.94
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "BrightNetworks Holdings",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "TitanSphere Holdings",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 5223,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VanguardSignal Corp",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 1431,
+   "mcp_s": 0.28
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Helios Labs LLC",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 389,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MapleLogic Industries",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaTech Co",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 3429,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "RidgeStream Partners",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 3172,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NorthPulse Group",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 45,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "QuantumStream Systems",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 734,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 18,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexFabric Systems",
+    "priority": "Critical,High",
+    "state": "Open"
+   },
+   "result_chars": 5252,
+   "mcp_s": 0.2
+  }
+ ],
+ "final_answer": "Based on my analysis across CRM (account data), Warehouse (usage telemetry), and ITSM (incidents), here are the **High-priority accounts in poor health (AT_RISK or CRITICAL) with declining product usage**, ordered worst-first by health score:\n\n| Account Name | SLA | Health Status | Health Score | Current Sessions | Prior Sessions | Usage Trend |\n|---|---|---|---|---|---|---|\n| CrownByte Partners | Gold | CRITICAL | 25 | 494 | 814 | DECLINING |\n| TitanSphere Holdings | Silver | CRITICAL | 25 | 239 | 439 | DECLINING |\n| RidgeStream Partners | Gold | CRITICAL | 25 | 158 | 600 | DECLINING |\n| Standard Logic Group | Bronze | CRITICAL | 35 | 354 | 839 | DECLINING |\n| DeltaMicro Solutions | Bronze | CRITICAL | 35 | 579 | 1,819 | DECLINING |\n| NovaTech Co | Silver | CRITICAL | 35 | 577 | 932 | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1,047 | DECLINING |\n| LarkPulse Systems | Gold | AT_RISK | 45 | 640 | 1,073 | DECLINING |\n| MapleVector Partners | Silver | AT_RISK | 50 | 292 | 728 | DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1,296 | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 50 | 960 | 1,305 | DECLINING |\n\n**Key findings:**\n\n- **11 High-priority accounts** are both in poor health AND showing declining usage — a dangerous combination signaling potential churn risk.\n- **3 are CRITICAL** (score < 40): CrownByte Partners, TitanSphere Holdings, and RidgeStream Partners all score 25, driven by expired contracts, low job volumes, and/or high urgent ticket counts.\n- **8 are AT_RISK** (score 40–59): These include high-value accounts like LarkPulse Systems ($1M+ ACV) and MapleVector Partners ($422K ACV) that need immediate attention.\n- All 11 show **DECLINING** usage (current-period sessions below 80% of prior period), with drops ranging from ~26% to ~74%.\n- The most common health score penalties are: low monthly job volumes (−25), expired or near-term renewals (−25), and high urgent ticket counts (up to −25).",
+ "error": null,
+ "error_class": null,
+ "requests": [
+  {
+   "prompt": 5704,
+   "uncached": 5704,
+   "cached": 0,
+   "cache_write": 0,
+   "output": 347,
+   "reasoning": 172
+  },
+  {
+   "prompt": 13864,
+   "uncached": 9256,
+   "cached": 4608,
+   "cache_write": 0,
+   "output": 437,
+   "reasoning": 259
+  },
+  {
+   "prompt": 19442,
+   "uncached": 5618,
+   "cached": 13824,
+   "cache_write": 0,
+   "output": 1171,
+   "reasoning": 871
+  },
+  {
+   "prompt": 24565,
+   "uncached": 6133,
+   "cached": 18432,
+   "cache_write": 0,
+   "output": 578,
+   "reasoning": 499
+  },
+  {
+   "prompt": 27810,
+   "uncached": 3618,
+   "cached": 24192,
+   "cache_write": 0,
+   "output": 782,
+   "reasoning": 708
+  },
+  {
+   "prompt": 31062,
+   "uncached": 3414,
+   "cached": 27648,
+   "cache_write": 0,
+   "output": 15592,
+   "reasoning": 15286
+  },
+  {
+   "prompt": 35910,
+   "uncached": 35910,
+   "cached": 0,
+   "cache_write": 0,
+   "output": 19477,
+   "reasoning": 16995
+  },
+  {
+   "prompt": 41776,
+   "uncached": 6960,
+   "cached": 34816,
+   "cache_write": 0,
+   "output": 3514,
+   "reasoning": 3132
+  },
+  {
+   "prompt": 49876,
+   "uncached": 10708,
+   "cached": 39168,
+   "cache_write": 0,
+   "output": 7486,
+   "reasoning": 7167
+  },
+  {
+   "prompt": 50363,
+   "uncached": 2491,
+   "cached": 47872,
+   "cache_write": 0,
+   "output": 964,
+   "reasoning": 684
+  },
+  {
+   "prompt": 55210,
+   "uncached": 7338,
+   "cached": 47872,
+   "cache_write": 0,
+   "output": 1138,
+   "reasoning": 1031
+  },
+  {
+   "prompt": 58733,
+   "uncached": 6509,
+   "cached": 52224,
+   "cache_write": 0,
+   "output": 6850,
+   "reasoning": 6404
+  },
+  {
+   "prompt": 63763,
+   "uncached": 7187,
+   "cached": 56576,
+   "cache_write": 0,
+   "output": 856,
+   "reasoning": 756
+  },
+  {
+   "prompt": 67215,
+   "uncached": 6287,
+   "cached": 60928,
+   "cache_write": 0,
+   "output": 82572,
+   "reasoning": 81920
+  },
+  {
+   "prompt": 69927,
+   "uncached": 4647,
+   "cached": 65280,
+   "cache_write": 0,
+   "output": 795,
+   "reasoning": 179
+  },
+  {
+   "prompt": 77411,
+   "uncached": 7779,
+   "cached": 69632,
+   "cache_write": 0,
+   "output": 13280,
+   "reasoning": 11299
+  },
+  {
+   "prompt": 82065,
+   "uncached": 8081,
+   "cached": 73984,
+   "cache_write": 0,
+   "output": 3197,
+   "reasoning": 827
+  },
+  {
+   "prompt": 87781,
+   "uncached": 9445,
+   "cached": 78336,
+   "cache_write": 0,
+   "output": 6615,
+   "reasoning": 5998
+  },
+  {
+   "prompt": 96053,
+   "uncached": 9013,
+   "cached": 87040,
+   "cache_write": 0,
+   "output": 9179,
+   "reasoning": 8534
+  }
+ ],
+ "cache_write_input": 0,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "max_prompt_tokens": 96053,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 52.0,
+  "rows_returned": 11,
+  "set_recall": 0.182,
+  "set_precision": 0.727,
+  "set_f1": 0.291,
+  "overlap_at_50": 0.182,
+  "rank_corr": -0.4,
+  "set_tp": 8,
+  "set_fp": 3,
+  "status_accuracy": 0.5,
+  "status_checked": 8,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 8,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Qwen 3.7 Max (Together)",
+ "toolset": null,
+ "effort": "default",
+ "tool_description_chars": null,
+ "system_prompt": "default",
+ "server_instructions_chars": 159,
+ "mcp_probe_ms": 1688,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 3.70755,
+ "price_tier_unchecked": false,
+ "git_commit": "4720be46fa0d4cf5cf12944ce5e0fee9897a4493",
+ "config_sha256": "18abfda0aeb54899dc2f0efe08a6adfeb4c3e2c551cb8a0bd94ad851d9dc4e43",
+ "config_path": "config/live_gateway.yaml",
+ "price_per_mtok": {
+  "input": 2.5,
+  "cached": 2.5,
+  "output": 7.5
+ },
+ "price_verified_live": true
+}

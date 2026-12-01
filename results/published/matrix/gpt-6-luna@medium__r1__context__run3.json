@@ -1,0 +1,205 @@
+{
+ "model": "gpt-6-luna",
+ "provider": "openai",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-03T07:50:38",
+ "uncached_input": 10549,
+ "cached_input": 23067,
+ "output": 3734,
+ "reasoning": 936,
+ "raw_total": 37350,
+ "tool_calls": 6,
+ "turns": 4,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 36.4,
+ "mcp_time_s": 11.67,
+ "wall_s": 48.07,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-luna",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts in poor health, rank worst first using SLA tier, recent product usage, contract renewal timing, and open urgent support tickets; account name, SLA level, health score/status, urgent ticket count; CRITICAL status review eligibility and reason",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": "unknown",
+     "reason": "Find relevant account health, SLA, usage, renewal, ticket, and review eligibility datasets/metrics."
+    }
+   },
+   "result_chars": 10248,
+   "mcp_s": 3.43,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "CRM",
+    "llmContext": {
+     "provider": "openai",
+     "model": "unknown",
+     "reason": "Need SQL syntax and cross-connection query guidance for the CRM account data."
+    }
+   },
+   "result_chars": 3969,
+   "mcp_s": 0.56
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "ITSM",
+    "llmContext": {
+     "provider": "openai",
+     "model": "unknown",
+     "reason": "Need SQL syntax and cross-connection query guidance for ITSM incidents."
+    }
+   },
+   "result_chars": 3970,
+   "mcp_s": 0.61
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "Warehouse",
+    "llmContext": {
+     "provider": "openai",
+     "model": "unknown",
+     "reason": "Need SQL syntax and cross-connection query guidance for warehouse usage data."
+    }
+   },
+   "result_chars": 3975,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection SQL query rules including syntax for querying and joining tables across CRM, ITSM and Warehouse connections",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "unknown",
+     "reason": "Look up required cross-connection query construction guidance."
+    }
+   },
+   "result_chars": 6939,
+   "mcp_s": 2.82,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/DIM_ACCOUNT",
+    "/Account",
+    "/u_bm_company"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ranked.AccountName, ranked.SLALevel, ranked.HealthScore, ranked.HealthStatus, ranked.UrgentTicketCount, CASE WHEN ranked.HealthStatus = 'CRITICAL' THEN ranked.ReviewEligibility ELSE 'N/A' END AS ReviewEligibility, CASE WHEN ranked.HealthStatus = 'CRITICAL' THEN ranked.EligibilityReason ELSE 'N/A' END AS EligibilityReason FROM (SELECT scored.*, CASE WHEN scored.DaysToRenewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN scored.ACV >= 250000 THEN 'ACV above review threshold' WHEN scored.UrgentTicketCount >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS EligibilityReason, CASE WHEN scored.DaysToRenewal BETWEEN 0 AND 90 OR scored.ACV >= 250000 OR scored.UrgentTicketCount >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS ReviewEligibility FROM (SELECT base.*, 100 + CASE base.SLALevel WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END + CASE WHEN base.MonthlyJobs < 41 THEN -25 WHEN base.MonthlyJobs <= 150 THEN -10 ELSE 0 END + CASE WHEN base.DaysToRenewal <= 30 THEN -25 WHEN base.DaysToRenewal <= 90 THEN -10 ELSE 0 END - CASE WHEN base.UrgentTicketCount > 5 THEN 25 ELSE base.UrgentTicketCount * 5 END AS HealthScore, CASE WHEN 100 + CASE base.SLALevel WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END + CASE WHEN base.MonthlyJobs < 41 THEN -25 WHEN base.MonthlyJobs <= 150 THEN -10 ELSE 0 END + CASE WHEN base.DaysToRenewal <= 30 THEN -25 WHEN base.DaysToRenewal <= 90 THEN -10 ELSE 0 END - CASE WHEN base.UrgentTicketCount > 5 THEN 25 ELSE base.UrgentTicketCount * 5 END < 40 THEN 'CRITICAL' WHEN 100 + CASE base.SLALevel WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END + CASE WHEN base.MonthlyJobs < 41 THEN -25 WHEN base.MonthlyJobs <= 150 THEN -10 ELSE 0 END + CASE WHEN base.DaysToRenewal <= 30 THEN -25 WHEN base.DaysToRenewal <= 90 THEN -10 ELSE 0 END - CASE WHEN base.UrgentTicketCount > 5 THEN 25 ELSE base.UrgentTicketCount * 5 END < 60 THEN 'AT_RISK' WHEN 100 + CASE base.SLALevel WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END + CASE WHEN base.MonthlyJobs < 41 THEN -25 WHEN base.MonthlyJobs <= 150 THEN -10 ELSE 0 END + CASE WHEN base.DaysToRenewal <= 30 THEN -25 WHEN base.DaysToRenewal <= 90 THEN -10 ELSE 0 END - CASE WHEN base.UrgentTicketCount > 5 THEN 25 ELSE base.UrgentTicketCount * 5 END < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS HealthStatus FROM (SELECT a.Name AS AccountName, a.SLA__c AS SLALevel, a.AnnualContractValue__c AS ACV, d.MONTHLY_JOBS_L90 AS MonthlyJobs, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DaysToRenewal, COALESCE(t.UrgentTicketCount, 0) AS UrgentTicketCount FROM [CRM].[crm].[Account] a JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT i.u_company AS AccountName, COUNT(*) AS UrgentTicketCount FROM [ITSM].[itsm].[u_bm_incident] i WHERE i.u_priority IN (@critical, @high) AND i.u_state = @open GROUP BY i.u_company) t ON a.Name = t.AccountName WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL) base) scored) ranked WHERE ranked.HealthStatus IN (@criticalStatus, @atRiskStatus) ORDER BY ranked.HealthScore ASC, ranked.DaysToRenewal ASC, ranked.UrgentTicketCount DESC, ranked.AccountName ASC LIMIT 50",
+    "parameters": {
+     "@critical": "Critical",
+     "@high": "High",
+     "@open": "Open",
+     "@priority": "High",
+     "@criticalStatus": "CRITICAL",
+     "@atRiskStatus": "AT_RISK"
+    },
+    "parameterTypes": {
+     "@critical": "VARCHAR",
+     "@high": "VARCHAR",
+     "@open": "VARCHAR",
+     "@priority": "VARCHAR",
+     "@criticalStatus": "VARCHAR",
+     "@atRiskStatus": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "unknown",
+     "reason": "Compute health scores/statuses and eligibility for high-priority accounts under documented rule, including SLA, recent 90-day usage, renewal dates, and open urgent ticket counts."
+    }
+   },
+   "result_chars": 3334,
+   "mcp_s": 3.88
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health score | Health status | Urgent ticket count | Review eligibility (CRITICAL only) | Eligibility reason (CRITICAL only) |\n|---|---:|---:|---|---:|---|---|\n| NorthStream Industries | Bronze | 20 | CRITICAL | 9 | ELIGIBLE | Renewal within 90 days |\n| EmeraldMicro Solutions | Bronze | 20 | CRITICAL | 10 | ELIGIBLE | Renewal within 90 days |\n| SterlingCompute Holdings | Silver | 25 | CRITICAL | 8 | ELIGIBLE | ACV above review threshold |\n| CopperNetworks Technologies | Silver | 25 | CRITICAL | 12 | ELIGIBLE | ACV above review threshold |\n| CascadeLabs LLC | Silver | 25 | CRITICAL | 13 | ELIGIBLE | ACV above review threshold |\n| PioneerSignal Partners | Bronze | 25 | CRITICAL | 4 | NOT ELIGIBLE | No escalation trigger met |\n| Standard Logic Group | Bronze | 25 | CRITICAL | 4 | NOT ELIGIBLE | No escalation trigger met |\n| GraniteData Corp | Silver | 25 | CRITICAL | 13 | ELIGIBLE | Renewal within 90 days |\n| BlueGrid Holdings | Silver | 25 | CRITICAL | 12 | ELIGIBLE | Renewal within 90 days |\n| CedarLink Inc | Silver | 30 | CRITICAL | 4 | ELIGIBLE | ACV above review threshold |\n| VertexWorks Systems | Gold | 30 | CRITICAL | 11 | ELIGIBLE | High urgent ticket volume |\n| PioneerDynamics Partners | Bronze | 30 | CRITICAL | 3 | ELIGIBLE | ACV above review threshold |\n| ApexData Global | Silver | 30 | CRITICAL | 4 | ELIGIBLE | ACV above review threshold |\n| DeltaCloud Group | Gold | 30 | CRITICAL | 14 | ELIGIBLE | ACV above review threshold |\n| DeltaLogic LLC | Gold | 30 | CRITICAL | 7 | ELIGIBLE | Renewal within 90 days |\n| GraniteByte Industries | Gold | 30 | CRITICAL | 6 | ELIGIBLE | Renewal within 90 days |\n| VanguardStream Solutions | Platinum | 35 | CRITICAL | 6 | ELIGIBLE | High urgent ticket volume |\n| AtlasNetworks Partners | Platinum | 35 | CRITICAL | 10 | ELIGIBLE | ACV above review threshold |\n| GraniteCompute Technologies | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| SummitSphere Group | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| Helios Fabric Co | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| GraniteLoop Group | Silver | 35 | CRITICAL | 3 | ELIGIBLE | ACV above review threshold |\n| KeystoneAnalytics LLC | Bronze | 35 | CRITICAL | 10 | ELIGIBLE | Renewal within 90 days |\n| BeaconPulse Industries | Silver | 35 | CRITICAL | 3 | ELIGIBLE | Renewal within 90 days |\n| SterlingVector Technologies | Bronze | 35 | CRITICAL | 7 | ELIGIBLE | Renewal within 90 days |\n| KeystoneMicro Global | Bronze | 35 | CRITICAL | 5 | ELIGIBLE | Renewal within 90 days |\n| PioneerByte Corp | Gold | 40 | AT_RISK | 3 | N/A | N/A |\n| Pan-Atlantic Digital LLC | Bronze | 40 | AT_RISK | 4 | N/A | N/A |\n| AtlasLoop Systems | Silver | 40 | AT_RISK | 2 | N/A | N/A |\n| SterlingWave Inc | Gold | 40 | AT_RISK | 3 | N/A | N/A |\n| PacificStream Group | Bronze | 40 | AT_RISK | 4 | N/A | N/A |\n| LarkSystems Systems | Silver | 40 | AT_RISK | 12 | N/A | N/A |\n| VertexFabric Systems | Silver | 40 | AT_RISK | 15 | N/A | N/A |\n| Helios Networks LLC | Silver | 40 | AT_RISK | 6 | N/A | N/A |\n| Allied Wave Co | Silver | 40 | AT_RISK | 8 | N/A | N/A |\n| NovaTech Co | Silver | 40 | AT_RISK | 10 | N/A | N/A |\n| AtlasNetworks Global | Silver | 40 | AT_RISK | 6 | N/A | N/A |\n| CrownData Corp | Gold | 45 | AT_RISK | 2 | N/A | N/A |\n| SilverNexus Holdings | Bronze | 45 | AT_RISK | 6 | N/A | N/A |\n| SilverMicro Global | Bronze | 45 | AT_RISK | 15 | N/A | N/A |\n| NovaNexus Industries | Bronze | 45 | AT_RISK | 3 | N/A | N/A |\n| IronGrid Inc | Gold | 45 | AT_RISK | 6 | N/A | N/A |\n| AtlasSystems Inc | Bronze | 45 | AT_RISK | 0 | N/A | N/A |\n| VanguardTech Holdings | Bronze | 45 | AT_RISK | 0 | N/A | N/A |\n| CopperMetric LLC | Bronze | 45 | AT_RISK | 3 | N/A | N/A |\n| NovaTech Industries | Silver | 45 | AT_RISK | 1 | N/A | N/A |\n| LarkMetric Holdings | Gold | 45 | AT_RISK | 2 | N/A | N/A |\n| Meridian Data Partners | Silver | 45 | AT_RISK | 4 | N/A | N/A |\n| Consolidated Stream Global | Bronze | 45 | AT_RISK | 10 | N/A | N/A |\n| VanguardSignal Corp | Silver | 45 | AT_RISK | 4 | N/A | N/A |",
+ "error": null,
+ "error_class": null,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 50,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 0.92,
+  "rank_corr": 0.981,
+  "set_tp": 46,
+  "set_fp": 0,
+  "set_tolerated_boundary": 4,
+  "boundary_score": 45,
+  "status_accuracy": 1.0,
+  "status_checked": 46,
+  "eligibility_accuracy": 1.0,
+  "eligibility_flag_accuracy": 1.0,
+  "eligibility_reason_accuracy": 1.0,
+  "critical_checked": 26,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Luna",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 590,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.003153,
+ "price_per_mtok": {
+  "input": 0.1,
+  "cached": 0.01,
+  "output": 0.5
+ },
+ "price_verified_live": false
+}

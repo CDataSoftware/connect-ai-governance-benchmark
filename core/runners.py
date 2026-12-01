@@ -46,7 +46,7 @@ SYSTEM = ("You are an enterprise data assistant. Use the available tools to answ
           "invent data; only report what the tools return.")
 
 # Per-turn completion caps. Both are 64K: every Together and Mistral endpoint in the roster accepted
-# 65,536 when probed (2026-10-13), and 64K is Haiku 4.5's maximum (the newer Claude models allow
+# 65,536 when probed, and 64K is Haiku 4.5's maximum (the newer Claude models allow
 # 128K). Left unset, each OpenAI-compatible endpoint applies its own default; Together.ai's is small
 # enough that a reasoning model can spend the entire budget on reasoning tokens and be cut off
 # before emitting an answer. The caps are high because on the lower rungs models often compute answers
@@ -57,15 +57,15 @@ ANTHROPIC_MAX_TOKENS = 64000
 
 # ---------- schema adapters ----------
 # Tool descriptions are cut to this many characters before they reach the model; None sends them
-# whole. run_matrix sets it from the config's tool_description_chars. The default, 1,024, is what
-# every run before the setting existed used. The four live providers accept far longer descriptions
-# (8,000 characters tested 2026-11-06), so the cap is a harness choice, not a provider limit.
+# whole. run_matrix sets it from the config's tool_description_chars. The default, 1,024, applies to
+# the Neon matrix and every Connect AI live run. The live providers accept far longer descriptions
+# (8,000 characters tested), so the cap is a harness choice, not a provider limit.
 TOOL_DESCRIPTION_CHARS = 1024
 
 # Sections removed from every tool description before the cut, by heading (a line "<heading>:"
 # followed by "- " bullet lines). run_matrix sets it from the config's strip_description_sections.
-# Used to hold the surface fixed when the product adds a generic section after a study's runs
-# (2026-11-24: a "Time zones:" block on every Connect AI tool); empty strips nothing.
+# Holds the surface fixed when the product adds a generic section after a study's first runs (a
+# "Time zones:" block on every Connect AI tool); empty strips nothing.
 STRIP_DESCRIPTION_SECTIONS = []
 
 

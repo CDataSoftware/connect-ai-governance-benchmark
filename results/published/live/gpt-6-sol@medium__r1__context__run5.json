@@ -1,0 +1,262 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 5,
+ "ts": "2026-11-06T13:29:13",
+ "uncached_input": 11395,
+ "cached_input": 75760,
+ "output": 1788,
+ "reasoning": 318,
+ "raw_total": 88943,
+ "tool_calls": 9,
+ "turns": 8,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 25.78,
+ "mcp_time_s": 10.06,
+ "wall_s": 35.84,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts poor health worst first SLA tier recent product usage contract renewal timing open urgent support tickets health score health status CRITICAL review eligibility reason",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Discover account health and priority rules and relevant datasets."
+    }
+   },
+   "result_chars": 10208,
+   "mcp_s": 4.6,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules joining CRM Warehouse ITSM and DIM_ACCOUNT MONTHLY_JOBS_L90 SFDC_ACCOUNT_ID",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retrieve cross-source SQL restrictions and warehouse dimension fields."
+    }
+   },
+   "result_chars": 9053,
+   "mcp_s": 1.92,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account health score rules",
+    "/DIM_ACCOUNT",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Query CRM accounts in cross-connection account health computation."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Query warehouse monthly usage in cross-connection account health computation."
+    }
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Query urgent incidents in cross-connection account health computation."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = @open_state AND u_priority IN (@critical_priority, @high_priority) GROUP BY u_company), inputs AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.AnnualContractValue__c AS acv, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(u.urgent_count, 0) AS urgent_ticket_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent u ON u.u_company = a.Name WHERE a.CustomerPriority__c = @customer_priority AND d.MONTHLY_JOBS_L90 IS NOT NULL), scored AS (SELECT account_name, sla_level, urgent_ticket_count, days_to_renewal, acv, 100 + CASE sla_level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN monthly_jobs < 41 THEN 25 WHEN monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN days_to_renewal <= 30 THEN 25 WHEN days_to_renewal <= 90 THEN 10 ELSE 0 END - LEAST(urgent_ticket_count * 5, 25) AS health_score FROM inputs), classified AS (SELECT account_name, sla_level, health_score, CASE WHEN health_score < 40 THEN 'CRITICAL' WHEN health_score < 60 THEN 'AT_RISK' WHEN health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status, urgent_ticket_count, CASE WHEN days_to_renewal BETWEEN 0 AND 90 OR acv >= 250000 OR urgent_ticket_count >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS review_eligibility, CASE WHEN days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN acv >= 250000 THEN 'ACV above review threshold' WHEN urgent_ticket_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS eligibility_reason FROM scored) SELECT account_name, sla_level, health_score, health_status, urgent_ticket_count, CASE WHEN health_status = 'CRITICAL' THEN review_eligibility ELSE NULL END AS review_eligibility, CASE WHEN health_status = 'CRITICAL' THEN eligibility_reason ELSE NULL END AS eligibility_reason FROM classified WHERE health_status IN (@status_critical, @status_at_risk) ORDER BY health_score ASC, urgent_ticket_count DESC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@open_state": "Open",
+     "@critical_priority": "Critical",
+     "@high_priority": "High",
+     "@customer_priority": "High",
+     "@status_critical": "CRITICAL",
+     "@status_at_risk": "AT_RISK"
+    },
+    "parameterTypes": {
+     "@open_state": "VARCHAR",
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR",
+     "@customer_priority": "VARCHAR",
+     "@status_critical": "VARCHAR",
+     "@status_at_risk": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Compute high-priority poor account health and critical review eligibility across CRM, warehouse, ITSM."
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.63
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Confirm actual schema for semantic ITSM incident reference after invalid schema error."
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 0.56
+  },
+  {
+   "turn": 6,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": "ITSM",
+    "tableName": "u_bm_incident",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Verify incident table and actual exposure after cross-connection query reports invalid schema."
+    }
+   },
+   "result_chars": 100,
+   "mcp_s": 0.66
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = @open_state AND u_priority IN (@critical_priority, @high_priority) GROUP BY u_company LIMIT 50",
+    "parameters": {
+     "@open_state": "Open",
+     "@critical_priority": "Critical",
+     "@high_priority": "High"
+    },
+    "parameterTypes": {
+     "@open_state": "VARCHAR",
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retry with independently confirmed incident schema/table, isolating schema error."
+    }
+   },
+   "result_chars": 440,
+   "mcp_s": 0.61
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health score | Health status | Urgent ticket count | CRITICAL review eligibility | Eligibility reason |\n|---|---|---:|---|---:|---|---|\n| Unable to retrieve accounts: the confirmed ITSM incident query failed with “Unexpected end of JSON input.” | — | — | — | — | — | — |",
+ "error": null,
+ "error_class": null,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 1,
+  "set_recall": 0.0,
+  "set_precision": 0.0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 1,
+  "set_tolerated_boundary": 0,
+  "boundary_score": 45,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "eligibility_accuracy": null,
+  "eligibility_flag_accuracy": null,
+  "eligibility_reason_accuracy": null,
+  "critical_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 604,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.055822,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

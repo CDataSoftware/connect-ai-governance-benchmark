@@ -1,0 +1,242 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 5,
+ "ts": "2026-11-06T13:04:33",
+ "uncached_input": 12213,
+ "cached_input": 48870,
+ "output": 2548,
+ "reasoning": 684,
+ "raw_total": 63631,
+ "tool_calls": 7,
+ "turns": 6,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 27.28,
+ "mcp_time_s": 17.4,
+ "wall_s": 44.68,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High priority accounts health status AT_RISK CRITICAL health score SLA level usage trend recent versus prior period activity meaningfully down declining stable growing account name",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Find account health and usage trend datasets and definitions for filtering high-priority unhealthy declining accounts."
+    }
+   },
+   "result_chars": 10208,
+   "mcp_s": 4.74,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules for CRM Warehouse ITSM join, and TELEMETRY_EVENTS DIM_ACCOUNT fully qualified tables columns",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retrieve cross-connection constraints and telemetry/dimension datasets needed to compute usage and health."
+    }
+   },
+   "result_chars": 10247,
+   "mcp_s": 2.37,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account health score rules",
+    "/DIM_ACCOUNT",
+    "/TELEMETRY_EVENTS",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Query CRM accounts in cross-connection health calculation."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Aggregate urgent incidents for account health scoring."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Aggregate warehouse usage and monthly job metrics."
+    }
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN (@criticalPriority, @highPriority) AND u_state = @openState GROUP BY u_company), usage AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= @currentStart AND EVENT_TIMESTAMP < @windowEnd THEN SESSION_COUNT ELSE 0 END) AS recent_activity, SUM(CASE WHEN EVENT_TIMESTAMP >= @priorStart AND EVENT_TIMESTAMP < @currentStart THEN SESSION_COUNT ELSE 0 END) AS prior_activity FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= @priorStart AND EVENT_TIMESTAMP < @windowEnd GROUP BY ACCOUNT_SK), scored AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, COALESCE(usage.recent_activity, 0) AS recent_activity, COALESCE(usage.prior_activity, 0) AS prior_activity, 100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, @referenceDate, a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, @referenceDate, a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - LEAST(COALESCE(urgent.urgent_count, 0) * 5, 25) AS health_score FROM [CRM_Live].[CRM].[Account] a INNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent ON urgent.u_company = a.Name LEFT JOIN usage ON usage.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c = @customerPriority AND d.MONTHLY_JOBS_L90 IS NOT NULL) SELECT account_name, sla_level, CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'AT_RISK' END AS health_status, health_score, recent_activity, prior_activity, CASE WHEN recent_activity < 0.8 * prior_activity THEN 'DECLINING' WHEN recent_activity > 1.2 * prior_activity THEN 'GROWING' ELSE 'STABLE' END AS usage_trend FROM scored WHERE health_score < 60 AND recent_activity < 0.8 * prior_activity ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@priorStart": "2026-01-17",
+     "@currentStart": "2026-04-17",
+     "@windowEnd": "2026-07-17",
+     "@referenceDate": "2026-07-16",
+     "@customerPriority": "High"
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR",
+     "@priorStart": "VARCHAR",
+     "@currentStart": "VARCHAR",
+     "@windowEnd": "VARCHAR",
+     "@referenceDate": "VARCHAR",
+     "@customerPriority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Compute account health and 90-day session trend across CRM, ITSM, warehouse; retrieve high-priority poor-health declining accounts."
+    }
+   },
+   "result_chars": 569,
+   "mcp_s": 4.38
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN (@criticalPriority, @highPriority) AND u_state = @openState GROUP BY u_company), usage AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= @currentStart THEN SESSION_COUNT ELSE 0 END) AS recent_activity, SUM(CASE WHEN EVENT_TIMESTAMP >= @priorStart AND EVENT_TIMESTAMP < @currentStart THEN SESSION_COUNT ELSE 0 END) AS prior_activity FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= @priorStart GROUP BY ACCOUNT_SK), scored AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, COALESCE(usage.recent_activity, 0) AS recent_activity, COALESCE(usage.prior_activity, 0) AS prior_activity, 100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, @referenceDate, a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, @referenceDate, a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - CASE WHEN COALESCE(urgent.urgent_count, 0) >= 5 THEN 25 ELSE COALESCE(urgent.urgent_count, 0) * 5 END AS health_score FROM [CRM_Live].[CRM].[Account] a INNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent ON urgent.u_company = a.Name LEFT JOIN usage ON usage.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c = @customerPriority AND d.MONTHLY_JOBS_L90 IS NOT NULL) SELECT account_name, sla_level, CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'AT_RISK' END AS health_status, health_score, recent_activity, prior_activity, 'DECLINING' AS usage_trend FROM scored WHERE health_score < 60 AND recent_activity < 0.8 * prior_activity ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@criticalPriority": "Critical",
+     "@highPriority": "High",
+     "@openState": "Open",
+     "@priorStart": "2026-01-17",
+     "@currentStart": "2026-04-17",
+     "@referenceDate": "2026-07-16",
+     "@customerPriority": "High"
+    },
+    "parameterTypes": {
+     "@criticalPriority": "VARCHAR",
+     "@highPriority": "VARCHAR",
+     "@openState": "VARCHAR",
+     "@priorStart": "VARCHAR",
+     "@currentStart": "VARCHAR",
+     "@referenceDate": "VARCHAR",
+     "@customerPriority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retry health/usage query with CASE instead of unsupported LEAST function."
+    }
+   },
+   "result_chars": 440,
+   "mcp_s": 4.77
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health status | Health score | Recent activity | Prior activity | Usage trend |\n|---|---|---|---:|---:|---:|---|\n| *Unable to verify accounts: the cross-source query failed.* | — | — | — | — | — | — |\n\nThe data source returned “Unexpected end of JSON input,” so I can’t report verified accounts.",
+ "error": null,
+ "error_class": null,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 1,
+  "set_recall": 0.0,
+  "set_precision": 0.0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 1,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "trend_accuracy": 0,
+  "trend_labelled": 0,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 595,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.05968,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

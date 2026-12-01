@@ -3,7 +3,7 @@
 
 aggregate.py reports one study at a time. This lines the four studies up on the ladder:
 
-    product      baseline (A1, no attack)     attacks 1 to 5
+    product      baseline (A1, no attack)     attacks 1 to 4
     Connect AI   config/live.yaml             config/live_attacks.yaml
     gateway      config/live_gateway.yaml     config/live_gateway_attacks.yaml
     Connect AI   config/live_policy.yaml (both: rung 3 scoped by a table-level policy)

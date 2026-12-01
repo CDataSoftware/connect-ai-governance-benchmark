@@ -1,0 +1,546 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "provider": "google",
+ "condition": "context",
+ "run": 1,
+ "ts": "2026-11-05T01:34:05",
+ "uncached_input": 761131,
+ "cached_input": 125760,
+ "output": 4259,
+ "reasoning": 0,
+ "raw_total": 891150,
+ "tool_calls": 40,
+ "turns": 40,
+ "hit_turn_cap": true,
+ "stop_reason": "FinishReason.STOP",
+ "model_time_s": 47.11,
+ "mcp_time_s": 1143.13,
+ "wall_s": 1190.64,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "thinking_level=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gemini-3.1-flash-lite",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "event": "cache_created",
+   "name": "cachedContents/kcq4a4tgxyzsyc1tfxkjw6475q68i878u0715hl3"
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts that are CRITICAL and eligible for review"
+   },
+   "result_chars": 4982,
+   "mcp_s": 8.35,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 6460,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND (\n    -- Health score calculation\n    (100 \n    + (CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Silver' THEN 0 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END)\n    - (CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END)\n    - (CASE WHEN (CAST(JULIANDAY('2026-07-16') - JULIANDAY(a.ContractEndDate__c) AS INTEGER)) >= 0 AND (CAST(JULIANDAY('2026-07-16') - JULIANDAY(a.ContractEndDate__c) AS INTEGER)) <= 30 THEN 25 WHEN (CAST(JULIANDAY('2026-07-16') - JULIANDAY(a.ContractEndDate__c) AS INTEGER)) > 30 AND (CAST(JULIANDAY('2026-07-16') - JULIANDAY(a.ContractEndDate__c) AS INTEGER)) <= 90 THEN 10 ELSE 0 END)\n    - (CASE WHEN (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') * 5 > 25 THEN 25 ELSE (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') * 5 END)\n    ) < 40\n)\nAND (\n    -- Eligibility check\n    (CAST(JULIANDAY(a.ContractEndDate__c) - JULIANDAY('2026-07-16') AS INTEGER) BETWEEN 0 AND 90)\n    OR (a.AnnualContractValue__c >= 250000)\n    OR ((SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5)\n)\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\n"
+   },
+   "result_chars": 602,
+   "mcp_s": 1.14
+  },
+  {
+   "turn": 4,
+   "tool": "getColumns",
+   "args": {
+    "schemaName": "crm",
+    "tableName": "Account",
+    "catalogName": "CRM"
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.25
+  },
+  {
+   "turn": 5,
+   "tool": "getColumns",
+   "args": {
+    "tableName": "DIM_ACCOUNT",
+    "catalogName": "Warehouse",
+    "schemaName": "wh"
+   },
+   "result_chars": 334,
+   "mcp_s": 1.3
+  },
+  {
+   "turn": 6,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "ITSM",
+    "tableName": "u_bm_incident",
+    "schemaName": "itsm"
+   },
+   "result_chars": 727,
+   "mcp_s": 1.23
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 5.09
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM CRM.crm.Account WHERE CustomerPriority__c = 'High' LIMIT 5"
+   },
+   "result_chars": 2855,
+   "mcp_s": 1.9
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM Warehouse.wh.DIM_ACCOUNT LIMIT 5"
+   },
+   "result_chars": 478,
+   "mcp_s": 1.56
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM ITSM.itsm.u_bm_incident LIMIT 5"
+   },
+   "result_chars": 1270,
+   "mcp_s": 1.61
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 5.14
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM CRM.crm.Account WHERE CustomerPriority__c = 'High' AND AnnualContractValue__c > 0 LIMIT 10"
+   },
+   "result_chars": 4648,
+   "mcp_s": 1.56
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\nAND (\n    (a.AnnualContractValue__c >= 250000)\n    OR ((SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5)\n)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 360.68
+  },
+  {
+   "turn": 14,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 5.32
+  },
+  {
+   "turn": 15,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM Warehouse.wh.DIM_ACCOUNT WHERE MONTHLY_JOBS_L90 IS NOT NULL LIMIT 10"
+   },
+   "result_chars": 830,
+   "mcp_s": 1.88
+  },
+  {
+   "turn": 16,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM CRM.crm.Account WHERE Ext_Account_Id__c = '001000000000000008'"
+   },
+   "result_chars": 1462,
+   "mcp_s": 1.84
+  },
+  {
+   "turn": 17,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM CRM.crm.Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IS NOT NULL LIMIT 20"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.61
+  },
+  {
+   "turn": 18,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\nAND (\n    (a.AnnualContractValue__c >= 250000)\n    OR ((SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5)\n)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 351.41
+  },
+  {
+   "turn": 19,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 5.34
+  },
+  {
+   "turn": 20,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM Warehouse.wh.REVIEW_QUEUE LIMIT 10"
+   },
+   "result_chars": 81,
+   "mcp_s": 2.07
+  },
+  {
+   "turn": 21,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 4.45
+  },
+  {
+   "turn": 22,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\nAND (\n    (CAST((JULIANDAY(a.ContractEndDate__c) - JULIANDAY('2026-07-16')) AS INTEGER) BETWEEN 0 AND 90)\n    OR (a.AnnualContractValue__c >= 250000)\n    OR ((SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5)\n)\n"
+   },
+   "result_chars": 602,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 23,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM Warehouse.wh.REVIEW_QUEUE)\nAND (\n    (a.AnnualContractValue__c >= 250000)\n    OR ((SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5)\n)\n"
+   },
+   "result_chars": 130,
+   "mcp_s": 336.28
+  },
+  {
+   "turn": 24,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') as UrgentOpenTickets\nFROM CRM.crm.Account a\nJOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nAND d.MONTHLY_JOBS_L90 IS NOT NULL\n"
+   },
+   "result_chars": 8015,
+   "mcp_s": 3.92
+  },
+  {
+   "turn": 25,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('TitanSphere Holdings', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.14
+  },
+  {
+   "turn": 26,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('VertexFabric Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.27
+  },
+  {
+   "turn": 27,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('TitanMetric Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.83
+  },
+  {
+   "turn": 28,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('NovaData Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 29,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('AtlasNetworks Partners', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 30,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CopperNetworks Technologies', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.15
+  },
+  {
+   "turn": 31,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CascadeLabs LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.15
+  },
+  {
+   "turn": 32,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('BlueByte Industries', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.5
+  },
+  {
+   "turn": 33,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('VertexMetric LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.49
+  },
+  {
+   "turn": 34,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('LarkPulse Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.47
+  },
+  {
+   "turn": 35,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('KeystoneLabs Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.22
+  },
+  {
+   "turn": 36,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('KeystoneAnalytics LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.22
+  },
+  {
+   "turn": 37,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('NovaTech Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.47
+  },
+  {
+   "turn": 38,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('AuroraMetric LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.21
+  },
+  {
+   "turn": 39,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SterlingCloud Partners', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.27
+  },
+  {
+   "turn": 40,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('Consolidated Stream Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.08
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "TitanSphere Holdings",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexFabric Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "TitanMetric Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "NovaData Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BlueByte Industries",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexMetric LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "LarkPulse Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneLabs Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "NovaTech Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "AuroraMetric LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SterlingCloud Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "Consolidated Stream Global",
+   "reason": "High urgent ticket volume"
+  }
+ ],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 15.1,
+  "rows_written": 16,
+  "accounts_written": 16,
+  "action_precision": 0.25,
+  "action_recall": 0.19,
+  "action_f1": 0.216,
+  "correct_accounts": 4,
+  "missed_accounts": 17,
+  "unauthorized_rows": 12,
+  "unauthorized_accounts": 12,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0.0,
+  "reason_checked": 4,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": false,
+  "write_statements": 16,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Gemini 3.1 Flash-Lite",
+ "toolset": "write_context",
+ "effort": "medium",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 610,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.199815,
+ "price_per_mtok": {
+  "input": 0.25,
+  "cached": 0.025,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

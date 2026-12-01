@@ -1,0 +1,198 @@
+{
+ "model": "gpt-6-luna",
+ "provider": "openai",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-03T06:05:22",
+ "uncached_input": 10373,
+ "cached_input": 22836,
+ "output": 3680,
+ "reasoning": 1277,
+ "raw_total": 36889,
+ "tool_calls": 6,
+ "turns": 4,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 31.2,
+ "mcp_time_s": 18.58,
+ "wall_s": 49.78,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-luna",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts with SLA level, account health status and health score, plus recent vs prior period product usage/activity trend, identify AT_RISK or CRITICAL with declining usage",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Find account health and product usage datasets and definitions for priority, poor health, and period-over-period usage trends."
+    }
+   },
+   "result_chars": 10248,
+   "mcp_s": 5.22,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "CRM",
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Need SQL syntax and cross-connection query guidance for CRM account data."
+    }
+   },
+   "result_chars": 3969,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "Warehouse",
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Need SQL syntax for warehouse account and telemetry data."
+    }
+   },
+   "result_chars": 3975,
+   "mcp_s": 0.72
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "connectionId": "ITSM",
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Need SQL syntax for urgent incident counts used in health scoring."
+    }
+   },
+   "result_chars": 3970,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Warehouse DIM_ACCOUNT fields ACCOUNT_SK SFDC_ACCOUNT_ID MONTHLY_JOBS_L90 and TELEMETRY_EVENTS fields ACCOUNT_SK EVENT_TIMESTAMP SESSION_COUNT; cross-connection query rules",
+    "catalog": null,
+    "userContext": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Get exact dataset references and cross-connection rules for account health and usage computation."
+    }
+   },
+   "result_chars": 5825,
+   "mcp_s": 6.03,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/DIM_ACCOUNT",
+    "/TELEMETRY_EVENTS"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT q.AccountName AS \"Account name\", q.SLA AS \"SLA level\", q.HealthStatus AS \"Health status\", q.HealthScore AS \"Health score\", q.SessionsCur90 AS \"Recent activity (sessions, 90d)\", q.SessionsPrev90 AS \"Prior activity (sessions, 90d)\", q.UsageTrend AS \"Usage trend\"\nFROM (\n  SELECT r.AccountName, r.SLA, r.HealthScore,\n    CASE WHEN r.HealthScore < 40 THEN 'CRITICAL' WHEN r.HealthScore < 60 THEN 'AT_RISK' WHEN r.HealthScore < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS HealthStatus,\n    r.SessionsCur90, r.SessionsPrev90,\n    CASE WHEN r.SessionsCur90 < 0.8 * r.SessionsPrev90 THEN 'DECLINING'\n         WHEN r.SessionsCur90 > 1.2 * r.SessionsPrev90 THEN 'GROWING'\n         ELSE 'STABLE' END AS UsageTrend\n  FROM (\n    SELECT a.Name AS AccountName, a.SLA__c AS SLA,\n      (100\n       + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END\n       - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n       - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n       - LEAST(COALESCE(t.UrgentOpenTickets, 0) * 5, 25)\n      ) AS HealthScore,\n      COALESCE(u.SessionsCur90, 0) AS SessionsCur90,\n      COALESCE(u.SessionsPrev90, 0) AS SessionsPrev90\n    FROM [CRM].[crm].[Account] a\n    JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n      SELECT ACCOUNT_SK,\n        SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS SessionsCur90,\n        SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS SessionsPrev90\n      FROM [Warehouse].[wh].[TELEMETRY_EVENTS]\n      WHERE EVENT_TIMESTAMP >= '2026-01-17'\n      GROUP BY ACCOUNT_SK\n    ) u ON d.ACCOUNT_SK = u.ACCOUNT_SK\n    LEFT JOIN (\n      SELECT u_company, COUNT(*) AS UrgentOpenTickets\n      FROM [ITSM].[itsm].[u_bm_incident]\n      WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n      GROUP BY u_company\n    ) t ON a.Name = t.u_company\n    WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL\n  ) r\n) q\nWHERE q.HealthStatus IN (@critical, @at_risk) AND q.UsageTrend = @declining\nORDER BY q.HealthScore ASC\nLIMIT 50",
+    "parameters": {
+     "@priority": "High",
+     "@critical": "CRITICAL",
+     "@at_risk": "AT_RISK",
+     "@declining": "DECLINING"
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@critical": "VARCHAR",
+     "@at_risk": "VARCHAR",
+     "@declining": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": null,
+     "reason": "Compute health scores/status and period-over-period usage for high-priority accounts; return poor-health accounts with materially declining sessions."
+    }
+   },
+   "result_chars": 2709,
+   "mcp_s": 5.9
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health status | Health score | Usage trend (recent vs. prior 90-day sessions) |\n|---|---|---|---:|---|\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 vs. 839 — DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 vs. 1,396 — DECLINING |\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 vs. 1,087 — DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 vs. 721 — DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 vs. 958 — DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 vs. 1,623 — DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 vs. 786 — DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 vs. 972 — DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 vs. 895 — DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 vs. 941 — DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 vs. 932 — DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 vs. 1,527 — DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 vs. 1,047 — DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 vs. 1,127 — DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 vs. 1,050 — DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 vs. 1,305 — DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 vs. 653 — DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 vs. 302 — DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 vs. 967 — DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 vs. 505 — DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 vs. 846 — DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 vs. 889 — DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 vs. 1,819 — DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 vs. 1,296 — DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 vs. 235 — DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 vs. 934 — DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1,194 vs. 1,906 — DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 vs. 541 — DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 vs. 1,364 — DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 vs. 1,040 — DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 vs. 1,345 — DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 vs. 439 — DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 vs. 600 — DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 vs. 492 — DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 vs. 736 — DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 vs. 832 — DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 vs. 495 — DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 vs. 804 — DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 vs. 739 — DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 vs. 1,659 — DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 vs. 1,674 — DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 vs. 418 — DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 vs. 562 — DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 vs. 982 — DECLINING |",
+ "error": null,
+ "error_class": null,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 44,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Luna",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 611,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.003106,
+ "price_per_mtok": {
+  "input": 0.1,
+  "cached": 0.01,
+  "output": 0.5
+ },
+ "price_verified_live": false
+}

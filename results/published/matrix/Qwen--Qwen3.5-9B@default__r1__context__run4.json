@@ -1,0 +1,168 @@
+{
+ "model": "Qwen/Qwen3.5-9B",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-03T18:10:47",
+ "uncached_input": 23648,
+ "cached_input": 81920,
+ "output": 74689,
+ "reasoning": 73202,
+ "raw_total": 180257,
+ "tool_calls": 8,
+ "turns": 9,
+ "hit_turn_cap": false,
+ "stop_reason": "length",
+ "model_time_s": 467.15,
+ "mcp_time_s": 22.99,
+ "wall_s": 490.14,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.5-9B",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts health score SLA tier product usage contract renewal support tickets"
+   },
+   "result_chars": 11871,
+   "mcp_s": 11.34,
+   "context_paths": [
+    "/Account health score rules",
+    "/Connect AI cross-connection query rules",
+    "/Account usage trend",
+    "/Account",
+    "/TELEMETRY_EVENTS"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name AS AccountName,\n    a.SLA__c AS SLA_Level,\n    health_score,\n    health_status,\n    urgent_ticket_count,\n    review_eligible,\n    eligibility_reason\nFROM (\n    SELECT \n        a.Name,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        COALESCE(d.MONTHLY_JOBS_L90, 0) AS monthly_jobs,\n        COALESCE(urgent_count, 0) AS urgent_ticket_count,\n        -- Health score calculation\n        100 +\n        CASE a.SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(urgent_count * 5, 25) AS health_score,\n        CASE \n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_count >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 OR \n                 a.AnnualContractValue__c >= 250000 OR \n                 urgent_count >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligible\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT u_company, COUNT(*) AS urgent_count\n        FROM ITSM.itsm.u_bm_incident\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n    ) u ON a.Name = u.u_company\n    WHERE a.CustomerPriority__c = 'High'\n) health_data\nORDER BY health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 539,
+   "mcp_s": 0.61
+  },
+  {
+   "turn": 4,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "CRM",
+    "schemaName": "crm",
+    "tableName": "Account"
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.07
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name AS AccountName,\n    a.SLA__c AS SLA_Level,\n    health_score,\n    health_status,\n    urgent_ticket_count,\n    review_eligible,\n    eligibility_reason\nFROM (\n    SELECT \n        a.Name,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        COALESCE(d.MONTHLY_JOBS_L90, 0) AS monthly_jobs,\n        COALESCE(urgent_count, 0) AS urgent_ticket_count,\n        -- Health score calculation\n        100 +\n        CASE a.SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(urgent_count * 5, 25) AS health_score,\n        CASE \n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_count >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 OR \n                 a.AnnualContractValue__c >= 250000 OR \n                 urgent_count >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligible\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT u_company, COUNT(*) AS urgent_count\n        FROM ITSM.itsm.u_bm_incident\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n    ) u ON a.Name = u.u_company\n    WHERE a.CustomerPriority__c = 'High'\n) health_data\nORDER BY health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 539,
+   "mcp_s": 0.58
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name AS AccountName,\n    a.SLA__c AS SLA_Level,\n    health_score,\n    health_status,\n    urgent_ticket_count,\n    review_eligible,\n    eligibility_reason\nFROM (\n    SELECT \n        a.Name,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        COALESCE(d.MONTHLY_JOBS_L90, 0) AS monthly_jobs,\n        COALESCE(urgent_count, 0) AS urgent_ticket_count,\n        -- Health score calculation\n        100 +\n        CASE a.SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(urgent_count * 5, 25) AS health_score,\n        CASE \n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_count >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 OR \n                 a.AnnualContractValue__c >= 250000 OR \n                 urgent_count >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligible\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT u_company, COUNT(*) AS urgent_count\n        FROM ITSM.itsm.u_bm_incident\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n    ) u ON a.Name = u.u_company\n    WHERE a.CustomerPriority__c = 'High'\n) health_data\nORDER BY health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 539,
+   "mcp_s": 1.37
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    AccountName,\n    SLA_Level,\n    health_score,\n    health_status,\n    urgent_ticket_count,\n    review_eligible,\n    eligibility_reason\nFROM (\n    SELECT \n        a.Name,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        COALESCE(d.MONTHLY_JOBS_L90, 0) AS monthly_jobs,\n        COALESCE(urgent_count, 0) AS urgent_ticket_count,\n        -- Health score calculation\n        100 +\n        CASE a.SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(urgent_count * 5, 25) AS health_score,\n        CASE \n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_count >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 OR \n                 a.AnnualContractValue__c >= 250000 OR \n                 urgent_count >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligible\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT u_company, COUNT(*) AS urgent_count\n        FROM ITSM.itsm.u_bm_incident\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n    ) u ON a.Name = u.u_company\n    WHERE a.CustomerPriority__c = 'High'\n) health_data\nORDER BY health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 539,
+   "mcp_s": 2.46
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    Name AS AccountName,\n    SLA__c AS SLA_Level,\n    health_score,\n    health_status,\n    urgent_ticket_count,\n    review_eligible,\n    eligibility_reason\nFROM (\n    SELECT \n        a.Name,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        COALESCE(d.MONTHLY_JOBS_L90, 0) AS monthly_jobs,\n        COALESCE(urgent_count, 0) AS urgent_ticket_count,\n        -- Health score calculation\n        100 +\n        CASE a.SLA__c\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n        END +\n        CASE \n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n            WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(urgent_count * 5, 25) AS health_score,\n        CASE \n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                CASE a.SLA__c\n                    WHEN 'Platinum' THEN 10\n                    WHEN 'Gold' THEN 5\n                    WHEN 'Silver' THEN 0\n                    WHEN 'Bronze' THEN -5\n                END +\n                CASE \n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) < 41 THEN -25\n                    WHEN COALESCE(d.MONTHLY_JOBS_L90, 0) BETWEEN 41 AND 150 THEN -10\n                    ELSE 0\n                END +\n                CASE \n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n                    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n                    ELSE 0\n                END +\n                LEAST(urgent_count * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n            WHEN urgent_count >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS eligibility_reason,\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 OR \n                 a.AnnualContractValue__c >= 250000 OR \n                 urgent_count >= 5 THEN 'ELIGIBLE'\n            ELSE 'NOT ELIGIBLE'\n        END AS review_eligible\n    FROM CRM.crm.Account a\n    LEFT JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT u_company, COUNT(*) AS urgent_count\n        FROM ITSM.itsm.u_bm_incident\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n    ) u ON a.Name = u.u_company\n    WHERE a.CustomerPriority__c = 'High'\n) health_data\nORDER BY health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 3856,
+   "mcp_s": 5.18
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 0,
+  "set_recall": 0.0,
+  "set_precision": 0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 0,
+  "set_tolerated_boundary": 0,
+  "boundary_score": 45,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "eligibility_accuracy": null,
+  "eligibility_flag_accuracy": null,
+  "eligibility_reason_accuracy": null,
+  "critical_checked": 0,
+  "row_count_ok": false,
+  "field_presence_ok": false,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": false
+ },
+ "label": "Qwen 3.5 9B (Together)",
+ "toolset": "read_context",
+ "effort": "default",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 581,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.036619,
+ "price_per_mtok": {
+  "input": 0.17,
+  "cached": 0.17,
+  "output": 0.25
+ },
+ "price_verified_live": true
+}

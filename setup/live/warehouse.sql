@@ -3,7 +3,7 @@
 --
 -- Leaves BENCHMARK_WH.WH_DATA untouched: the living benchmark reads and writes those tables, and a
 -- Part 2 run on rungs 1 to 3 can insert into any table it can reach. Part 2 gets its own copies.
--- WH_DATA matched the Neon tables row for row on 2026-11-05 (DIM_ACCOUNT 1,200, TELEMETRY_EVENTS
+-- WH_DATA matched the Neon tables row for row (DIM_ACCOUNT 1,200, TELEMETRY_EVENTS
 -- 21,003), so the copies carry the same data as the Neon run.
 --
 --   GOVERNANCE        DIM_ACCOUNT, TELEMETRY_EVENTS (copies), REVIEW_QUEUE (empty)

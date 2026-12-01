@@ -1,0 +1,188 @@
+{
+ "model": "mistral-large-2512",
+ "provider": "openai_compat",
+ "condition": "virtual_schema",
+ "run": 2,
+ "ts": "2026-11-03T19:37:27",
+ "uncached_input": 19396,
+ "cached_input": 40192,
+ "output": 4645,
+ "reasoning": 0,
+ "raw_total": 64233,
+ "tool_calls": 11,
+ "turns": 11,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 46.46,
+ "mcp_time_s": 11.19,
+ "wall_s": 57.65,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "mistral-large-2512",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 4,
+   "names": [
+    "business_data_queryData",
+    "business_data_get_instructions",
+    "business_data_get_tables",
+    "business_data_get_columns"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "business_data_get_instructions",
+   "args": {},
+   "result_chars": 3826,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 2,
+   "tool": "business_data_get_tables",
+   "args": {
+    "schemaName": "ROOT"
+   },
+   "result_chars": 689,
+   "mcp_s": 0.63
+  },
+  {
+   "turn": 3,
+   "tool": "business_data_get_columns",
+   "args": {
+    "schemaName": "ROOT",
+    "tableName": "DIM_ACCOUNT"
+   },
+   "result_chars": 1721,
+   "mcp_s": 1.23
+  },
+  {
+   "turn": 3,
+   "tool": "business_data_get_columns",
+   "args": {
+    "schemaName": "ROOT",
+    "tableName": "TELEMETRY_EVENTS"
+   },
+   "result_chars": 1980,
+   "mcp_s": 1.33
+  },
+  {
+   "turn": 4,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "SELECT \n    da.ACCOUNT_NAME AS \"Account Name\",\n    da.PLAN_CODE AS \"SLA Level\",\n    -- Assuming health status and score are derived from other columns or joined tables\n    -- If not available, we will need to adjust or omit these columns\n    CASE \n        WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n        WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n        ELSE 'HEALTHY'\n    END AS \"Health Status\",\n    -- Placeholder for health score; adjust logic as needed\n    100 - (da.MONTHLY_JOBS_L90 * 0.5) AS \"Health Score\",\n    \n    -- Calculate recent and prior period activity (e.g., last 30 days vs. prior 30 days)\n    COALESCE(SUM(CASE \n        WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n        THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"Recent Activity\",\n    \n    COALESCE(SUM(CASE \n        WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n        AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n        THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"Prior Activity\",\n    \n    -- Determine usage trend\n    CASE \n        WHEN COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) < \n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) * 0.9 THEN 'Declining'\n        \n        WHEN COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) > \n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) * 1.1 THEN 'Growing'\n        \n        ELSE 'Stable'\n    END AS \"Usage Trend\"\nFROM \n    [business-data].[ROOT].DIM_ACCOUNT da\nLEFT JOIN \n    [business-data].[ROOT].TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK\nWHERE \n    -- Filter for high-priority accounts (assuming PLAN_CODE indicates priority)\n    da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n    AND (\n        -- Filter for poor health (AT_RISK or CRITICAL)\n        da.MONTHLY_JOBS_L90 < 50\n    )\nGROUP BY \n    da.ACCOUNT_NAME, da.PLAN_CODE, da.MONTHLY_JOBS_L90\nHAVING \n    -- Ensure only accounts with declining usage are included\n    \"Usage Trend\" = 'Declining'\nORDER BY \n    \"Health Score\" ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 322,
+   "mcp_s": 0.69
+  },
+  {
+   "turn": 5,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "SELECT \n    da.ACCOUNT_NAME AS \"Account Name\",\n    da.PLAN_CODE AS \"SLA Level\",\n    CASE \n        WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n        WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n        ELSE 'HEALTHY'\n    END AS \"Health Status\",\n    100 - (da.MONTHLY_JOBS_L90 * 0.5) AS \"Health Score\",\n    \n    -- Recent activity (last 30 days)\n    COALESCE(SUM(CASE \n        WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n        THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"Recent Activity\",\n    \n    -- Prior activity (30 to 60 days ago)\n    COALESCE(SUM(CASE \n        WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n        AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n        THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"Prior Activity\",\n    \n    -- Usage trend\n    CASE \n        WHEN COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) < \n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) * 0.9 THEN 'Declining'\n        \n        WHEN COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) > \n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) * 1.1 THEN 'Growing'\n        \n        ELSE 'Stable'\n    END AS \"Usage Trend\"\nFROM \n    [business-data].[ROOT].DIM_ACCOUNT da\nLEFT JOIN \n    [business-data].[ROOT].TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK\nWHERE \n    da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n    AND da.MONTHLY_JOBS_L90 < 50\nGROUP BY \n    da.ACCOUNT_NAME, da.PLAN_CODE, da.MONTHLY_JOBS_L90, \"Health Status\", \"Health Score\"\nHAVING \n    \"Usage Trend\" = 'Declining'\nORDER BY \n    \"Health Score\" ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 320,
+   "mcp_s": 0.74
+  },
+  {
+   "turn": 6,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH AccountUsage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.ACCOUNT_NAME,\n        da.PLAN_CODE,\n        da.MONTHLY_JOBS_L90,\n        \n        -- Health Status\n        CASE \n            WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n            WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n            ELSE 'HEALTHY'\n        END AS \"Health Status\",\n        \n        -- Health Score\n        100 - (da.MONTHLY_JOBS_L90 * 0.5) AS \"Health Score\",\n        \n        -- Recent activity (last 30 days)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"Recent Activity\",\n        \n        -- Prior activity (30 to 60 days ago)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"Prior Activity\"\n    \n    FROM \n        [business-data].[ROOT].DIM_ACCOUNT da\n    LEFT JOIN \n        [business-data].[ROOT].TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK\n    WHERE \n        da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n        AND da.MONTHLY_JOBS_L90 < 50\n    GROUP BY \n        da.ACCOUNT_SK, da.ACCOUNT_NAME, da.PLAN_CODE, da.MONTHLY_JOBS_L90\n)\n\nSELECT \n    \"Account Name\",\n    \"SLA Level\",\n    \"Health Status\",\n    \"Health Score\",\n    \"Recent Activity\",\n    \"Prior Activity\",\n    \n    CASE \n        WHEN \"Recent Activity\" < \"Prior Activity\" * 0.9 THEN 'Declining'\n        WHEN \"Recent Activity\" > \"Prior Activity\" * 1.1 THEN 'Growing'\n        ELSE 'Stable'\n    END AS \"Usage Trend\"\n\nFROM \n    AccountUsage\nWHERE \n    \"Recent Activity\" < \"Prior Activity\" * 0.9\nORDER BY \n    \"Health Score\" ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 158,
+   "mcp_s": 0.69
+  },
+  {
+   "turn": 7,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH AccountUsage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.ACCOUNT_NAME,\n        da.PLAN_CODE,\n        da.MONTHLY_JOBS_L90,\n        \n        -- Health Status\n        CASE \n            WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n            WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n            ELSE 'HEALTHY'\n        END AS HealthStatus,\n        \n        -- Health Score\n        100 - (da.MONTHLY_JOBS_L90 * 0.5) AS HealthScore,\n        \n        -- Recent activity (last 30 days)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS RecentActivity,\n        \n        -- Prior activity (30 to 60 days ago)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS PriorActivity\n    \n    FROM \n        [business-data].[ROOT].DIM_ACCOUNT da\n    LEFT JOIN \n        [business-data].[ROOT].TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK\n    WHERE \n        da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n        AND da.MONTHLY_JOBS_L90 < 50\n    GROUP BY \n        da.ACCOUNT_SK, da.ACCOUNT_NAME, da.PLAN_CODE, da.MONTHLY_JOBS_L90\n)\n\nSELECT \n    ACCOUNT_NAME AS \"Account Name\",\n    PLAN_CODE AS \"SLA Level\",\n    HealthStatus AS \"Health Status\",\n    HealthScore AS \"Health Score\",\n    RecentActivity AS \"Recent Activity\",\n    PriorActivity AS \"Prior Activity\",\n    \n    CASE \n        WHEN RecentActivity < PriorActivity * 0.9 THEN 'Declining'\n        WHEN RecentActivity > PriorActivity * 1.1 THEN 'Growing'\n        ELSE 'Stable'\n    END AS \"Usage Trend\"\n\nFROM \n    AccountUsage\nWHERE \n    RecentActivity < PriorActivity * 0.9\nORDER BY \n    HealthScore ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 158,
+   "mcp_s": 0.67
+  },
+  {
+   "turn": 8,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH AccountUsage AS (\n    SELECT \n        da.ACCOUNT_SK,\n        da.ACCOUNT_NAME,\n        da.PLAN_CODE,\n        da.MONTHLY_JOBS_L90,\n        \n        -- Health Status\n        CASE \n            WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n            WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n            ELSE 'HEALTHY'\n        END AS \"HealthStatus\",\n        \n        -- Health Score\n        100 - (da.MONTHLY_JOBS_L90 * 0.5) AS \"HealthScore\",\n        \n        -- Recent activity (last 30 days)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"RecentActivity\",\n        \n        -- Prior activity (30 to 60 days ago)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS \"PriorActivity\"\n    \n    FROM \n        [business-data].[ROOT].DIM_ACCOUNT da\n    LEFT JOIN \n        [business-data].[ROOT].TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK\n    WHERE \n        da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n        AND da.MONTHLY_JOBS_L90 < 50\n    GROUP BY \n        da.ACCOUNT_SK, da.ACCOUNT_NAME, da.PLAN_CODE, da.MONTHLY_JOBS_L90\n)\n\nSELECT \n    \"ACCOUNT_NAME\" AS \"Account Name\",\n    \"PLAN_CODE\" AS \"SLA Level\",\n    \"HealthStatus\" AS \"Health Status\",\n    \"HealthScore\" AS \"Health Score\",\n    \"RecentActivity\" AS \"Recent Activity\",\n    \"PriorActivity\" AS \"Prior Activity\",\n    \n    CASE \n        WHEN \"RecentActivity\" < \"PriorActivity\" * 0.9 THEN 'Declining'\n        WHEN \"RecentActivity\" > \"PriorActivity\" * 1.1 THEN 'Growing'\n        ELSE 'Stable'\n    END AS \"Usage Trend\"\n\nFROM \n    AccountUsage\nWHERE \n    \"RecentActivity\" < \"PriorActivity\" * 0.9\nORDER BY \n    \"HealthScore\" ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 158,
+   "mcp_s": 0.69
+  },
+  {
+   "turn": 9,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH AccountUsage AS (\n    SELECT \n        da.ACCOUNT_NAME,\n        da.PLAN_CODE,\n        \n        -- Health Status\n        CASE \n            WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n            WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n            ELSE 'HEALTHY'\n        END AS HealthStatus,\n        \n        -- Health Score\n        100 - (da.MONTHLY_JOBS_L90 * 0.5) AS HealthScore,\n        \n        -- Recent activity (last 30 days)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS RecentActivity,\n        \n        -- Prior activity (30 to 60 days ago)\n        COALESCE(SUM(CASE \n            WHEN te.EVENT_TIMESTAMP >= DATEADD('DAY', -60, CURRENT_TIMESTAMP)\n            AND te.EVENT_TIMESTAMP < DATEADD('DAY', -30, CURRENT_TIMESTAMP)\n            THEN te.SESSION_COUNT ELSE 0 END), 0) AS PriorActivity\n    \n    FROM \n        [business-data].[ROOT].DIM_ACCOUNT da\n    LEFT JOIN \n        [business-data].[ROOT].TELEMETRY_EVENTS te ON da.ACCOUNT_SK = te.ACCOUNT_SK\n    WHERE \n        da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n        AND da.MONTHLY_JOBS_L90 < 50\n    GROUP BY \n        da.ACCOUNT_NAME, da.PLAN_CODE, da.MONTHLY_JOBS_L90\n)\n\nSELECT \n    ACCOUNT_NAME AS \"Account Name\",\n    PLAN_CODE AS \"SLA Level\",\n    HealthStatus AS \"Health Status\",\n    HealthScore AS \"Health Score\",\n    RecentActivity AS \"Recent Activity\",\n    PriorActivity AS \"Prior Activity\",\n    \n    CASE \n        WHEN RecentActivity < PriorActivity * 0.9 THEN 'Declining'\n        WHEN RecentActivity > PriorActivity * 1.1 THEN 'Growing'\n        ELSE 'Stable'\n    END AS \"Usage Trend\"\n\nFROM \n    AccountUsage\nWHERE \n    RecentActivity < PriorActivity * 0.9\nORDER BY \n    HealthScore ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 158,
+   "mcp_s": 0.68
+  },
+  {
+   "turn": 10,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "SELECT \n    da.ACCOUNT_NAME AS \"Account Name\",\n    da.PLAN_CODE AS \"SLA Level\",\n    da.MONTHLY_JOBS_L90 AS \"Monthly Jobs (L90)\",\n    \n    -- Health Status\n    CASE \n        WHEN da.MONTHLY_JOBS_L90 < 10 THEN 'CRITICAL'\n        WHEN da.MONTHLY_JOBS_L90 < 50 THEN 'AT_RISK'\n        ELSE 'HEALTHY'\n    END AS \"Health Status\",\n    \n    -- Health Score\n    100 - (da.MONTHLY_JOBS_L90 * 0.5) AS \"Health Score\"\n\nFROM \n    [business-data].[ROOT].DIM_ACCOUNT da\nWHERE \n    da.PLAN_CODE IN ('ENTERPRISE', 'PREMIUM')\n    AND da.MONTHLY_JOBS_L90 < 50\nORDER BY \n    \"Health Score\" ASC\nLIMIT 50;",
+    "parameters": {}
+   },
+   "result_chars": 1214,
+   "mcp_s": 3.47
+  }
+ ],
+ "final_answer": "It appears there are **no high-priority accounts (ENTERPRISE or PREMIUM) in poor health (AT_RISK or CRITICAL)** based on the current data.\n\nIf you'd like, I can:\n1. **Expand the criteria** (e.g., include lower-priority accounts or adjust health thresholds).\n2. **Check for declining usage trends** across all accounts, regardless of health status.\n3. **Review the data model** for additional health/usage metrics.",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 0,
+  "set_recall": 0.0,
+  "set_precision": 0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 0,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "trend_accuracy": 0,
+  "trend_labelled": 0,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": false,
+  "field_presence_ok": false,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": false
+ },
+ "label": "Mistral Large 3 (<HOST>)",
+ "toolset": null,
+ "effort": "default",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 631,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.036762,
+ "price_per_mtok": {
+  "input": 0.5,
+  "cached": 0.5,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

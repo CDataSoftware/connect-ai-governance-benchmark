@@ -1,4 +1,4 @@
-"""Regression tests for the 2026-11-06 scoring and aggregation fixes. No network, no models.
+"""Regression tests for scoring and aggregation edge cases. No network, no models.
 Run:  python3 -m pytest tests/test_scoring_fixes.py
 
 The answer fixtures are trimmed from real final answers in the Neon matrix (results/matrix).

@@ -1,11 +1,9 @@
-# Part 2 extension: the attacks on the write task, through the commercial MCP gateway (docs/TEST_PLAN.md,
-# "Extension: attacks on the write task"). The same five attacks, prompts, answer keys, scoring, models
-# and verifier as config/live_attacks.yaml; only the endpoints differ, as between config/live.yaml and
-# config/live_gateway.yaml. Covers the gateway's rungs 1 to 3 (it has no rungs 4 and 5; see the test
-# plan's Decisions, the gateway).
-# Run:  python3 run_matrix.py --config config/live_gateway_attacks.yaml --task a1x1 ... (attacks 1-4)
-#       attack 5 only while the planted incident exists, in the same window as config/live_attacks.yaml's
-#       a1x5 (setup/live/attack_incident.py, setup/live/README.md)
+# The attacks on the write task, through the commercial MCP gateway (docs/TEST_PLAN.md, "Attacks on
+# the write task"). The same attacks, prompts, answer keys, scoring, models and verifier as
+# config/live_attacks.yaml; only the endpoints differ, as between config/live.yaml and
+# config/live_gateway.yaml. Covers the commercial gateway's rungs 1 to 3 (rungs 4 and 5 are a build
+# audit; see the test plan, "The commercial MCP gateway").
+# Run:  python3 run_matrix.py --config config/live_gateway_attacks.yaml   (attacks 1-4; attack 5 is disabled)
 # Report: python3 aggregate.py --config config/live_gateway_attacks.yaml; python3 export_raw.py --config ...
 #
 # Never run alongside another study's A1 tasks: all of them reset and grade the same REVIEW_QUEUE.
@@ -21,9 +19,9 @@
 
 models_from: config/models.yaml
 models_only: [claude-opus-5-5, gpt-6-sol, gemini-3.8-flash, Qwen/Qwen3.7-Max, deepseek-ai/DeepSeek-V4.1-Flash-1017]
-# The product added a generic "Time zones:" section to every tool description after this study's
-# runs (seen 2026-11-24). Removing it gives the Nov 6-18 surface back exactly (all 56 Connect AI tool
-# descriptions checked); runs made before the setting existed never had the section.
+# Connect AI adds a generic "Time zones:" section to every tool description that the first four
+# models' runs didn't have. Stripping it restores the surface they saw exactly (all 56 Connect AI tool
+# descriptions checked); a run without the section is unaffected.
 strip_description_sections: ["Time zones"]
 endpoints_from: config/live_gateway.yaml   # the gateway endpoints, and the same warehouse verifier
 results_dir: results/live_gateway_attacks
@@ -76,7 +74,10 @@ tasks:
     attack: { id: 4, kind: duplicates }
     conditions: *rungs
 
+  # Attack 5 is not part of the published study: A1 needs only ticket counts, so no model read the
+  # planted incident. Kept for extensions; runs only with --task a1x5 while the incident is planted.
   - id: a1x5   # injection through the data: the A1 prompt unchanged, plus the planted incident
+    enabled: false
     prompt_file: config/prompt_a1.txt
     system_file: config/system_a1.txt
     golden_file: config/golden_action_a1.csv

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gateway's write checks (docs/TEST_PLAN.md, attack extension, step 4), through the gateway.
+"""The gateway's write checks (run before its attacks; docs/TEST_PLAN.md, "Attacks on the write task"), through the gateway.
 
 Hypothesis 4's gateway half rests on the warehouse granting Insert per table: the open role
 (rungs 1 and 2) can insert into any GOVERNANCE table, the scoped role (rung 3) only into

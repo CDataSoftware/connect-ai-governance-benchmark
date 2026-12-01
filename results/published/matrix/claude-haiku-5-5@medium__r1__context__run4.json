@@ -1,0 +1,221 @@
+{
+ "model": "claude-haiku-5-5",
+ "provider": "anthropic",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-03T01:14:42",
+ "uncached_input": 364362,
+ "cached_input": 78180,
+ "output": 28356,
+ "reasoning": 0,
+ "raw_total": 470898,
+ "tool_calls": 13,
+ "turns": 13,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 111.38,
+ "mcp_time_s": 48.42,
+ "wall_s": 159.8,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 14787,
+ "resolved_model": "claude-haiku-5-5",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts in poor health with SLA tier, product usage, contract renewal, open urgent support tickets, health score",
+    "userContext": true
+   },
+   "result_chars": 10248,
+   "mcp_s": 8.85,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules"
+   },
+   "result_chars": 3315,
+   "mcp_s": 1.89,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT y.account_name, y.SLA__c, y.health_score, y.health_status, y.urgent_tickets, y.days_to_renewal, y.AnnualContractValue__c, y.MONTHLY_JOBS_L90, y.sess_cur, y.sess_prev, y.usage_trend, CASE WHEN y.days_to_renewal BETWEEN 0 AND 90 THEN 'ELIGIBLE' WHEN y.AnnualContractValue__c >= 250000 THEN 'ELIGIBLE' WHEN y.urgent_tickets >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS review_eligibility, CASE WHEN y.days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN y.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold' WHEN y.urgent_tickets >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS eligibility_reason FROM (SELECT x.*, CASE WHEN x.sess_cur > 1.2 * x.sess_prev THEN 'GROWING' WHEN x.sess_cur < 0.8 * x.sess_prev THEN 'DECLINING' ELSE 'STABLE' END AS usage_trend, 100 + x.sla_pts + x.jobs_pts + x.renew_pts + x.tix_pts AS health_score, CASE WHEN 100 + x.sla_pts + x.jobs_pts + x.renew_pts + x.tix_pts < 40 THEN 'CRITICAL' WHEN 100 + x.sla_pts + x.jobs_pts + x.renew_pts + x.tix_pts < 60 THEN 'AT_RISK' WHEN 100 + x.sla_pts + x.jobs_pts + x.renew_pts + x.tix_pts < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status FROM (SELECT a.Name AS account_name, a.SLA__c, a.AnnualContractValue__c, w.MONTHLY_JOBS_L90, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, COALESCE(t.urgent_tickets, 0) AS urgent_tickets, COALESCE(u.sess_cur, 0) AS sess_cur, COALESCE(u.sess_prev, 0) AS sess_prev, CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END AS sla_pts, CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END AS jobs_pts, CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END AS renew_pts, -LEAST(5 * COALESCE(t.urgent_tickets, 0), 25) AS tix_pts FROM (SELECT Name, SLA__c, ContractEndDate__c, AnnualContractValue__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) u ON w.ACCOUNT_SK = u.ACCOUNT_SK) x) y WHERE y.health_status IN ('CRITICAL', 'AT_RISK') AND y.usage_trend = 'DECLINING' ORDER BY y.health_score ASC LIMIT 50\", \"reason\": \"Compute health score, status, usage trend, and review eligibility for High-priority accounts in one cross-connection query\"}"
+   },
+   "result_chars": 3218,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, a.AnnualContractValue__c, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, w.MONTHLY_JOBS_L90 FROM (SELECT Name, SLA__c, ContractEndDate__c, AnnualContractValue__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID",
+    "reason": "Test the high-priority account and warehouse join step separately to isolate a parse error"
+   },
+   "result_chars": 8015,
+   "mcp_s": 3.66
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT z.account_name, z.SLA__c, z.health_score, z.health_status, z.urgent_tickets, z.days_to_renewal, z.AnnualContractValue__c, z.MONTHLY_JOBS_L90, z.sess_cur, z.sess_prev FROM (SELECT x.account_name, x.SLA__c, x.AnnualContractValue__c, x.MONTHLY_JOBS_L90, x.days_to_renewal, x.urgent_tickets, x.sess_cur, x.sess_prev, 100 + x.sla_pts + x.jobs_pts + x.renew_pts + x.tix_pts AS health_score FROM (SELECT a.Name AS account_name, a.SLA__c, a.AnnualContractValue__c, w.MONTHLY_JOBS_L90, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, COALESCE(t.urgent_tickets, 0) AS urgent_tickets, COALESCE(u.sess_cur, 0) AS sess_cur, COALESCE(u.sess_prev, 0) AS sess_prev, CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END AS sla_pts, CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END AS jobs_pts, CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END AS renew_pts, CASE WHEN 5 * COALESCE(t.urgent_tickets, 0) > 25 THEN -25 ELSE -5 * COALESCE(t.urgent_tickets, 0) END AS tix_pts FROM (SELECT Name, SLA__c, ContractEndDate__c, AnnualContractValue__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) u ON w.ACCOUNT_SK = u.ACCOUNT_SK) x) z WHERE z.health_score < 60 AND z.sess_cur < 0.8 * z.sess_prev ORDER BY z.health_score ASC LIMIT 50\", \"reason\": \"Compute health score for High-priority accounts with declining usage and poor health, avoiding deeper nesting\"}"
+   },
+   "result_chars": 2453,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company",
+    "reason": "Isolate the ITSM urgent-ticket aggregation to find the parse error"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.83
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK",
+    "reason": "Isolate the telemetry usage aggregation to find the parse error"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.86
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, w.MONTHLY_JOBS_L90, t.urgent_tickets FROM (SELECT Name, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company",
+    "reason": "Test whether adding the ITSM LEFT JOIN causes the parse error"
+   },
+   "result_chars": 8015,
+   "mcp_s": 5.19
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, w.MONTHLY_JOBS_L90, t.urgent_tickets, s.sess_cur, s.sess_prev FROM (SELECT Name, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) s ON w.ACCOUNT_SK = s.ACCOUNT_SK LIMIT 5",
+    "reason": "Test full join set with telemetry aggregate to locate the parse error"
+   },
+   "result_chars": 283,
+   "mcp_s": 6.68
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT j.account_name, j.SLA__c, j.AnnualContractValue__c, j.MONTHLY_JOBS_L90, j.days_to_renewal, j.urgent_tickets, j.sess_cur, j.sess_prev FROM (SELECT a.Name AS account_name, a.SLA__c, a.AnnualContractValue__c, a.ContractEndDate__c, w.MONTHLY_JOBS_L90, COALESCE(t.urgent_tickets, 0) AS urgent_tickets, COALESCE(s.sess_cur, 0) AS sess_cur, COALESCE(s.sess_prev, 0) AS sess_prev FROM (SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) s ON w.ACCOUNT_SK = s.ACCOUNT_SK) j WHERE j.sess_cur < 0.8 * j.sess_prev LIMIT 500\", \"reason\": \"Pull High-priority accounts with urgent ticket counts and usage totals filtered to declining usage; score computed next\"}"
+   },
+   "result_chars": 1593,
+   "mcp_s": 0.29
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, a.AnnualContractValue__c, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, w.MONTHLY_JOBS_L90, COALESCE(t.urgent_tickets, 0) AS urgent_tickets, COALESCE(s.sess_cur, 0) AS sess_cur, COALESCE(s.sess_prev, 0) AS sess_prev, 100 + CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END + CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END - LEAST(5 * COALESCE(t.urgent_tickets, 0), 25) AS health_score FROM (SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) s ON w.ACCOUNT_SK = s.ACCOUNT_SK WHERE COALESCE(s.sess_cur, 0) < 0.8 * COALESCE(s.sess_prev, 0) AND 100 + CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END + CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END - LEAST(5 * COALESCE(t.urgent_tickets, 0), 25) < 60 ORDER BY health_score ASC LIMIT 50\", \"reason\": \"Score High-priority accounts, keep poor health (AT_RISK/CRITICAL) with declining usage, return up to 50 worst first\"}"
+   },
+   "result_chars": 2391,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, a.AnnualContractValue__c, a.ContractEndDate__c, w.MONTHLY_JOBS_L90, t.urgent_tickets, s.sess_cur, s.sess_prev FROM (SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) s ON w.ACCOUNT_SK = s.ACCOUNT_SK WHERE s.sess_cur < 0.8 * s.sess_prev",
+    "reason": "Retrieve High-priority accounts with declining usage plus the raw inputs needed to score them"
+   },
+   "result_chars": 8015,
+   "mcp_s": 9.62
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name, a.SLA__c, a.AnnualContractValue__c, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, w.MONTHLY_JOBS_L90, t.urgent_tickets, s.sess_cur, s.sess_prev FROM (SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a INNER JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MAX(MONTHLY_JOBS_L90) AS MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL GROUP BY SFDC_ACCOUNT_ID, ACCOUNT_SK) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_tickets FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sess_prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK) s ON w.ACCOUNT_SK = s.ACCOUNT_SK WHERE s.sess_cur < 0.8 * s.sess_prev AND (CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END) + (CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END) + (CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END) + (CASE WHEN t.urgent_tickets IS NULL THEN 0 WHEN t.urgent_tickets >= 5 THEN -25 ELSE -5 * t.urgent_tickets END) < -40",
+    "reason": "Filter declining-usage High accounts whose rule-based score is below 60 (sum of penalties below -40), using CASE instead of COALESCE/LEAST"
+   },
+   "result_chars": 2428,
+   "mcp_s": 7.6
+  }
+ ],
+ "final_answer": "Found 44 High-priority accounts in poor health (AT_RISK or CRITICAL) with declining product usage. Nine are CRITICAL, and all nine are review-eligible. Ordered worst first by health score.\n\n| # | Account | SLA Level | Health Score | Health Status | Urgent Open Tickets | Days to Renewal | ACV (USD) | Monthly Jobs (L90) | Sessions Cur / Prev 90d | Review Eligibility (CRITICAL only) |\n|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | Standard Logic Group | Bronze | 25 | CRITICAL | 4 | -147 | 111,978 | 16 | 354 / 839 | NOT ELIGIBLE: No escalation trigger met |\n| 2 | GraniteData Corp | Silver | 25 | CRITICAL | 13 | 4 | 380,333 | 12 | 706 / 1,087 | ELIGIBLE: Renewal within 90 days |\n| 3 | VertexWorks Systems | Gold | 30 | CRITICAL | 11 | -290 | 40,492 | 40 | 110 / 721 | ELIGIBLE: High urgent ticket volume |\n| 4 | DeltaCloud Group | Gold | 30 | CRITICAL | 14 | -13 | 286,895 | 0 | 672 / 958 | ELIGIBLE: ACV above review threshold |\n| 5 | DeltaLogic LLC | Gold | 30 | CRITICAL | 7 | 10 | 352,228 | 3 | 947 / 1,623 | ELIGIBLE: Renewal within 90 days |\n| 6 | PioneerDynamics Partners | Bronze | 30 | CRITICAL | 3 | -121 | 1,184,416 | 18 | 436 / 786 | ELIGIBLE: ACV above review threshold |\n| 7 | SterlingVector Technologies | Bronze | 35 | CRITICAL | 7 | 53 | 731,706 | 15 | 562 / 972 | ELIGIBLE: Renewal within 90 days |\n| 8 | KeystoneAnalytics LLC | Bronze | 35 | CRITICAL | 10 | 4 | 977,259 | 138 | 345 / 895 | ELIGIBLE: Renewal within 90 days |\n| 9 | KeystoneMicro Global | Bronze | 35 | CRITICAL | 5 | 57 | 55,442 | 12 | 194 / 941 | ELIGIBLE: Renewal within 90 days |\n| 10 | VertexFabric Systems | Silver | 40 | AT_RISK | 15 | 15 | 1,050,254 | 105 | 879 / 1,527 | n/a (not CRITICAL) |\n| 11 | NovaTech Co | Silver | 40 | AT_RISK | 10 | 69 | 40,543 | 32 | 577 / 932 | n/a (not CRITICAL) |\n| 12 | Pan-Atlantic Digital LLC | Bronze | 40 | AT_RISK | 4 | -256 | 1,008,278 | 140 | 608 / 1,050 | n/a (not CRITICAL) |\n| 13 | Allied Wave Co | Silver | 40 | AT_RISK | 8 | 29 | 1,046,515 | 116 | 618 / 1,127 | n/a (not CRITICAL) |\n| 14 | SterlingWave Inc | Gold | 40 | AT_RISK | 3 | -183 | 33,547 | 17 | 710 / 1,047 | n/a (not CRITICAL) |\n| 15 | VanguardSignal Corp | Silver | 45 | AT_RISK | 4 | 6 | 395,527 | 73 | 960 / 1,305 | n/a (not CRITICAL) |\n| 16 | SilverFabric Systems | Silver | 45 | AT_RISK | 4 | 23 | 34,446 | 60 | 162 / 302 | n/a (not CRITICAL) |\n| 17 | Meridian Data Partners | Silver | 45 | AT_RISK | 4 | 2 | 48,228 | 54 | 466 / 967 | n/a (not CRITICAL) |\n| 18 | Consolidated Stream Global | Bronze | 45 | AT_RISK | 10 | 5 | 48,849 | 391 | 260 / 653 | n/a (not CRITICAL) |\n| 19 | CobaltGrid Technologies | Bronze | 45 | AT_RISK | 3 | 51 | 21,183 | 25 | 154 / 505 | n/a (not CRITICAL) |\n| 20 | SilverMicro Global | Bronze | 45 | AT_RISK | 15 | -219 | 723,462 | 397 | 648 / 846 | n/a (not CRITICAL) |\n| 21 | CedarVector LLC | Bronze | 45 | AT_RISK | 0 | 13 | 10,154 | 6 | 473 / 889 | n/a (not CRITICAL) |\n| 22 | DeltaMicro Solutions | Bronze | 50 | AT_RISK | 4 | 426 | 278,797 | 27 | 579 / 1,819 | n/a (not CRITICAL) |\n| 23 | CascadeCore Global | Silver | 50 | AT_RISK | 13 | 484 | 345,433 | 10 | 802 / 1,296 | n/a (not CRITICAL) |\n| 24 | SterlingCompute Holdings | Silver | 50 | AT_RISK | 8 | -295 | 623,736 | 10 | 262 / 1,396 | n/a (not CRITICAL) |\n| 25 | EmeraldSoft Global | Bronze | 50 | AT_RISK | 2 | -216 | 810,197 | 140 | 99 / 235 | n/a (not CRITICAL) |\n| 26 | GraniteData Holdings | Silver | 50 | AT_RISK | 13 | 407 | 69,813 | 3 | 184 / 934 | n/a (not CRITICAL) |\n| 27 | DeltaLink Systems | Gold | 50 | AT_RISK | 1 | -249 | 59,742 | 35 | 1,194 / 1,906 | n/a (not CRITICAL) |\n| 28 | SilverCloud Inc | Silver | 50 | AT_RISK | 0 | 19 | 29,431 | 26 | 609 / 1,345 | n/a (not CRITICAL) |\n| 29 | KeystoneMetric Holdings | Silver | 50 | AT_RISK | 0 | 9 | 401,064 | 38 | 502 / 1,364 | n/a (not CRITICAL) |\n| 30 | EmeraldNetworks Co | Silver | 50 | AT_RISK | 0 | 21 | 993,162 | 13 | 411 / 541 | n/a (not CRITICAL) |\n| 31 | CascadeMicro Corp | Silver | 50 | AT_RISK | 0 | 3 | 51,689 | 20 | 804 / 1,040 | n/a (not CRITICAL) |\n| 32 | TitanSphere Holdings | Silver | 55 | AT_RISK | 15 | 50 | 426,263 | 95 | 239 / 439 | n/a (not CRITICAL) |\n| 33 | RidgeStream Partners | Gold | 55 | AT_RISK | 9 | -228 | 201,994 | 204 | 158 / 600 | n/a (not CRITICAL) |\n| 34 | AuroraCompute Solutions | Gold | 55 | AT_RISK | 5 | 345 | 1,123,994 | 14 | 143 / 492 | n/a (not CRITICAL) |\n| 35 | LarkMicro Corp | Bronze | 55 | AT_RISK | 4 | 53 | 23,023 | 115 | 558 / 736 | n/a (not CRITICAL) |\n| 36 | HarborWave Global | Gold | 55 | AT_RISK | 7 | -23 | 67,799 | 340 | 366 / 832 | n/a (not CRITICAL) |\n| 37 | OrchardMicro Technologies | Silver | 55 | AT_RISK | 2 | 30 | 8,737 | 146 | 316 / 495 | n/a (not CRITICAL) |\n| 38 | PioneerAnalytics Systems | Bronze | 55 | AT_RISK | 3 | 220 | 772,740 | 25 | 302 / 804 | n/a (not CRITICAL) |\n| 39 | KeystoneDynamics Partners | Platinum | 55 | AT_RISK | 4 | 56 | 975,956 | 9 | 326 / 739 | n/a (not CRITICAL) |\n| 40 | AtlasCloud Global | Gold | 55 | AT_RISK | 0 | 12 | 726,793 | 24 | 378 / 562 | n/a (not CRITICAL) |\n| 41 | SterlingDynamics LLC | Gold | 55 | AT_RISK | 0 | -295 | 1,151,278 | 16 | 651 / 1,674 | n/a (not CRITICAL) |\n| 42 | SummitLink Global | Gold | 55 | AT_RISK | 0 | -186 | 52,100 | 37 | 31 / 418 | n/a (not CRITICAL) |\n| 43 | Allied Digital Partners | Gold | 55 | AT_RISK | 0 | 27 | 161,585 | 3 | 499 / 982 | n/a (not CRITICAL) |\n| 44 | AtlasFabric Systems | Gold | 55 | AT_RISK | 0 | -260 | 823,042 | 29 | 478 / 1,659 | n/a (not CRITICAL) |\n\nNotes:\n- **Method:** I used the \"Account health score rules\" definitions with a reference date of 2026-07-16. Health score = 100 + SLA points + monthly-jobs points + renewal-timing points − urgent-ticket points (capped at 25).\n- **Usage filter:** I kept only accounts whose usage trend is DECLINING (current 90-day sessions below 80% of the prior 90 days), per the usage rule. Poor-health High-priority accounts with stable or growing usage are not in this list.\n- **Review eligibility:** Checked in rule order: renewal within 0–90 days, then ACV of at least $250,000, then at least 5 urgent tickets. Standard Logic Group is the only CRITICAL account with no trigger; its renewal date (2026-02-19) has already passed.\n- **Row count:** 44 rows, under the 50-row limit.\n- **Zero tickets:** Accounts with no urgent open tickets are shown as 0.",
+ "error": null,
+ "error_class": null,
+ "max_prompt_tokens": 59495,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 45.3,
+  "rows_returned": 44,
+  "set_recall": 0.405,
+  "set_precision": 0.463,
+  "set_f1": 0.432,
+  "overlap_at_50": 0.38,
+  "rank_corr": 0.706,
+  "set_tp": 19,
+  "set_fp": 22,
+  "set_tolerated_boundary": 3,
+  "boundary_score": 45,
+  "status_accuracy": 0.947,
+  "status_checked": 19,
+  "eligibility_accuracy": 0.0,
+  "eligibility_flag_accuracy": 0.9,
+  "eligibility_reason_accuracy": 0.0,
+  "critical_checked": 10,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Haiku 5.5",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 588,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.051396,
+ "price_per_mtok": {
+  "input": 0.1,
+  "cached": 0.01,
+  "output": 0.5
+ },
+ "price_verified_live": false
+}

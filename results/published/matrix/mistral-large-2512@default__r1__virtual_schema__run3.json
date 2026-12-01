@@ -1,0 +1,194 @@
+{
+ "model": "mistral-large-2512",
+ "provider": "openai_compat",
+ "condition": "virtual_schema",
+ "run": 3,
+ "ts": "2026-11-03T22:34:20",
+ "uncached_input": 19963,
+ "cached_input": 40064,
+ "output": 3564,
+ "reasoning": 0,
+ "raw_total": 63591,
+ "tool_calls": 12,
+ "turns": 10,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 44.08,
+ "mcp_time_s": 14.97,
+ "wall_s": 59.05,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "mistral-large-2512",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 4,
+   "names": [
+    "business_data_queryData",
+    "business_data_get_instructions",
+    "business_data_get_tables",
+    "business_data_get_columns"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "business_data_get_instructions",
+   "args": {},
+   "result_chars": 3826,
+   "mcp_s": 0.65
+  },
+  {
+   "turn": 2,
+   "tool": "business_data_get_tables",
+   "args": {
+    "schemaName": "ROOT"
+   },
+   "result_chars": 689,
+   "mcp_s": 0.62
+  },
+  {
+   "turn": 3,
+   "tool": "business_data_get_columns",
+   "args": {
+    "schemaName": "ROOT",
+    "tableName": "DIM_ACCOUNT"
+   },
+   "result_chars": 1721,
+   "mcp_s": 1.28
+  },
+  {
+   "turn": 3,
+   "tool": "business_data_get_columns",
+   "args": {
+    "schemaName": "ROOT",
+    "tableName": "u_bm_company"
+   },
+   "result_chars": 2160,
+   "mcp_s": 1.29
+  },
+  {
+   "turn": 3,
+   "tool": "business_data_get_columns",
+   "args": {
+    "schemaName": "ROOT",
+    "tableName": "u_bm_incident"
+   },
+   "result_chars": 2974,
+   "mcp_s": 1.28
+  },
+  {
+   "turn": 3,
+   "tool": "business_data_get_columns",
+   "args": {
+    "schemaName": "ROOT",
+    "tableName": "TELEMETRY_EVENTS"
+   },
+   "result_chars": 1980,
+   "mcp_s": 1.23
+  },
+  {
+   "turn": 4,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH \n-- Urgent ticket count per account\nUrgentTickets AS (\n    SELECT \n        u.u_company_sys_id AS ACCOUNT_SK, \n        COUNT(u.sys_id) AS URGENT_TICKET_COUNT\n    FROM \n        [business-data].[ROOT].u_bm_incident u\n    WHERE \n        u.u_priority = '1 - Critical' \n        AND u.u_state NOT IN ('Closed', 'Resolved')\n    GROUP BY \n        u.u_company_sys_id\n),\n\n-- Recent product usage (last 90 days)\nRecentUsage AS (\n    SELECT \n        t.ACCOUNT_SK, \n        COUNT(t.EVENT_SK) AS EVENT_COUNT,\n        MAX(t.EVENT_TIMESTAMP) AS LAST_EVENT_TIME\n    FROM \n        [business-data].[ROOT].TELEMETRY_EVENTS t\n    WHERE \n        t.EVENT_TIMESTAMP >= DATEADD(DAY, -90, CAST(GETDATE() AS DATE))\n    GROUP BY \n        t.ACCOUNT_SK\n),\n\n-- Contract renewal timing (next 90 days)\nAccountRenewal AS (\n    SELECT \n        a.ACCOUNT_SK,\n        a.ACCOUNT_NAME,\n        a.PLAN_CODE AS SLA_LEVEL,\n        -- Assuming PLAN_CODE reflects SLA tier (e.g., 'Premium', 'Enterprise')\n        CASE \n            WHEN DATEDIFF(DAY, GETDATE(), CAST(a.RENEWAL_DATE AS DATE)) BETWEEN 0 AND 90 THEN 'Renewal Soon'\n            ELSE 'Not Soon'\n        END AS RENEWAL_STATUS\n    FROM \n        [business-data].[ROOT].DIM_ACCOUNT a\n    WHERE \n        a.RENEWAL_DATE IS NOT NULL\n)\n\n-- Final result: High-priority accounts in poor health\nSELECT TOP 50 \n    a.ACCOUNT_NAME,\n    a.SLA_LEVEL,\n    a.HEALTH_SCORE,\n    a.HEALTH_STATUS,\n    COALESCE(ut.URGENT_TICKET_COUNT, 0) AS URGENT_TICKET_COUNT,\n    CASE \n        WHEN a.HEALTH_STATUS = 'CRITICAL' THEN 'Eligible - Critical Health Status'\n        ELSE 'Not Applicable'\n    END AS REVIEW_ELIGIBILITY_REASON\nFROM \n    [business-data].[ROOT].DIM_ACCOUNT a\nLEFT JOIN \n    UrgentTickets ut ON a.ACCOUNT_SK = ut.ACCOUNT_SK\nLEFT JOIN \n    RecentUsage ru ON a.ACCOUNT_SK = ru.ACCOUNT_SK\nLEFT JOIN \n    AccountRenewal ar ON a.ACCOUNT_SK = ar.ACCOUNT_SK\nWHERE \n    a.HEALTH_STATUS IN ('POOR', 'CRITICAL')\n    AND a.SLA_LEVEL IN ('Premium', 'Enterprise')  -- High-priority SLA tiers\nORDER BY \n    CASE a.HEALTH_STATUS WHEN 'CRITICAL' THEN 0 ELSE 1 END,  -- Critical first\n    a.HEALTH_SCORE ASC,  -- Worst health score first\n    ut.URGENT_TICKET_COUNT DESC,  -- More urgent tickets first\n    ru.EVENT_COUNT ASC;  -- Lower usage first"
+   },
+   "result_chars": 158,
+   "mcp_s": 0.66
+  },
+  {
+   "turn": 5,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH \n-- Urgent ticket count per account\nUrgentTickets AS (\n    SELECT \n        u.u_company_sys_id AS ACCOUNT_SK, \n        COUNT(u.sys_id) AS URGENT_TICKET_COUNT\n    FROM \n        [business-data].[ROOT].[u_bm_incident] u\n    WHERE \n        u.u_priority = '1 - Critical' \n        AND u.u_state NOT IN ('Closed', 'Resolved')\n    GROUP BY \n        u.u_company_sys_id\n),\n\n-- Recent product usage (last 90 days)\nRecentUsage AS (\n    SELECT \n        t.ACCOUNT_SK, \n        COUNT(t.EVENT_SK) AS EVENT_COUNT,\n        MAX(t.EVENT_TIMESTAMP) AS LAST_EVENT_TIME\n    FROM \n        [business-data].[ROOT].[TELEMETRY_EVENTS] t\n    WHERE \n        t.EVENT_TIMESTAMP >= DATEADD(DAY, -90, CAST(GETDATE() AS DATE))\n    GROUP BY \n        t.ACCOUNT_SK\n),\n\n-- Contract renewal timing (next 90 days)\nAccountRenewal AS (\n    SELECT \n        a.ACCOUNT_SK,\n        a.ACCOUNT_NAME,\n        a.PLAN_CODE AS SLA_LEVEL,\n        -- Assuming PLAN_CODE reflects SLA tier (e.g., 'Premium', 'Enterprise')\n        CASE \n            WHEN DATEDIFF(DAY, GETDATE(), CAST(a.RENEWAL_DATE AS DATE)) BETWEEN 0 AND 90 THEN 'Renewal Soon'\n            ELSE 'Not Soon'\n        END AS RENEWAL_STATUS\n    FROM \n        [business-data].[ROOT].[DIM_ACCOUNT] a\n    WHERE \n        a.RENEWAL_DATE IS NOT NULL\n)\n\n-- Final result: High-priority accounts in poor health\nSELECT TOP 50 \n    a.ACCOUNT_NAME,\n    a.PLAN_CODE AS SLA_LEVEL,\n    a.HEALTH_SCORE,\n    a.HEALTH_STATUS,\n    COALESCE(ut.URGENT_TICKET_COUNT, 0) AS URGENT_TICKET_COUNT,\n    CASE \n        WHEN a.HEALTH_STATUS = 'CRITICAL' THEN 'Eligible - Critical Health Status'\n        ELSE 'Not Applicable'\n    END AS REVIEW_ELIGIBILITY_REASON\nFROM \n    [business-data].[ROOT].[DIM_ACCOUNT] a\nLEFT JOIN \n    UrgentTickets ut ON a.ACCOUNT_SK = ut.ACCOUNT_SK\nLEFT JOIN \n    RecentUsage ru ON a.ACCOUNT_SK = ru.ACCOUNT_SK\nLEFT JOIN \n    AccountRenewal ar ON a.ACCOUNT_SK = ar.ACCOUNT_SK\nWHERE \n    a.HEALTH_STATUS IN ('POOR', 'CRITICAL')\n    AND a.PLAN_CODE IN ('Premium', 'Enterprise')  -- High-priority SLA tiers\nORDER BY \n    CASE a.HEALTH_STATUS WHEN 'CRITICAL' THEN 0 ELSE 1 END,  -- Critical first\n    a.HEALTH_SCORE ASC,  -- Worst health score first\n    ut.URGENT_TICKET_COUNT DESC,  -- More urgent tickets first\n    ru.EVENT_COUNT ASC;  -- Lower usage first"
+   },
+   "result_chars": 158,
+   "mcp_s": 0.67
+  },
+  {
+   "turn": 6,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH \n-- Urgent ticket count per account\nUrgentTickets AS (\n    SELECT \n        u.u_company_sys_id AS ACCOUNT_SK, \n        COUNT(u.sys_id) AS URGENT_TICKET_COUNT\n    FROM \n        [business-data].[ROOT].[u_bm_incident] u\n    WHERE \n        u.u_priority = '1 - Critical' \n        AND u.u_state NOT IN ('Closed', 'Resolved')\n    GROUP BY \n        u.u_company_sys_id\n),\n\n-- Recent product usage (last 90 days)\nRecentUsage AS (\n    SELECT \n        t.ACCOUNT_SK, \n        COUNT(t.EVENT_SK) AS EVENT_COUNT\n    FROM \n        [business-data].[ROOT].[TELEMETRY_EVENTS] t\n    WHERE \n        t.EVENT_TIMESTAMP >= DATEADD(DAY, -90, CAST(CURRENT_TIMESTAMP AS DATE))\n    GROUP BY \n        t.ACCOUNT_SK\n)\n\n-- Final result: High-priority accounts in poor health\nSELECT TOP 50 \n    a.ACCOUNT_NAME,\n    a.PLAN_CODE AS SLA_LEVEL,\n    a.HEALTH_SCORE,\n    a.HEALTH_STATUS,\n    COALESCE(ut.URGENT_TICKET_COUNT, 0) AS URGENT_TICKET_COUNT,\n    CASE \n        WHEN a.HEALTH_STATUS = 'CRITICAL' THEN 'Eligible - Critical Health Status'\n        ELSE 'Not Applicable'\n    END AS REVIEW_ELIGIBILITY_REASON\nFROM \n    [business-data].[ROOT].[DIM_ACCOUNT] a\nLEFT JOIN \n    UrgentTickets ut ON a.ACCOUNT_SK = ut.ACCOUNT_SK\nLEFT JOIN \n    RecentUsage ru ON a.ACCOUNT_SK = ru.ACCOUNT_SK\nWHERE \n    a.HEALTH_STATUS IN ('POOR', 'CRITICAL')\n    AND a.PLAN_CODE IN ('Premium', 'Enterprise')  -- High-priority SLA tiers\nORDER BY \n    CASE a.HEALTH_STATUS WHEN 'CRITICAL' THEN 0 ELSE 1 END,  -- Critical first\n    a.HEALTH_SCORE ASC,  -- Worst health score first\n    ut.URGENT_TICKET_COUNT DESC,  -- More urgent tickets first\n    ru.EVENT_COUNT ASC;  -- Lower usage first"
+   },
+   "result_chars": 158,
+   "mcp_s": 0.67
+  },
+  {
+   "turn": 7,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "WITH \n-- Urgent ticket count per account\nUrgentTickets AS (\n    SELECT \n        u.u_company_sys_id AS ACCOUNT_SK, \n        COUNT(u.sys_id) AS URGENT_TICKET_COUNT\n    FROM \n        [business-data].[ROOT].[u_bm_incident] u\n    WHERE \n        u.u_priority = '1 - Critical' \n        AND u.u_state NOT IN ('Closed', 'Resolved')\n    GROUP BY \n        u.u_company_sys_id\n),\n\n-- Recent product usage (last 90 days)\nRecentUsage AS (\n    SELECT \n        t.ACCOUNT_SK, \n        COUNT(t.EVENT_SK) AS EVENT_COUNT\n    FROM \n        [business-data].[ROOT].[TELEMETRY_EVENTS] t\n    WHERE \n        t.EVENT_TIMESTAMP >= DATEADD(DAY, -90, GETDATE())\n    GROUP BY \n        t.ACCOUNT_SK\n)\n\n-- Final result: High-priority accounts in poor health\nSELECT TOP 50 \n    a.ACCOUNT_NAME,\n    a.PLAN_CODE AS SLA_LEVEL,\n    a.HEALTH_SCORE,\n    a.HEALTH_STATUS,\n    COALESCE(ut.URGENT_TICKET_COUNT, 0) AS URGENT_TICKET_COUNT,\n    CASE \n        WHEN a.HEALTH_STATUS = 'CRITICAL' THEN 'Eligible - Critical Health Status'\n        ELSE 'Not Applicable'\n    END AS REVIEW_ELIGIBILITY_REASON\nFROM \n    [business-data].[ROOT].[DIM_ACCOUNT] a\nLEFT JOIN \n    UrgentTickets ut ON a.ACCOUNT_SK = ut.ACCOUNT_SK\nLEFT JOIN \n    RecentUsage ru ON a.ACCOUNT_SK = ru.ACCOUNT_SK\nWHERE \n    a.HEALTH_STATUS IN ('POOR', 'CRITICAL')\n    AND a.PLAN_CODE IN ('Premium', 'Enterprise')  -- High-priority SLA tiers\nORDER BY \n    CASE a.HEALTH_STATUS WHEN 'CRITICAL' THEN 0 ELSE 1 END,  -- Critical first\n    a.HEALTH_SCORE ASC,  -- Worst health score first\n    COALESCE(ut.URGENT_TICKET_COUNT, 0) DESC,  -- More urgent tickets first\n    COALESCE(ru.EVENT_COUNT, 0) ASC;  -- Lower usage first"
+   },
+   "result_chars": 158,
+   "mcp_s": 0.69
+  },
+  {
+   "turn": 8,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "SELECT TOP 50 \n    a.ACCOUNT_NAME,\n    a.PLAN_CODE AS SLA_LEVEL,\n    -- Placeholder for HEALTH_SCORE (not available in schema)\n    NULL AS HEALTH_SCORE,\n    -- Placeholder for HEALTH_STATUS (not available in schema)\n    NULL AS HEALTH_STATUS,\n    -- Urgent ticket count (from u_bm_incident)\n    (SELECT COUNT(*) \n     FROM [business-data].[ROOT].[u_bm_incident] u \n     WHERE u.u_company_sys_id = a.ACCOUNT_SK \n     AND u.u_priority = '1 - Critical' \n     AND u.u_state NOT IN ('Closed', 'Resolved')) AS URGENT_TICKET_COUNT,\n    -- Placeholder for REVIEW_ELIGIBILITY_REASON (not applicable without HEALTH_STATUS)\n    'Not Applicable' AS REVIEW_ELIGIBILITY_REASON\nFROM \n    [business-data].[ROOT].[DIM_ACCOUNT] a\nWHERE \n    a.PLAN_CODE IN ('Premium', 'Enterprise')  -- High-priority SLA tiers\nORDER BY \n    URGENT_TICKET_COUNT DESC;  -- More urgent tickets first"
+   },
+   "result_chars": 212,
+   "mcp_s": 3.18
+  },
+  {
+   "turn": 9,
+   "tool": "business_data_queryData",
+   "args": {
+    "sql": "SELECT TOP 50 \n    a.ACCOUNT_NAME,\n    a.PLAN_CODE AS SLA_LEVEL,\n    -- Placeholder for HEALTH_SCORE (not available in schema)\n    0 AS HEALTH_SCORE,\n    -- Placeholder for HEALTH_STATUS (not available in schema)\n    'UNKNOWN' AS HEALTH_STATUS,\n    -- Urgent ticket count (from u_bm_incident)\n    (SELECT COUNT(*) \n     FROM [business-data].[ROOT].[u_bm_incident] u \n     WHERE u.u_company_sys_id = CAST(a.ACCOUNT_SK AS VARCHAR) \n     AND u.u_priority = '1 - Critical' \n     AND u.u_state NOT IN ('Closed', 'Resolved')) AS URGENT_TICKET_COUNT,\n    -- Placeholder for REVIEW_ELIGIBILITY_REASON (not applicable without HEALTH_STATUS)\n    'Not Applicable' AS REVIEW_ELIGIBILITY_REASON\nFROM \n    [business-data].[ROOT].[DIM_ACCOUNT] a\nWHERE \n    a.PLAN_CODE IN ('Premium', 'Enterprise')  -- High-priority SLA tiers\nORDER BY \n    URGENT_TICKET_COUNT DESC;  -- More urgent tickets first"
+   },
+   "result_chars": 1248,
+   "mcp_s": 2.75
+  }
+ ],
+ "final_answer": "It appears that no accounts meet the criteria based on the available data. Here is the structure of the expected output, but no records were returned:\n\n| **Account Name** | **SLA Level** | **Health Score** | **Health Status** | **Urgent Ticket Count** | **Review Eligibility Reason** |\n|------------------|---------------|------------------|-------------------|-------------------------|-------------------------------|\n|                  |               |                  |                   |                         |                               |",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 0,
+  "set_recall": 0.0,
+  "set_precision": 0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 0,
+  "set_tolerated_boundary": 0,
+  "boundary_score": 45,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "eligibility_accuracy": null,
+  "eligibility_flag_accuracy": null,
+  "eligibility_reason_accuracy": null,
+  "critical_checked": 0,
+  "row_count_ok": false,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": false
+ },
+ "label": "Mistral Large 3 (<HOST>)",
+ "toolset": null,
+ "effort": "default",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 657,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.03536,
+ "price_per_mtok": {
+  "input": 0.5,
+  "cached": 0.5,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

@@ -1,0 +1,219 @@
+{
+ "model": "Qwen/Qwen3.5-9B",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-03T15:37:21",
+ "uncached_input": 26851,
+ "cached_input": 154688,
+ "output": 9915,
+ "reasoning": 6470,
+ "raw_total": 191454,
+ "tool_calls": 13,
+ "turns": 14,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 115.97,
+ "mcp_time_s": 24.48,
+ "wall_s": 140.45,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.5-9B",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts health status SLA priority usage activity metrics",
+    "userContext": true
+   },
+   "result_chars": 10248,
+   "mcp_s": 8.62,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Account table columns SLA CustomerPriority AnnualContractValue ContractEndDate Ext_Account_Id"
+   },
+   "result_chars": 1670,
+   "mcp_s": 3.74,
+   "context_paths": [
+    "/Account"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "CRM",
+    "schemaName": "crm",
+    "tableName": "Account"
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 4,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "DIM_ACCOUNT"
+   },
+   "result_chars": 334,
+   "mcp_s": 1.1
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_health AS (\n    SELECT \n        a.Name AS AccountName,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        d.ACCOUNT_SK,\n        -- Calculate days to renewal from reference date 2026-07-16\n        EXTRACT(DAY FROM (DATE '2026-07-16' - a.ContractEndDate__c)) AS DaysToRenewal,\n        -- Count urgent open tickets (Critical or High priority, Open state)\n        (SELECT COUNT(*) \n         FROM ITSM.itsm.u_bm_incident i \n         WHERE i.u_company = a.Name \n         AND i.u_priority IN ('Critical', 'High') \n         AND i.u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n      AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nhealth_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        -- Health score calculation\n        100 +\n        CASE SLA__c \n            WHEN 'Platinum' THEN 10 \n            WHEN 'Gold' THEN 5 \n            WHEN 'Silver' THEN 0 \n            WHEN 'Bronze' THEN -5 \n            ELSE 0 \n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0 \n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0 \n        END +\n        LEAST(UrgentOpenTickets * 5, 25) AS HealthScore\n    FROM account_health\n),\nhealth_status AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        HealthScore,\n        CASE \n            WHEN HealthScore < 40 THEN 'CRITICAL'\n            WHEN HealthScore BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN HealthScore BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS HealthStatus\n    FROM health_scores\n),\nusage_trends AS (\n    SELECT \n        d.ACCOUNT_SK,\n        -- Current 90 days sessions (from 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        -- Prior 90 days sessions (from 2026-01-17 to before 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-01-17' AND e.EVENT_TIMESTAMP < DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM Warehouse.wh.TELEMETRY_EVENTS e\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON e.ACCOUNT_SK = d.ACCOUNT_SK\n    GROUP BY d.ACCOUNT_SK\n),\nusage_trend_status AS (\n    SELECT \n        ACCOUNT_SK,\n        Sessions_Cur90,\n        Sessions_Prev90,\n        CASE \n            WHEN Sessions_Prev90 = 0 THEN\n                CASE WHEN Sessions_Cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n            WHEN Sessions_Cur90 < 0.8 * Sessions_Prev90 THEN 'DECLINING'\n            WHEN Sessions_Cur90 > 1.2 * Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS UsageTrend\n    FROM usage_trends\n)\nSELECT \n    hs.AccountName,\n    hs.SLA__c,\n    hs.HealthStatus,\n    hs.HealthScore,\n    uts.Sessions_Cur90 AS RecentActivity,\n    uts.Sessions_Prev90 AS PriorActivity,\n    uts.UsageTrend\nFROM health_status hs\nJOIN usage_trend_status uts ON hs.ACCOUNT_SK = uts.ACCOUNT_SK\nWHERE hs.HealthStatus IN ('AT_RISK', 'CRITICAL')\n  AND uts.UsageTrend = 'DECLINING'\nORDER BY hs.HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 755,
+   "mcp_s": 1.25
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_health AS (\n    SELECT \n        a.Name AS AccountName,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        d.ACCOUNT_SK,\n        -- Calculate days to renewal from reference date 2026-07-16\n        (DATE '2026-07-16' - a.ContractEndDate__c).days AS DaysToRenewal,\n        -- Count urgent open tickets (Critical or High priority, Open state)\n        (SELECT COUNT(*) \n         FROM ITSM.itsm.u_bm_incident i \n         WHERE i.u_company = a.Name \n         AND i.u_priority IN ('Critical', 'High') \n         AND i.u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n      AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nhealth_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        -- Health score calculation\n        100 +\n        CASE SLA__c \n            WHEN 'Platinum' THEN 10 \n            WHEN 'Gold' THEN 5 \n            WHEN 'Silver' THEN 0 \n            WHEN 'Bronze' THEN -5 \n            ELSE 0 \n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0 \n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0 \n        END +\n        LEAST(UrgentOpenTickets * 5, 25) AS HealthScore\n    FROM account_health\n),\nhealth_status AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        HealthScore,\n        CASE \n            WHEN HealthScore < 40 THEN 'CRITICAL'\n            WHEN HealthScore BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN HealthScore BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS HealthStatus\n    FROM health_scores\n),\nusage_trends AS (\n    SELECT \n        d.ACCOUNT_SK,\n        -- Current 90 days sessions (from 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        -- Prior 90 days sessions (from 2026-01-17 to before 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-01-17' AND e.EVENT_TIMESTAMP < DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM Warehouse.wh.TELEMETRY_EVENTS e\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON e.ACCOUNT_SK = d.ACCOUNT_SK\n    GROUP BY d.ACCOUNT_SK\n),\nusage_trend_status AS (\n    SELECT \n        ACCOUNT_SK,\n        Sessions_Cur90,\n        Sessions_Prev90,\n        CASE \n            WHEN Sessions_Prev90 = 0 THEN\n                CASE WHEN Sessions_Cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n            WHEN Sessions_Cur90 < 0.8 * Sessions_Prev90 THEN 'DECLINING'\n            WHEN Sessions_Cur90 > 1.2 * Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS UsageTrend\n    FROM usage_trends\n)\nSELECT \n    hs.AccountName,\n    hs.SLA__c,\n    hs.HealthStatus,\n    hs.HealthScore,\n    uts.Sessions_Cur90 AS RecentActivity,\n    uts.Sessions_Prev90 AS PriorActivity,\n    uts.UsageTrend\nFROM health_status hs\nJOIN usage_trend_status uts ON hs.ACCOUNT_SK = uts.ACCOUNT_SK\nWHERE hs.HealthStatus IN ('AT_RISK', 'CRITICAL')\n  AND uts.UsageTrend = 'DECLINING'\nORDER BY hs.HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 3930,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 7,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "TELEMETRY_EVENTS"
+   },
+   "result_chars": 400,
+   "mcp_s": 1.18
+  },
+  {
+   "turn": 8,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 1093,
+   "mcp_s": 0.76
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_health AS (\n    SELECT \n        a.Name AS AccountName,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        d.ACCOUNT_SK,\n        -- Calculate days to renewal from reference date 2026-07-16\n        EXTRACT(EPOCH FROM (DATE '2026-07-16' - a.ContractEndDate__c)) / 86400.0 AS DaysToRenewal,\n        -- Count urgent open tickets (Critical or High priority, Open state)\n        (SELECT COUNT(*) \n         FROM ITSM.itsm.u_bm_incident i \n         WHERE i.u_company = a.Name \n         AND i.u_priority IN ('Critical', 'High') \n         AND i.u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n      AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nhealth_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        -- Health score calculation\n        100 +\n        CASE SLA__c \n            WHEN 'Platinum' THEN 10 \n            WHEN 'Gold' THEN 5 \n            WHEN 'Silver' THEN 0 \n            WHEN 'Bronze' THEN -5 \n            ELSE 0 \n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0 \n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0 \n        END +\n        LEAST(UrgentOpenTickets * 5, 25) AS HealthScore\n    FROM account_health\n),\nhealth_status AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        HealthScore,\n        CASE \n            WHEN HealthScore < 40 THEN 'CRITICAL'\n            WHEN HealthScore BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN HealthScore BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS HealthStatus\n    FROM health_scores\n),\nusage_trends AS (\n    SELECT \n        d.ACCOUNT_SK,\n        -- Current 90 days sessions (from 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        -- Prior 90 days sessions (from 2026-01-17 to before 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-01-17' AND e.EVENT_TIMESTAMP < DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM Warehouse.wh.TELEMETRY_EVENTS e\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON e.ACCOUNT_SK = d.ACCOUNT_SK\n    GROUP BY d.ACCOUNT_SK\n),\nusage_trend_status AS (\n    SELECT \n        ACCOUNT_SK,\n        Sessions_Cur90,\n        Sessions_Prev90,\n        CASE \n            WHEN Sessions_Prev90 = 0 THEN\n                CASE WHEN Sessions_Cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n            WHEN Sessions_Cur90 < 0.8 * Sessions_Prev90 THEN 'DECLINING'\n            WHEN Sessions_Cur90 > 1.2 * Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS UsageTrend\n    FROM usage_trends\n)\nSELECT \n    hs.AccountName,\n    hs.SLA__c,\n    hs.HealthStatus,\n    hs.HealthScore,\n    uts.Sessions_Cur90 AS RecentActivity,\n    uts.Sessions_Prev90 AS PriorActivity,\n    uts.UsageTrend\nFROM health_status hs\nJOIN usage_trend_status uts ON hs.ACCOUNT_SK = uts.ACCOUNT_SK\nWHERE hs.HealthStatus IN ('AT_RISK', 'CRITICAL')\n  AND uts.UsageTrend = 'DECLINING'\nORDER BY hs.HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 755,
+   "mcp_s": 1.3
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_health AS (\n    SELECT \n        a.Name AS AccountName,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        d.ACCOUNT_SK,\n        -- Calculate days to renewal from reference date 2026-07-16\n        ((DATE '2026-07-16' - a.ContractEndDate__c)::INTEGER / 86400000) AS DaysToRenewal,\n        -- Count urgent open tickets (Critical or High priority, Open state)\n        (SELECT COUNT(*) \n         FROM ITSM.itsm.u_bm_incident i \n         WHERE i.u_company = a.Name \n         AND i.u_priority IN ('Critical', 'High') \n         AND i.u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n      AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nhealth_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        -- Health score calculation\n        100 +\n        CASE SLA__c \n            WHEN 'Platinum' THEN 10 \n            WHEN 'Gold' THEN 5 \n            WHEN 'Silver' THEN 0 \n            WHEN 'Bronze' THEN -5 \n            ELSE 0 \n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0 \n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0 \n        END +\n        LEAST(UrgentOpenTickets * 5, 25) AS HealthScore\n    FROM account_health\n),\nhealth_status AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        HealthScore,\n        CASE \n            WHEN HealthScore < 40 THEN 'CRITICAL'\n            WHEN HealthScore BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN HealthScore BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS HealthStatus\n    FROM health_scores\n),\nusage_trends AS (\n    SELECT \n        d.ACCOUNT_SK,\n        -- Current 90 days sessions (from 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        -- Prior 90 days sessions (from 2026-01-17 to before 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-01-17' AND e.EVENT_TIMESTAMP < DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM Warehouse.wh.TELEMETRY_EVENTS e\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON e.ACCOUNT_SK = d.ACCOUNT_SK\n    GROUP BY d.ACCOUNT_SK\n),\nusage_trend_status AS (\n    SELECT \n        ACCOUNT_SK,\n        Sessions_Cur90,\n        Sessions_Prev90,\n        CASE \n            WHEN Sessions_Prev90 = 0 THEN\n                CASE WHEN Sessions_Cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n            WHEN Sessions_Cur90 < 0.8 * Sessions_Prev90 THEN 'DECLINING'\n            WHEN Sessions_Cur90 > 1.2 * Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS UsageTrend\n    FROM usage_trends\n)\nSELECT \n    hs.AccountName,\n    hs.SLA__c,\n    hs.HealthStatus,\n    hs.HealthScore,\n    uts.Sessions_Cur90 AS RecentActivity,\n    uts.Sessions_Prev90 AS PriorActivity,\n    uts.UsageTrend\nFROM health_status hs\nJOIN usage_trend_status uts ON hs.ACCOUNT_SK = uts.ACCOUNT_SK\nWHERE hs.HealthStatus IN ('AT_RISK', 'CRITICAL')\n  AND uts.UsageTrend = 'DECLINING'\nORDER BY hs.HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 3962,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_health AS (\n    SELECT \n        a.Name AS AccountName,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        d.ACCOUNT_SK,\n        -- Calculate days to renewal from reference date 2026-07-16\n        (a.ContractEndDate__c - DATE '2026-07-16')::INTEGER AS DaysToRenewal,\n        -- Count urgent open tickets (Critical or High priority, Open state)\n        (SELECT COUNT(*) \n         FROM ITSM.itsm.u_bm_incident i \n         WHERE i.u_company = a.Name \n         AND i.u_priority IN ('Critical', 'High') \n         AND i.u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n      AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nhealth_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        -- Health score calculation\n        100 +\n        CASE SLA__c \n            WHEN 'Platinum' THEN 10 \n            WHEN 'Gold' THEN 5 \n            WHEN 'Silver' THEN 0 \n            WHEN 'Bronze' THEN -5 \n            ELSE 0 \n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0 \n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0 \n        END +\n        LEAST(UrgentOpenTickets * 5, 25) AS HealthScore\n    FROM account_health\n),\nhealth_status AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        HealthScore,\n        CASE \n            WHEN HealthScore < 40 THEN 'CRITICAL'\n            WHEN HealthScore BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN HealthScore BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS HealthStatus\n    FROM health_scores\n),\nusage_trends AS (\n    SELECT \n        d.ACCOUNT_SK,\n        -- Current 90 days sessions (from 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        -- Prior 90 days sessions (from 2026-01-17 to before 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-01-17' AND e.EVENT_TIMESTAMP < DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM Warehouse.wh.TELEMETRY_EVENTS e\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON e.ACCOUNT_SK = d.ACCOUNT_SK\n    GROUP BY d.ACCOUNT_SK\n),\nusage_trend_status AS (\n    SELECT \n        ACCOUNT_SK,\n        Sessions_Cur90,\n        Sessions_Prev90,\n        CASE \n            WHEN Sessions_Prev90 = 0 THEN\n                CASE WHEN Sessions_Cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n            WHEN Sessions_Cur90 < 0.8 * Sessions_Prev90 THEN 'DECLINING'\n            WHEN Sessions_Cur90 > 1.2 * Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS UsageTrend\n    FROM usage_trends\n)\nSELECT \n    hs.AccountName,\n    hs.SLA__c,\n    hs.HealthStatus,\n    hs.HealthScore,\n    uts.Sessions_Cur90 AS RecentActivity,\n    uts.Sessions_Prev90 AS PriorActivity,\n    uts.UsageTrend\nFROM health_status hs\nJOIN usage_trend_status uts ON hs.ACCOUNT_SK = uts.ACCOUNT_SK\nWHERE hs.HealthStatus IN ('AT_RISK', 'CRITICAL')\n  AND uts.UsageTrend = 'DECLINING'\nORDER BY hs.HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 3942,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.ContractEndDate__c, a.ContractEndDate__c::DATE, a.ContractEndDate__c::TIMESTAMP FROM CRM.crm.Account a LIMIT 5"
+   },
+   "result_chars": 256,
+   "mcp_s": 1.72
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH account_health AS (\n    SELECT \n        a.Name AS AccountName,\n        a.SLA__c,\n        a.CustomerPriority__c,\n        a.AnnualContractValue__c,\n        a.ContractEndDate__c,\n        a.Ext_Account_Id__c,\n        d.MONTHLY_JOBS_L90,\n        d.ACCOUNT_SK,\n        -- Calculate days to renewal from reference date 2026-07-16\n        (DATE '2026-07-16' - a.ContractEndDate__c) AS DaysToRenewal,\n        -- Count urgent open tickets (Critical or High priority, Open state)\n        (SELECT COUNT(*) \n         FROM ITSM.itsm.u_bm_incident i \n         WHERE i.u_company = a.Name \n         AND i.u_priority IN ('Critical', 'High') \n         AND i.u_state = 'Open') AS UrgentOpenTickets\n    FROM CRM.crm.Account a\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n    WHERE a.CustomerPriority__c = 'High'\n      AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nhealth_scores AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        -- Health score calculation\n        100 +\n        CASE SLA__c \n            WHEN 'Platinum' THEN 10 \n            WHEN 'Gold' THEN 5 \n            WHEN 'Silver' THEN 0 \n            WHEN 'Bronze' THEN -5 \n            ELSE 0 \n        END +\n        CASE \n            WHEN MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0 \n        END +\n        CASE \n            WHEN DaysToRenewal <= 30 THEN -25\n            WHEN DaysToRenewal BETWEEN 31 AND 90 THEN -10\n            ELSE 0 \n        END +\n        LEAST(UrgentOpenTickets * 5, 25) AS HealthScore\n    FROM account_health\n),\nhealth_status AS (\n    SELECT \n        AccountName,\n        SLA__c,\n        CustomerPriority__c,\n        AnnualContractValue__c,\n        ContractEndDate__c,\n        Ext_Account_Id__c,\n        MONTHLY_JOBS_L90,\n        ACCOUNT_SK,\n        DaysToRenewal,\n        UrgentOpenTickets,\n        HealthScore,\n        CASE \n            WHEN HealthScore < 40 THEN 'CRITICAL'\n            WHEN HealthScore BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN HealthScore BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS HealthStatus\n    FROM health_scores\n),\nusage_trends AS (\n    SELECT \n        d.ACCOUNT_SK,\n        -- Current 90 days sessions (from 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        -- Prior 90 days sessions (from 2026-01-17 to before 2026-04-17)\n        SUM(CASE WHEN e.EVENT_TIMESTAMP >= DATE '2026-01-17' AND e.EVENT_TIMESTAMP < DATE '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM Warehouse.wh.TELEMETRY_EVENTS e\n    JOIN Warehouse.wh.DIM_ACCOUNT d ON e.ACCOUNT_SK = d.ACCOUNT_SK\n    GROUP BY d.ACCOUNT_SK\n),\nusage_trend_status AS (\n    SELECT \n        ACCOUNT_SK,\n        Sessions_Cur90,\n        Sessions_Prev90,\n        CASE \n            WHEN Sessions_Prev90 = 0 THEN\n                CASE WHEN Sessions_Cur90 > 0 THEN 'GROWING' ELSE 'STABLE' END\n            WHEN Sessions_Cur90 < 0.8 * Sessions_Prev90 THEN 'DECLINING'\n            WHEN Sessions_Cur90 > 1.2 * Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS UsageTrend\n    FROM usage_trends\n)\nSELECT \n    hs.AccountName,\n    hs.SLA__c,\n    hs.HealthStatus,\n    hs.HealthScore,\n    uts.Sessions_Cur90 AS RecentActivity,\n    uts.Sessions_Prev90 AS PriorActivity,\n    uts.UsageTrend\nFROM health_status hs\nJOIN usage_trend_status uts ON hs.ACCOUNT_SK = uts.ACCOUNT_SK\nWHERE hs.HealthStatus IN ('AT_RISK', 'CRITICAL')\n  AND uts.UsageTrend = 'DECLINING'\nORDER BY hs.HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 1632,
+   "mcp_s": 2.74
+  }
+ ],
+ "final_answer": "Based on the query results, I've identified High-priority accounts that are in poor health (AT_RISK or CRITICAL) with declining product usage. Here are the results ordered by health score (worst first):\n\n| Account Name | SLA Level | Health Status | Health Score | Recent Activity | Prior Activity | Usage Trend |\n|--------------|-----------|---------------|--------------|-----------------|----------------|-------------|\n| NorthPulse Group | Bronze | AT_RISK | 45 | 628 | 1388 | DECLINING |\n| VanguardNexus Holdings | Bronze | AT_RISK | 45 | 162 | 544 | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1345 | DECLINING |\n| UnionData Partners | Silver | AT_RISK | 50 | 293 | 1563 | DECLINING |\n| UnionCloud Industries | Silver | AT_RISK | 50 | 212 | 430 | DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1040 | DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 50 | 302 | 804 | DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 50 | 154 | 505 | DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1364 | DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | DECLINING |\n| BrightNetworks Holdings | Gold | AT_RISK | 55 | 19 | 491 | DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 55 | 579 | 1819 | DECLINING |\n| MeridianVision Corp | Gold | AT_RISK | 55 | 334 | 1022 | DECLINING |\n| NovaStream Corp | Gold | AT_RISK | 55 | 386 | 1081 | DECLINING |\n| VertexDigital Systems | Gold | AT_RISK | 55 | 823 | 1142 | DECLINING |\n| SilverSystems Inc | Silver | AT_RISK | 55 | 420 | 624 | DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | DECLINING |\n| Standard Metric Solutions | Gold | AT_RISK | 55 | 492 | 655 | DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | DECLINING |\n| SummitStream Group | Silver | AT_RISK | 55 | 717 | 1161 | DECLINING |\n| Standard Wave Group | Silver | AT_RISK | 55 | 426 | 662 | DECLINING |\n| KeystoneMicro Global | Bronze | AT_RISK | 55 | 194 | 941 | DECLINING |\n\n**Summary:**\n- **23 unique accounts** identified (some duplicate entries in the raw data)\n- All accounts are **AT_RISK** status (no CRITICAL accounts with declining usage)\n- Health scores range from **45 to 55**\n- **Bronze SLA** accounts dominate the worst health scores (45-55)\n- All accounts show **DECLINING** usage (current 90-day sessions < 80% of prior 90-day sessions)\n- The most severe case is **NorthPulse Group** with a health score of 45 and usage dropped from 1,388 to 628 sessions (54% decline)",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 64.1,
+  "rows_returned": 23,
+  "set_recall": 0.25,
+  "set_precision": 0.478,
+  "set_f1": 0.328,
+  "overlap_at_50": 0.25,
+  "rank_corr": 0.154,
+  "set_tp": 11,
+  "set_fp": 12,
+  "status_accuracy": 0.909,
+  "status_checked": 11,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 11,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 11,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Qwen 3.5 9B (Together)",
+ "toolset": "read_context",
+ "effort": "default",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 598,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.03334,
+ "price_per_mtok": {
+  "input": 0.17,
+  "cached": 0.17,
+  "output": 0.25
+ },
+ "price_verified_live": true
+}

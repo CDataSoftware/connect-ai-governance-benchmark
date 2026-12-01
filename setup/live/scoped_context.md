@@ -95,7 +95,7 @@ The harness identity, run through 3.6 to 3.8 the same day, was refused too: the 
 then "DATA_SOURCE UPDATE is not allowed on catalog CRM_Live, insufficient permissions" and the same
 for EXECUTE on `ITSM_Live`. No source row changed (verifier counts before and after).
 
-The model runs that followed are `config/live_policy.yaml` (68 runs, 2026-11-18/19).
+The model runs that followed are `config/live_policy.yaml` (68 runs on 2026-11-18/19 with four models, and 17 with DeepSeek V4.1 Flash on 2026-11-25).
 
 **Rechecked 2026-11-25** before the fifth model's policy runs. The identity had lost access to every
 connection (`getCatalogs` returned none) and the policy was recreated as above and assigned to it.

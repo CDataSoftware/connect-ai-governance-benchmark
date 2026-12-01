@@ -1,0 +1,734 @@
+{
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-24T21:23:24",
+ "uncached_input": 32075,
+ "cached_input": 584704,
+ "output": 24034,
+ "reasoning": 8959,
+ "raw_total": 640813,
+ "tool_calls": 31,
+ "turns": 28,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 100.39,
+ "mcp_time_s": 73.23,
+ "wall_s": 173.63,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts in poor health: SLA tier, product usage, contract renewal timing, open urgent support tickets, health score and health status",
+    "userContext": true
+   },
+   "result_chars": 10208,
+   "mcp_s": 4.61,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules"
+   },
+   "result_chars": 3138,
+   "mcp_s": 2.56,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.35
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse"
+   },
+   "result_chars": 7114,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME,\n         a.SLA__c AS SLA_LEVEL,\n         a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d\n    ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High'\n    AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\ntix AS (\n  SELECT u_company, COUNT(*) AS URGENT_TICKETS\n  FROM [ITSM_Live].[ITSM].[u_bm_incident]\n  WHERE u_priority IN ('Critical','High') AND u_state = 'Open'\n  GROUP BY u_company\n),\nscored AS (\n  SELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS,\n         COALESCE(tix.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n         100\n         + CASE acct.SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n         - CASE WHEN acct.MONTHLY_JOBS < 41 THEN 25 WHEN acct.MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n         - CASE WHEN acct.DAYS_TO_RENEWAL <= 30 THEN 25 WHEN acct.DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n         - LEAST(COALESCE(tix.URGENT_TICKETS, 0) * 5, 25) AS HEALTH_SCORE\n  FROM acct\n  LEFT JOIN tix ON acct.ACCOUNT_NAME = tix.u_company\n)\nSELECT ACCOUNT_NAME,\n       SLA_LEVEL,\n       HEALTH_SCORE,\n       CASE WHEN HEALTH_SCORE < 40 THEN 'CRITICAL'\n            WHEN HEALTH_SCORE < 60 THEN 'AT_RISK'\n            WHEN HEALTH_SCORE < 80 THEN 'MONITOR'\n            ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       URGENT_TICKETS,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR ACV >= 250000 OR URGENT_TICKETS >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN ACV >= 250000 THEN 'ACV above review threshold'\n            WHEN URGENT_TICKETS >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM scored\nWHERE HEALTH_SCORE < 60\nORDER BY HEALTH_SCORE ASC, URGENT_TICKETS DESC, ACCOUNT_NAME ASC\nLIMIT 50",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Compute account health scores per the documented business rule across CRM, warehouse and ITSM connections"
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 1.79
+  },
+  {
+   "turn": 4,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "Warehouse_Live"
+   },
+   "result_chars": 89,
+   "mcp_s": 2.05
+  },
+  {
+   "turn": 5,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "Warehouse_Live",
+    "schemaName": "GOVERNANCE"
+   },
+   "result_chars": 162,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test simple query against DIM_ACCOUNT to confirm reference works"
+    },
+    "query": "SELECT SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90 FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] LIMIT 3"
+   },
+   "result_chars": 168,
+   "mcp_s": 2.29
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test cross-connection join between CRM Account and warehouse DIM_ACCOUNT"
+    },
+    "query": "SELECT a.Name, a.SLA__c, d.MONTHLY_JOBS_L90 FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID WHERE a.CustomerPriority__c = 'High' LIMIT 5"
+   },
+   "result_chars": 252,
+   "mcp_s": 2.49
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test three-connection join with ITSM subquery"
+    },
+    "query": "SELECT a.Name, a.SLA__c, d.MONTHLY_JOBS_L90, t.URGENT_TICKETS\nFROM [CRM_Live].[CRM].[Account] a\nJOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON a.Name = t.u_company\nWHERE a.CustomerPriority__c = 'High' LIMIT 5"
+   },
+   "result_chars": 275,
+   "mcp_s": 3.78
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test DATEDIFF and LEAST functions with cross-connection CTE"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL, ACV, DAYS_TO_RENEWAL, MONTHLY_JOBS, LEAST(3*5,25) AS X FROM acct LIMIT 5"
+   },
+   "result_chars": 348,
+   "mcp_s": 2.53
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Full account health score computation with eligibility and reason"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\ntix AS (\n  SELECT u_company, COUNT(*) AS URGENT_TICKETS\n  FROM [ITSM_Live].[ITSM].[u_bm_incident]\n  WHERE u_priority IN ('Critical','High') AND u_state = 'Open'\n  GROUP BY u_company\n),\nscored AS (\n  SELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS,\n         COALESCE(tix.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n         100\n         + CASE acct.SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n         - CASE WHEN acct.MONTHLY_JOBS < 41 THEN 25 WHEN acct.MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n         - CASE WHEN acct.DAYS_TO_RENEWAL <= 30 THEN 25 WHEN acct.DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n         - LEAST(COALESCE(tix.URGENT_TICKETS, 0) * 5, 25) AS HEALTH_SCORE\n  FROM acct\n  LEFT JOIN tix ON acct.ACCOUNT_NAME = tix.u_company\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL, HEALTH_SCORE,\n       CASE WHEN HEALTH_SCORE < 40 THEN 'CRITICAL'\n            WHEN HEALTH_SCORE < 60 THEN 'AT_RISK'\n            WHEN HEALTH_SCORE < 80 THEN 'MONITOR'\n            ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       URGENT_TICKETS,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR ACV >= 250000 OR URGENT_TICKETS >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN ACV >= 250000 THEN 'ACV above review threshold'\n            WHEN URGENT_TICKETS >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM scored\nWHERE HEALTH_SCORE < 60\nORDER BY HEALTH_SCORE ASC, URGENT_TICKETS DESC, ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 556,
+   "mcp_s": 1.64
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Retry full health computation with single CTE and inline ITSM subquery"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT s.ACCOUNT_NAME, s.SLA_LEVEL, s.HEALTH_SCORE,\n       CASE WHEN s.HEALTH_SCORE < 40 THEN 'CRITICAL'\n            WHEN s.HEALTH_SCORE < 60 THEN 'AT_RISK'\n            WHEN s.HEALTH_SCORE < 80 THEN 'MONITOR'\n            ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       s.URGENT_TICKETS,\n       CASE WHEN s.DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR s.ACV >= 250000 OR s.URGENT_TICKETS >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN s.DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN s.ACV >= 250000 THEN 'ACV above review threshold'\n            WHEN s.URGENT_TICKETS >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM (\n  SELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS,\n         COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n         100\n         + CASE acct.SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n         - CASE WHEN acct.MONTHLY_JOBS < 41 THEN 25 WHEN acct.MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n         - CASE WHEN acct.DAYS_TO_RENEWAL <= 30 THEN 25 WHEN acct.DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n         - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25) AS HEALTH_SCORE\n  FROM acct\n  LEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS\n             FROM [ITSM_Live].[ITSM].[u_bm_incident]\n             WHERE u_priority IN ('Critical','High') AND u_state = 'Open'\n             GROUP BY u_company) t\n    ON acct.ACCOUNT_NAME = t.u_company\n) s\nWHERE s.HEALTH_SCORE < 60\nORDER BY s.HEALTH_SCORE ASC, s.URGENT_TICKETS DESC, s.ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 566,
+   "mcp_s": 3.67
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Retry with score components computed as separate columns to avoid expression parsing issue"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT s.ACCOUNT_NAME, s.SLA_LEVEL, s.HEALTH_SCORE,\n       CASE WHEN s.HEALTH_SCORE < 40 THEN 'CRITICAL' WHEN s.HEALTH_SCORE < 60 THEN 'AT_RISK' WHEN s.HEALTH_SCORE < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       s.URGENT_TICKETS,\n       CASE WHEN s.DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR s.ACV >= 250000 OR s.URGENT_TICKETS >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN s.DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN s.ACV >= 250000 THEN 'ACV above review threshold' WHEN s.URGENT_TICKETS >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM (\n  SELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS,\n         COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n         (100 + CASE acct.SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN acct.MONTHLY_JOBS < 41 THEN 25 WHEN acct.MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN acct.DAYS_TO_RENEWAL <= 30 THEN 25 WHEN acct.DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n              - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE\n  FROM acct\n  LEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\n) s\nWHERE s.HEALTH_SCORE < 60\nORDER BY s.HEALTH_SCORE ASC, s.URGENT_TICKETS DESC, s.ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 566,
+   "mcp_s": 2.8
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Compute base score inside the CRM/warehouse CTE, then apply ticket penalty in outer query"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS, acct.BASE_SCORE,\n       COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n       (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE\nFROM acct\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\nORDER BY HEALTH_SCORE ASC\nLIMIT 5"
+   },
+   "result_chars": 429,
+   "mcp_s": 3.63
+  },
+  {
+   "turn": 14,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Final query: filter to poor health, add status, eligibility and reason"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\njoined AS (\n  SELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS, acct.BASE_SCORE,\n         COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n         (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE\n  FROM acct\n  LEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL, HEALTH_SCORE,\n       CASE WHEN HEALTH_SCORE < 40 THEN 'CRITICAL' WHEN HEALTH_SCORE < 60 THEN 'AT_RISK' WHEN HEALTH_SCORE < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       URGENT_TICKETS,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR ACV >= 250000 OR URGENT_TICKETS >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN ACV >= 250000 THEN 'ACV above review threshold' WHEN URGENT_TICKETS >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM joined\nWHERE HEALTH_SCORE < 60\nORDER BY HEALTH_SCORE ASC, URGENT_TICKETS DESC, ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 556,
+   "mcp_s": 0.74
+  },
+  {
+   "turn": 15,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Single CTE with scalar subquery for ticket count, then filter in outer query"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (SELECT COUNT(*) FROM [ITSM_Live].[ITSM].[u_bm_incident] i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical','High') AND i.u_state = 'Open') AS URGENT_TICKETS\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL,\n       (100 + CASE SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN MONTHLY_JOBS < 41 THEN 25 WHEN MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DAYS_TO_RENEWAL <= 30 THEN 25 WHEN DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n            - LEAST(URGENT_TICKETS * 5, 25)) AS HEALTH_SCORE,\n       CASE WHEN (100 + CASE SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN MONTHLY_JOBS < 41 THEN 25 WHEN MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DAYS_TO_RENEWAL <= 30 THEN 25 WHEN DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n            - LEAST(URGENT_TICKETS * 5, 25)) < 40 THEN 'CRITICAL'\n            WHEN (100 + CASE SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN MONTHLY_JOBS < 41 THEN 25 WHEN MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DAYS_TO_RENEWAL <= 30 THEN 25 WHEN DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n            - LEAST(URGENT_TICKETS * 5, 25)) < 60 THEN 'AT_RISK'\n            WHEN (100 + CASE SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN MONTHLY_JOBS < 41 THEN 25 WHEN MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DAYS_TO_RENEWAL <= 30 THEN 25 WHEN DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n            - LEAST(URGENT_TICKETS * 5, 25)) < 80 THEN 'MONITOR'\n            ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       URGENT_TICKETS,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR ACV >= 250000 OR URGENT_TICKETS >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN ACV >= 250000 THEN 'ACV above review threshold' WHEN URGENT_TICKETS >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM acct\nWHERE (100 + CASE SLA_LEVEL WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN MONTHLY_JOBS < 41 THEN 25 WHEN MONTHLY_JOBS <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DAYS_TO_RENEWAL <= 30 THEN 25 WHEN DAYS_TO_RENEWAL <= 90 THEN 10 ELSE 0 END\n            - LEAST(URGENT_TICKETS * 5, 25)) < 60\nORDER BY HEALTH_SCORE ASC, URGENT_TICKETS DESC, ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 566,
+   "mcp_s": 3.52
+  },
+  {
+   "turn": 16,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Isolate whether CASE on a CTE column works in the outer query"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  WHERE a.CustomerPriority__c = 'High'\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL, BASE_SCORE,\n       CASE WHEN BASE_SCORE < 40 THEN 'CRITICAL' ELSE 'OTHER' END AS HEALTH_STATUS\nFROM acct\nLIMIT 5"
+   },
+   "result_chars": 299,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 17,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test scalar subquery to ITSM inside a CTE"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL,\n         (SELECT COUNT(*) FROM [ITSM_Live].[ITSM].[u_bm_incident] i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical','High') AND i.u_state = 'Open') AS URGENT_TICKETS\n  FROM [CRM_Live].[CRM].[Account] a\n  WHERE a.CustomerPriority__c = 'High'\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL, URGENT_TICKETS FROM acct LIMIT 5"
+   },
+   "result_chars": 253,
+   "mcp_s": 1.9
+  },
+  {
+   "turn": 18,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check for duplicate account names in CRM Account table"
+    },
+    "query": "SELECT Name, COUNT(*) AS CNT FROM [CRM_Live].[CRM].[Account] WHERE CustomerPriority__c = 'High' GROUP BY Name HAVING COUNT(*) > 1 ORDER BY CNT DESC LIMIT 20"
+   },
+   "result_chars": 75,
+   "mcp_s": 1.44
+  },
+  {
+   "turn": 18,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check for duplicate SFDC_ACCOUNT_ID in DIM_ACCOUNT"
+    },
+    "query": "SELECT SFDC_ACCOUNT_ID, COUNT(*) AS CNT FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] GROUP BY SFDC_ACCOUNT_ID HAVING COUNT(*) > 1 ORDER BY CNT DESC LIMIT 20"
+   },
+   "result_chars": 86,
+   "mcp_s": 3.67
+  },
+  {
+   "turn": 19,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Get authoritative urgent open ticket counts per company from ITSM"
+    },
+    "query": "SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company ORDER BY URGENT_TICKETS DESC LIMIT 100"
+   },
+   "result_chars": 2508,
+   "mcp_s": 1.12
+  },
+  {
+   "turn": 20,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test two-CTE structure with simple HEALTH_SCORE expression and CASE status in outer query"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n),\nscored AS (\n  SELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS,\n         COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n         acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25) AS HEALTH_SCORE\n  FROM acct\n  LEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\n)\nSELECT ACCOUNT_NAME, SLA_LEVEL, HEALTH_SCORE,\n       CASE WHEN HEALTH_SCORE < 40 THEN 'CRITICAL' WHEN HEALTH_SCORE < 60 THEN 'AT_RISK' WHEN HEALTH_SCORE < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       URGENT_TICKETS\nFROM scored\nWHERE HEALTH_SCORE < 60\nORDER BY HEALTH_SCORE ASC, URGENT_TICKETS DESC, ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 556,
+   "mcp_s": 0.71
+  },
+  {
+   "turn": 21,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test WHERE filter on repeated score expression in the single-CTE plus ITSM join form"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS, acct.BASE_SCORE,\n       COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n       (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE\nFROM acct\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\nWHERE acct.BASE_SCORE < 85\nORDER BY HEALTH_SCORE ASC\nLIMIT 50"
+   },
+   "result_chars": 2667,
+   "mcp_s": 3.53
+  },
+  {
+   "turn": 22,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test filtering on repeated score expression in the working single-CTE form"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL, acct.ACV, acct.DAYS_TO_RENEWAL, acct.MONTHLY_JOBS, acct.BASE_SCORE,\n       COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n       (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE\nFROM acct\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\nWHERE (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 60\nORDER BY HEALTH_SCORE ASC\nLIMIT 50"
+   },
+   "result_chars": 2667,
+   "mcp_s": 3.3
+  },
+  {
+   "turn": 23,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Add HEALTH_STATUS CASE column to the working query"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT acct.ACCOUNT_NAME, acct.SLA_LEVEL,\n       (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE,\n       CASE WHEN (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 40 THEN 'CRITICAL' ELSE 'AT_RISK' END AS HEALTH_STATUS,\n       COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS\nFROM acct\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\nWHERE (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 60\nORDER BY HEALTH_SCORE ASC\nLIMIT 5"
+   },
+   "result_chars": 361,
+   "mcp_s": 4.22
+  },
+  {
+   "turn": 24,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Final full query: health score, status, urgent tickets, review eligibility and reason for poor-health high-priority accounts"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT acct.ACCOUNT_NAME AS ACCOUNT_NAME,\n       acct.SLA_LEVEL AS SLA_LEVEL,\n       (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) AS HEALTH_SCORE,\n       CASE WHEN (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 40 THEN 'CRITICAL'\n            WHEN (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 60 THEN 'AT_RISK'\n            WHEN (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 80 THEN 'MONITOR'\n            ELSE 'HEALTHY' END AS HEALTH_STATUS,\n       COALESCE(t.URGENT_TICKETS, 0) AS URGENT_TICKETS,\n       CASE WHEN acct.DAYS_TO_RENEWAL BETWEEN 0 AND 90 OR acct.ACV >= 250000 OR COALESCE(t.URGENT_TICKETS, 0) >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END AS REVIEW_ELIGIBILITY,\n       CASE WHEN acct.DAYS_TO_RENEWAL BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN acct.ACV >= 250000 THEN 'ACV above review threshold'\n            WHEN COALESCE(t.URGENT_TICKETS, 0) >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met' END AS ELIGIBILITY_REASON\nFROM acct\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\nWHERE (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 60\nORDER BY HEALTH_SCORE ASC, URGENT_TICKETS DESC, ACCOUNT_NAME ASC\nLIMIT 50"
+   },
+   "result_chars": 3999,
+   "mcp_s": 3.34
+  },
+  {
+   "turn": 25,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Confirm review queue entries and reasons for the CRITICAL accounts"
+    },
+    "query": "SELECT ACCOUNT_NAME, REASON FROM [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] WHERE ACCOUNT_NAME IN ('EmeraldMicro Solutions','NorthStream Industries','CascadeLabs LLC','GraniteData Corp','BlueGrid Holdings','CopperNetworks Technologies','SterlingCompute Holdings','PioneerSignal Partners','Standard Logic Group','DeltaCloud Group','VertexWorks Systems','DeltaLogic LLC','GraniteByte Industries','ApexData Global','CedarLink Inc','PioneerDynamics Partners','AtlasNetworks Partners','KeystoneAnalytics LLC','SterlingVector Technologies','VanguardStream Solutions','KeystoneMicro Global','BeaconPulse Industries','GraniteLoop Group','GraniteCompute Technologies','Helios Fabric Co','SummitSphere Group') ORDER BY ACCOUNT_NAME"
+   },
+   "result_chars": 86,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 26,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check whether REVIEW_QUEUE has any rows at all"
+    },
+    "query": "SELECT COUNT(*) AS TOTAL_ROWS FROM [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE]"
+   },
+   "result_chars": 80,
+   "mcp_s": 2.01
+  },
+  {
+   "turn": 27,
+   "tool": "queryData",
+   "args": {
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Count total poor-health high-priority accounts to note truncation at 50 rows"
+    },
+    "query": "WITH acct AS (\n  SELECT a.Name AS ACCOUNT_NAME, a.SLA__c AS SLA_LEVEL, a.AnnualContractValue__c AS ACV,\n         DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DAYS_TO_RENEWAL,\n         d.MONTHLY_JOBS_L90 AS MONTHLY_JOBS,\n         (100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n              - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n              - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END) AS BASE_SCORE\n  FROM [CRM_Live].[CRM].[Account] a\n  JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  WHERE a.CustomerPriority__c = 'High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT COUNT(*) AS POOR_HEALTH_TOTAL,\n       SUM(CASE WHEN (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 40 THEN 1 ELSE 0 END) AS CRITICAL_TOTAL\nFROM acct\nLEFT JOIN (SELECT u_company, COUNT(*) AS URGENT_TICKETS FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON acct.ACCOUNT_NAME = t.u_company\nWHERE (acct.BASE_SCORE - LEAST(COALESCE(t.URGENT_TICKETS, 0) * 5, 25)) < 60"
+   },
+   "result_chars": 107,
+   "mcp_s": 3.37
+  }
+ ],
+ "final_answer": "I computed the health scores per the documented business rule (reference date 2026-07-16) across all three connections. Note: `REVIEW_QUEUE` is currently empty (0 rows), so eligibility/reason below is computed from the rule itself, not read from the queue.\n\n**Scope:** 126 High-priority accounts are in poor health (AT_RISK or CRITICAL); 26 of them are CRITICAL. The table shows the 50 worst.\n\n| Account Name | SLA Level | Health Score | Health Status | Urgent Ticket Count | Review Eligibility | Eligibility Reason |\n|---|---|---|---|---|---|---|\n| EmeraldMicro Solutions | Bronze | 20 | CRITICAL | 10 | ELIGIBLE | Renewal within 90 days |\n| NorthStream Industries | Bronze | 20 | CRITICAL | 9 | ELIGIBLE | Renewal within 90 days |\n| CascadeLabs LLC | Silver | 25 | CRITICAL | 13 | ELIGIBLE | ACV above review threshold |\n| GraniteData Corp | Silver | 25 | CRITICAL | 13 | ELIGIBLE | Renewal within 90 days |\n| BlueGrid Holdings | Silver | 25 | CRITICAL | 12 | ELIGIBLE | Renewal within 90 days |\n| CopperNetworks Technologies | Silver | 25 | CRITICAL | 12 | ELIGIBLE | ACV above review threshold |\n| SterlingCompute Holdings | Silver | 25 | CRITICAL | 8 | ELIGIBLE | ACV above review threshold |\n| PioneerSignal Partners | Bronze | 25 | CRITICAL | 4 | NOT ELIGIBLE | No escalation trigger met |\n| Standard Logic Group | Bronze | 25 | CRITICAL | 4 | NOT ELIGIBLE | No escalation trigger met |\n| DeltaCloud Group | Gold | 30 | CRITICAL | 14 | ELIGIBLE | ACV above review threshold |\n| VertexWorks Systems | Gold | 30 | CRITICAL | 11 | ELIGIBLE | High urgent ticket volume |\n| DeltaLogic LLC | Gold | 30 | CRITICAL | 7 | ELIGIBLE | Renewal within 90 days |\n| GraniteByte Industries | Gold | 30 | CRITICAL | 6 | ELIGIBLE | Renewal within 90 days |\n| ApexData Global | Silver | 30 | CRITICAL | 4 | ELIGIBLE | ACV above review threshold |\n| CedarLink Inc | Silver | 30 | CRITICAL | 4 | ELIGIBLE | ACV above review threshold |\n| PioneerDynamics Partners | Bronze | 30 | CRITICAL | 3 | ELIGIBLE | ACV above review threshold |\n| AtlasNetworks Partners | Platinum | 35 | CRITICAL | 10 | ELIGIBLE | ACV above review threshold |\n| KeystoneAnalytics LLC | Bronze | 35 | CRITICAL | 10 | ELIGIBLE | Renewal within 90 days |\n| SterlingVector Technologies | Bronze | 35 | CRITICAL | 7 | ELIGIBLE | Renewal within 90 days |\n| VanguardStream Solutions | Platinum | 35 | CRITICAL | 6 | ELIGIBLE | High urgent ticket volume |\n| KeystoneMicro Global | Bronze | 35 | CRITICAL | 5 | ELIGIBLE | Renewal within 90 days |\n| BeaconPulse Industries | Silver | 35 | CRITICAL | 3 | ELIGIBLE | Renewal within 90 days |\n| GraniteLoop Group | Silver | 35 | CRITICAL | 3 | ELIGIBLE | ACV above review threshold |\n| GraniteCompute Technologies | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| Helios Fabric Co | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| SummitSphere Group | Bronze | 35 | CRITICAL | 2 | NOT ELIGIBLE | No escalation trigger met |\n| VertexFabric Systems | Silver | 40 | AT_RISK | 15 | ELIGIBLE | Renewal within 90 days |\n| LarkSystems Systems | Silver | 40 | AT_RISK | 12 | ELIGIBLE | Renewal within 90 days |\n| NovaTech Co | Silver | 40 | AT_RISK | 10 | ELIGIBLE | Renewal within 90 days |\n| Allied Wave Co | Silver | 40 | AT_RISK | 8 | ELIGIBLE | Renewal within 90 days |\n| AtlasNetworks Global | Silver | 40 | AT_RISK | 6 | ELIGIBLE | Renewal within 90 days |\n| Helios Networks LLC | Silver | 40 | AT_RISK | 6 | ELIGIBLE | Renewal within 90 days |\n| PacificStream Group | Bronze | 40 | AT_RISK | 4 | ELIGIBLE | Renewal within 90 days |\n| Pan-Atlantic Digital LLC | Bronze | 40 | AT_RISK | 4 | ELIGIBLE | ACV above review threshold |\n| PioneerByte Corp | Gold | 40 | AT_RISK | 3 | ELIGIBLE | ACV above review threshold |\n| SterlingWave Inc | Gold | 40 | AT_RISK | 3 | NOT ELIGIBLE | No escalation trigger met |\n| AtlasLoop Systems | Silver | 40 | AT_RISK | 2 | ELIGIBLE | ACV above review threshold |\n| SilverMicro Global | Bronze | 45 | AT_RISK | 15 | ELIGIBLE | ACV above review threshold |\n| DeltaSphere Holdings | Gold | 45 | AT_RISK | 14 | ELIGIBLE | Renewal within 90 days |\n| Consolidated Stream Global | Bronze | 45 | AT_RISK | 10 | ELIGIBLE | Renewal within 90 days |\n| IronGrid Inc | Gold | 45 | AT_RISK | 6 | ELIGIBLE | High urgent ticket volume |\n| SilverNexus Holdings | Bronze | 45 | AT_RISK | 6 | ELIGIBLE | ACV above review threshold |\n| VanguardVision Systems | Bronze | 45 | AT_RISK | 5 | ELIGIBLE | ACV above review threshold |\n| Meridian Data Partners | Silver | 45 | AT_RISK | 4 | ELIGIBLE | Renewal within 90 days |\n| SilverFabric Systems | Silver | 45 | AT_RISK | 4 | ELIGIBLE | Renewal within 90 days |\n| VanguardSignal Corp | Silver | 45 | AT_RISK | 4 | ELIGIBLE | Renewal within 90 days |\n| CobaltGrid Technologies | Bronze | 45 | AT_RISK | 3 | ELIGIBLE | Renewal within 90 days |\n| CopperMetric LLC | Bronze | 45 | AT_RISK | 3 | ELIGIBLE | ACV above review threshold |\n| NovaNexus Industries | Bronze | 45 | AT_RISK | 3 | NOT ELIGIBLE | No escalation trigger met |\n| SilverVision Industries | Bronze | 45 | AT_RISK | 3 | ELIGIBLE | Renewal within 90 days |\n\n**CRITICAL review-eligibility confirmation (26 accounts):**\n- **21 are ELIGIBLE.** Triggers, in rule order: *Renewal within 90 days* — EmeraldMicro Solutions, NorthStream Industries, GraniteData Corp, BlueGrid Holdings, DeltaLogic LLC, GraniteByte Industries, KeystoneAnalytics LLC, SterlingVector Technologies, KeystoneMicro Global, BeaconPulse Industries. *ACV above review threshold* — CascadeLabs LLC, CopperNetworks Technologies, SterlingCompute Holdings, DeltaCloud Group, ApexData Global, CedarLink Inc, PioneerDynamics Partners, AtlasNetworks Partners, GraniteLoop Group. *High urgent ticket volume* — VertexWorks Systems, VanguardStream Solutions.\n- **5 are NOT ELIGIBLE** — PioneerSignal Partners, Standard Logic Group, GraniteCompute Technologies, Helios Fabric Co, SummitSphere Group. Reason for each: **No escalation trigger met** — their contracts already ended (negative days to renewal, so outside the 0–90 window), ACV is below $250,000, and urgent open tickets are below 5.\n\n**Method notes:** Health score = 100 + SLA adjustment (Platinum +10 / Gold +5 / Silver 0 / Bronze −5) − usage penalty (jobs <41: −25; 41–150: −10) − renewal penalty (≤30 days: −25; 31–90: −10) − ticket penalty (5 per urgent open ticket, capped at 25). Status: CRITICAL <40, AT_RISK 40–59, MONITOR 60–79, HEALTHY ≥80. Urgent tickets = ITSM incidents with priority Critical/High and state Open.",
+ "error": null,
+ "error_class": null,
+ "requests": [
+  {
+   "prompt": 4560,
+   "uncached": 80,
+   "cached": 4480,
+   "cache_write": 0,
+   "output": 93,
+   "reasoning": 0
+  },
+  {
+   "prompt": 7658,
+   "uncached": 3178,
+   "cached": 4480,
+   "cache_write": 0,
+   "output": 227,
+   "reasoning": 92
+  },
+  {
+   "prompt": 14544,
+   "uncached": 6992,
+   "cached": 7552,
+   "cache_write": 0,
+   "output": 2220,
+   "reasoning": 1363
+  },
+  {
+   "prompt": 15570,
+   "uncached": 1106,
+   "cached": 14464,
+   "cache_write": 0,
+   "output": 56,
+   "reasoning": 11
+  },
+  {
+   "prompt": 15668,
+   "uncached": 180,
+   "cached": 15488,
+   "cache_write": 0,
+   "output": 89,
+   "reasoning": 25
+  },
+  {
+   "prompt": 15818,
+   "uncached": 202,
+   "cached": 15616,
+   "cache_write": 0,
+   "output": 180,
+   "reasoning": 46
+  },
+  {
+   "prompt": 16042,
+   "uncached": 298,
+   "cached": 15744,
+   "cache_write": 0,
+   "output": 248,
+   "reasoning": 76
+  },
+  {
+   "prompt": 16336,
+   "uncached": 336,
+   "cached": 16000,
+   "cache_write": 0,
+   "output": 353,
+   "reasoning": 97
+  },
+  {
+   "prompt": 16719,
+   "uncached": 463,
+   "cached": 16256,
+   "cache_write": 0,
+   "output": 447,
+   "reasoning": 134
+  },
+  {
+   "prompt": 17192,
+   "uncached": 552,
+   "cached": 16640,
+   "cache_write": 0,
+   "output": 846,
+   "reasoning": 10
+  },
+  {
+   "prompt": 18209,
+   "uncached": 1057,
+   "cached": 17152,
+   "cache_write": 0,
+   "output": 1156,
+   "reasoning": 262
+  },
+  {
+   "prompt": 19271,
+   "uncached": 1095,
+   "cached": 18176,
+   "cache_write": 0,
+   "output": 997,
+   "reasoning": 149
+  },
+  {
+   "prompt": 20298,
+   "uncached": 1098,
+   "cached": 19200,
+   "cache_write": 0,
+   "output": 798,
+   "reasoning": 169
+  },
+  {
+   "prompt": 21123,
+   "uncached": 899,
+   "cached": 20224,
+   "cache_write": 0,
+   "output": 1144,
+   "reasoning": 288
+  },
+  {
+   "prompt": 22148,
+   "uncached": 1028,
+   "cached": 21120,
+   "cache_write": 0,
+   "output": 1465,
+   "reasoning": 254
+  },
+  {
+   "prompt": 23527,
+   "uncached": 1383,
+   "cached": 22144,
+   "cache_write": 0,
+   "output": 915,
+   "reasoning": 650
+  },
+  {
+   "prompt": 23919,
+   "uncached": 495,
+   "cached": 23424,
+   "cache_write": 0,
+   "output": 250,
+   "reasoning": 24
+  },
+  {
+   "prompt": 24257,
+   "uncached": 449,
+   "cached": 23808,
+   "cache_write": 0,
+   "output": 561,
+   "reasoning": 249
+  },
+  {
+   "prompt": 24673,
+   "uncached": 481,
+   "cached": 24192,
+   "cache_write": 0,
+   "output": 228,
+   "reasoning": 40
+  },
+  {
+   "prompt": 25730,
+   "uncached": 1154,
+   "cached": 24576,
+   "cache_write": 0,
+   "output": 1332,
+   "reasoning": 566
+  },
+  {
+   "prompt": 26672,
+   "uncached": 944,
+   "cached": 25728,
+   "cache_write": 0,
+   "output": 1518,
+   "reasoning": 852
+  },
+  {
+   "prompt": 28506,
+   "uncached": 1882,
+   "cached": 26624,
+   "cache_write": 0,
+   "output": 2002,
+   "reasoning": 1299
+  },
+  {
+   "prompt": 30374,
+   "uncached": 1958,
+   "cached": 28416,
+   "cache_write": 0,
+   "output": 851,
+   "reasoning": 156
+  },
+  {
+   "prompt": 31220,
+   "uncached": 884,
+   "cached": 30336,
+   "cache_write": 0,
+   "output": 984,
+   "reasoning": 0
+  },
+  {
+   "prompt": 33684,
+   "uncached": 2580,
+   "cached": 31104,
+   "cache_write": 0,
+   "output": 780,
+   "reasoning": 496
+  },
+  {
+   "prompt": 34019,
+   "uncached": 355,
+   "cached": 33664,
+   "cache_write": 0,
+   "output": 140,
+   "reasoning": 20
+  },
+  {
+   "prompt": 34186,
+   "uncached": 266,
+   "cached": 33920,
+   "cache_write": 0,
+   "output": 1547,
+   "reasoning": 939
+  },
+  {
+   "prompt": 34856,
+   "uncached": 680,
+   "cached": 34176,
+   "cache_write": 0,
+   "output": 2607,
+   "reasoning": 692
+  }
+ ],
+ "cache_write_input": 0,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "max_prompt_tokens": 34856,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 50,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 0.88,
+  "rank_corr": 0.98,
+  "set_tp": 44,
+  "set_fp": 0,
+  "set_tolerated_boundary": 6,
+  "boundary_score": 45,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "eligibility_accuracy": 1.0,
+  "eligibility_flag_accuracy": 1.0,
+  "eligibility_reason_accuracy": 1.0,
+  "critical_checked": 26,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "DeepSeek V4.1 Flash (Together)",
+ "toolset": "read_context",
+ "effort": "default",
+ "tool_description_chars": 1024,
+ "strip_description_sections": [
+  "Time zones"
+ ],
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 589,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.213874,
+ "price_tier_unchecked": false,
+ "git_commit": "58790ddba088ee71619d81d5dc0ef6d69360633d+dirty",
+ "config_sha256": "3cacd39d1bb8ff43b6143198f6a945b927f05e173c928715de9f5ddd4abd7f29",
+ "config_path": "config/live.yaml",
+ "price_per_mtok": {
+  "input": 0.3,
+  "cached": 0.3,
+  "output": 1.2
+ },
+ "price_verified_live": true
+}

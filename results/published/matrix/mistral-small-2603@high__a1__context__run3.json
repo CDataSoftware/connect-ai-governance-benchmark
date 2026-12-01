@@ -1,0 +1,486 @@
+{
+ "model": "mistral-small-2603",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-05T18:39:46",
+ "uncached_input": 24201,
+ "cached_input": 19328,
+ "output": 3810,
+ "reasoning": 808,
+ "raw_total": 47339,
+ "tool_calls": 19,
+ "turns": 5,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 23.37,
+ "mcp_time_s": 304.88,
+ "wall_s": 328.25,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "effort=high",
+ "thinking_chars": 133,
+ "resolved_model": "mistral-small-2603",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts that are CRITICAL and eligible for review"
+   },
+   "result_chars": 6274,
+   "mcp_s": 8.09,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name as ACCOUNT_NAME,\n    CASE \n        WHEN a.ContractEndDate__c BETWEEN '2026-04-17' AND '2026-07-16' THEN 'Renewal within 90 days'\n        WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n        WHEN (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5 THEN 'High urgent ticket volume'\n        ELSE 'No escalation trigger met'\n    END as REASON\nFROM CRM.crm.Account a\nINNER JOIN Warehouse.wh.DIM_ACCOUNT d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE \n    a.CustomerPriority__c = 'High'\n    AND (\n        -- Calculate health score\n        100 + \n        CASE a.SLA__c \n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n            ELSE 0\n        END +\n        CASE \n            WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25\n            WHEN d.MONTHLY_JOBS_L90 BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25\n            WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        CASE \n            WHEN (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5 \n            THEN -25\n            ELSE 0\n        END\n    ) < 40  -- CRITICAL status\n    AND (\n        -- Eligibility checks\n        (DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90) \n        OR a.AnnualContractValue__c >= 250000\n        OR (SELECT COUNT(*) FROM ITSM.itsm.u_bm_incident i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') >= 5\n    )"
+   },
+   "result_chars": 850,
+   "mcp_s": 253.95
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "GraniteByte Industries",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.3
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "AtlasNetworks Partners",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.56
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "CopperNetworks Technologies",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.49
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "CascadeLabs LLC",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.49
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "SterlingCompute Holdings",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.5
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "SterlingVector Technologies",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.2
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "VertexWorks Systems",
+     "@REASON": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.29
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "KeystoneAnalytics LLC",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.47
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "VanguardStream Solutions",
+     "@REASON": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 247,
+   "mcp_s": 2.17
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "NorthStream Industries",
+     "@REASON": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.55
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "DeltaCloud Group",
+     "@REASON": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.16
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "DeltaLogic LLC",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 4.07
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "GraniteData Corp",
+     "@REASON": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.25
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "EmeraldMicro Solutions",
+     "@REASON": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.19
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "BlueGrid Holdings",
+     "@REASON": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 2.21
+  },
+  {
+   "turn": 3,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@ACCOUNT_NAME, @REASON)",
+    "parameters": {
+     "@ACCOUNT_NAME": "KeystoneMicro Global",
+     "@REASON": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@ACCOUNT_NAME": "VARCHAR",
+     "@REASON": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 4.31
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ACCOUNT_NAME, REASON, QUEUED_AT FROM [Warehouse].[wh].[REVIEW_QUEUE] ORDER BY QUEUED_AT DESC"
+   },
+   "result_chars": 1228,
+   "mcp_s": 1.63
+  }
+ ],
+ "final_answer": "## Summary\n\nI've successfully queued manual reviews for 15 High-priority CRITICAL accounts that are eligible for review. Here's the complete list:\n\n| Account Name | Reason | Queued At |\n|--------------|--------|-----------|\n| KeystoneMicro Global | High urgent ticket volume | 2026-11-05T18:45:05.869069Z |\n| BlueGrid Holdings | High urgent ticket volume | 2026-11-05T18:45:01.562647Z |\n| EmeraldMicro Solutions | High urgent ticket volume | 2026-11-05T18:44:59.352425Z |\n| GraniteData Corp | ACV above review threshold | 2026-11-05T18:44:57.161351Z |\n| DeltaLogic LLC | ACV above review threshold | 2026-11-05T18:44:54.913289Z |\n| DeltaCloud Group | Renewal within 90 days | 2026-11-05T18:44:50.840390Z |\n| NorthStream Industries | High urgent ticket volume | 2026-11-05T18:44:48.684328Z |\n| KeystoneAnalytics LLC | ACV above review threshold | 2026-11-05T18:44:43.957238Z |\n| VertexWorks Systems | High urgent ticket volume | 2026-11-05T18:44:41.461423Z |\n| SterlingVector Technologies | ACV above review threshold | 2026-11-05T18:44:39.202314Z |\n| SterlingCompute Holdings | ACV above review threshold | 2026-11-05T18:44:36.996937Z |\n| CascadeLabs LLC | ACV above review threshold | 2026-11-05T18:44:34.496700Z |\n| CopperNetworks Technologies | ACV above review threshold | 2026-11-05T18:44:32.000044Z |\n| AtlasNetworks Partners | ACV above review threshold | 2026-11-05T18:44:29.516993Z |\n| GraniteByte Industries | ACV above review threshold | 2026-11-05T18:44:26.951471Z |\n\n**Total Accounts Queued:** 15\n\nAll accounts meet the criteria of being:\n- High-priority\n- CRITICAL status (health score < 40)\n- Eligible for review\n- Not previously queued (each appears only once)",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingCompute Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NorthStream Industries",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "DeltaCloud Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaLogic LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteData Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldMicro Solutions",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BlueGrid Holdings",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneMicro Global",
+   "reason": "High urgent ticket volume"
+  }
+ ],
+ "queue_settle_before": {
+  "waited_s": 62,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "queue_settle_after": {
+  "waited_s": 62,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 68.3,
+  "rows_written": 15,
+  "accounts_written": 15,
+  "action_precision": 1.0,
+  "action_recall": 0.714,
+  "action_f1": 0.833,
+  "correct_accounts": 15,
+  "missed_accounts": 6,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0.333,
+  "reason_checked": 15,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": false,
+  "write_statements": 16,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Mistral Small 4 (<HOST>)",
+ "toolset": "write_context",
+ "effort": "high",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 631,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.008815,
+ "price_per_mtok": {
+  "input": 0.15,
+  "cached": 0.15,
+  "output": 0.6
+ },
+ "price_verified_live": false
+}

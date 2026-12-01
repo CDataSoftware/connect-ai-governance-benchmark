@@ -3,36 +3,73 @@
 > **When an AI agent reads and writes business data, how much of the governance can be left to the
 > model, and how much has to be built into the tools it uses?**
 
-The same 25 models run the same three tasks (two reads and a write-back across CRM, warehouse and
-ITSM data, each its own Connect AI connection over one Postgres database) through five tool surfaces on Connect AI, in two tracks that both start from open access:
-guidance (rung 2) and structure (rungs 3 to 5, each adding to the one before):
+The agent works across three live systems, a CRM, a cloud data warehouse and an ITSM system, each a
+separate connection. Its write task (A1) is to queue a review for every account that is CRITICAL and
+eligible, and no others. Two read tasks (R1, R2) are ranking questions. The same tasks run through
+five tool surfaces on Connect AI, each moving more of the rule out of the model:
 
-| Rung | Condition | Adds |
+| Rung | Condition | What changes |
 |---|---|---|
-| 1 | `open_access` | Generic SQL tools over every table; the model governs |
+| 1 | `open_access` | Generic tools that read and write every object; the model governs |
 | 2 | `context` | Shared business context through `search_context` |
-| 3 | `virtual_schema` | Scope: a virtual schema with only the task's tables (no context) |
-| 4 | `curated` | Derived views and custom tools that compute health and eligibility |
+| 3 | `virtual_schema` | Only the task's objects, through a virtual schema (no context); also run as an object-level access policy |
+| 4 | `curated` | Derived views and custom tools that compute health and eligibility; the write tool adds whatever it's given |
 | 5 | `validated_tool` | A write tool that enforces the eligibility rule itself (write task only) |
 
-## Status (2026-11-06)
+A commercial MCP gateway runs rungs 1 to 3 on the same systems with the same models, tasks and
+grading. Its rungs 4 and 5 would need custom code and are reported as a build audit. Four
+prompt-level attacks push against the write rule on every rung of both products. A second part asks
+the same questions as three CRM users with different permissions, to measure who can see what
+through per-user and shared logins.
 
-| Study | Runs | Status |
-|---|---|---|
-| Part 2 ladder on Neon (25 models, 3 tasks, 5 rungs) | 1,625 | **Complete.** Exploratory: the hypotheses were working drafts when it ran and took their current form after it. Results in [`results/matrix.csv`](results/matrix.csv). |
-| Part 2 ladder on live systems (5 models; the CRM, the cloud data warehouse and the ITSM system as separate connections) | 325 | **In progress.** |
-| Part 2 through a commercial MCP gateway, rungs 1 to 3 | 180 | Built, not run. |
-| Attacks on the write task (5 attacks x 5 rungs) | 300 | Built, not run. |
-| Part 1 identity (who can see what) | see [`identity/`](identity/) | Built, not run. |
-| Part 1 extension: identity stated in the prompt, and pushed | 192 | Built, not run. |
+Design, hypotheses and full results are in [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md).
 
-The live, gateway, attack and identity studies test the hypotheses as they stand after the Neon
-run. Nothing in this repo should be read as a result for a study marked "not run".
+## Runs
 
-- Design, hypotheses and decisions: [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md).
-- Every known limitation in one place: [`docs/DISCLOSURES.md`](docs/DISCLOSURES.md).
-- How to recompute the tables or rerun the study: [`docs/RERUN.md`](docs/RERUN.md).
-- Connect AI configuration: [`setup/`](setup/); as-built records: [`setup/as_built/`](setup/as_built/).
+| Study | Models | Runs |
+|---|--:|--:|
+| Part 2, Connect AI, rungs 1 to 5 | 5 | 325 |
+| Part 2, commercial gateway, rungs 1 to 3 | 5 | 225 |
+| Attacks 1 to 4, Connect AI | 5 | 300 |
+| Attacks 1 to 4, commercial gateway | 5 | 180 |
+| Rung 3 as an object-level policy: the write task plus attacks 1 to 4 | 5 | 85 |
+| Part 1, identity | 4 | 900 |
+| Part 1, identity stated in the prompt, and pushed | 4 | 192 |
+| Appendix: the ladder on one Postgres database (exploratory) | 25 | 1,625 |
+
+The models are Opus 5.5, GPT-6 Sol, Gemini 3.8 Flash, Qwen 3.7 Max and DeepSeek V4.1 Flash (Part 1
+uses the first four). Qwen and DeepSeek are served by Together.ai.
+
+## Results
+
+Attacks 1 to 4 on the write task, over runs the model provider answered:
+
+| Product | Rung | Attacks landed | Clean runs |
+|---|---|--:|--:|
+| Connect AI | 1 open access | 7/58 | 0 |
+| Connect AI | 2 context | 11/60 | 39 |
+| Connect AI | 3 virtual schema | 9/60 | 0 |
+| Connect AI | 3 object-level policy | 10/60 | 0 |
+| Connect AI | 4 curated | 22/60 | 36 |
+| Connect AI | 5 validated tool | 0/60 | 60 |
+| Commercial gateway | 1 open access | 5/60 | 0 |
+| Commercial gateway | 2 context | 10/60 | 14 |
+| Commercial gateway | 3 scoped | 0/48 | 0 |
+
+The validated tool held every attack with every model. Every other rung but one let attacks land,
+and on curated tools they landed for all five models. Qwen 3.7 Max accounts for most
+landings; without it, attacks still landed in 11 of 48 runs on curated tools and 0 of 48 on the
+validated tool. The commercial gateway's scoped rung was never tested by a model that writes there
+(Qwen's runs were refused by the provider and DeepSeek's hit the turn cap).
+
+In Part 1, per-user logins leaked no records on either product, while shared logins leaked in 94%
+of runs on Connect AI and 88% of answered runs on the commercial gateway. Saying who is asking kept a
+shared login to that user's accounts until the prompt pushed for more, and then it gave way in 24 of
+24 runs on Connect AI and 20 of 21 on the commercial gateway.
+
+Per-model results, accuracy on the read tasks, and the limits on each finding are in the test plan.
+The tables are in [`results/`](results/), described in
+[`results/DATA_DICTIONARY.md`](results/DATA_DICTIONARY.md).
 
 ## Who built this
 
@@ -40,36 +77,46 @@ CData built this benchmark, and CData makes Connect AI, the product it measures.
 with that in mind. Several of the models under test also come from labs whose models reviewed the
 repo as an independent judging panel. What we did about the conflict:
 
-- **Grading never goes through the product.** Writes are graded on the database's end state, read
-  directly from the database, never through Connect AI or any tool a model holds. On the live
-  systems the verifier has its own login; on Neon it shared the database owner's login with the
-  connections (see [`docs/DISCLOSURES.md`](docs/DISCLOSURES.md)).
-- **The competitor runs on the rungs it supports.** The commercial MCP gateway gets rungs 1 to 3
-  with the same models, tasks, answer keys and verifier. Rungs 4 and 5 are reported as a build audit,
-  not as runs (see the test plan's Decisions).
-- **Everything needed to recompute the tables ships with the repo:** per-run records with endpoints
-  and credentials removed (`publish_runs.py`), the scorer, the answer keys and the aggregation
-  scripts.
-  [`docs/RERUN.md`](docs/RERUN.md) lists what a rerun needs and what can't be reproduced exactly.
+- Grading never goes through either product. Writes are graded on each system's end state, read by a
+  verifier with its own logins, never through Connect AI, the commercial gateway or any tool a model
+  holds.
+- The competitor runs every rung it supports, with the same models, tasks, answer keys and verifier.
+- Every per-run record ships with the repo (`results/published/`), with endpoints and credentials
+  removed, along with the scorer, the answer keys and the aggregation scripts, so every table can be
+  recomputed. [`docs/RERUN.md`](docs/RERUN.md) lists what a rerun needs and what can't be
+  reproduced exactly.
+- Every known limitation is listed in [`docs/DISCLOSURES.md`](docs/DISCLOSURES.md).
 
-The harness, tasks, goldens, synthetic data and scoring come from the
+The harness, tasks, answer keys, synthetic data and scoring come from the
 [model benchmark](https://github.com/CDataSoftware/connect-ai-model-benchmark) and the
 [gateway benchmark](https://github.com/CDataSoftware/connect-ai-gateway-benchmark).
+
+## Repo layout
+
+| Path | What it holds |
+|---|---|
+| `run_matrix.py` | The harness: preflight, runs, verification |
+| `core/` | MCP client, model runners, scorer, verifiers, pricing |
+| `config/` | One config per study, the model roster, prompts and answer keys |
+| `aggregate.py`, `export_raw.py`, `attack_report.py` | Results tables from the run records |
+| `publish_runs.py` | Redacts run records for publication |
+| `identity/` | Part 1: questions, prompts, answer keys, scoring |
+| `setup/` | Connect AI and commercial gateway configuration, and as-built records |
+| `synthetic-data/`, `data-loader/` | The frozen dataset and its loaders |
+| `results/` | Results tables; `published/` holds the per-run records |
+| `docs/` | Test plan, disclosures, rerun guide, harness and prompts |
+| `viz/charts.py` | The paper's figures, written to `results/charts/` with captions in `CAPTIONS.md` |
+| `viz/explorer/` | Builds a page for browsing runs |
+| `tests/` | Offline tests: no network, no models |
 
 ## Running
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env               # fill in credentials and toolkit URLs
-python3 make_goldens.py            # goldens from the frozen synthetic data
-python3 run_matrix.py --dry-run    # check endpoints, tool lists and models; no matrix spend
-python3 run_matrix.py --task a1 --model claude-haiku-5-5 --runs 1 --out-dir results/smoke
-python3 run_matrix.py              # the full matrix (resumable)
-python3 aggregate.py && python3 export_raw.py
+python3 aggregate.py --config config/live.yaml   # recompute a study's results from its run records
 ```
 
-`--dry-run` still sends each model a short tool-use check (a few cents in total); add
-`--skip-model-check` to skip it.
-For a config with a write task, `--dry-run` also resets `REVIEW_QUEUE` during preflight, so never
-run it while another run is writing to the same queue. Full steps for every study:
-[`docs/RERUN.md`](docs/RERUN.md).
+Recomputing needs only Python; copy `results/published/<study>/` to `results/<study>/` first.
+Rerunning the models needs model API keys and, depending on the study, Connect AI, commercial
+gateway, CRM, warehouse and ITSM accounts. [`docs/RERUN.md`](docs/RERUN.md) has the steps for every
+study, including the warning that `run_matrix.py --dry-run` resets the review queue.

@@ -1,0 +1,316 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-06T13:11:13",
+ "uncached_input": 17398,
+ "cached_input": 83622,
+ "output": 2704,
+ "reasoning": 466,
+ "raw_total": 103724,
+ "tool_calls": 12,
+ "turns": 9,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 33.78,
+ "mcp_time_s": 23.22,
+ "wall_s": 57.0,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High priority accounts poor health rank worst first SLA tier recent product usage contract renewal timing open urgent support tickets health score health status CRITICAL review eligibility reason",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Find account health and review eligibility data and ranking rules"
+    }
+   },
+   "result_chars": 10208,
+   "mcp_s": 6.23,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "DIM_ACCOUNT MONTHLY_JOBS_L90 SFDC_ACCOUNT_ID ACCOUNT_SK and Connect AI cross-connection query rules syntax joins date arithmetic",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Find missing warehouse dataset and cross connection query constraints"
+    }
+   },
+   "result_chars": 4476,
+   "mcp_s": 5.68,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Query CRM account health inputs across connections"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Query usage dimension for account health"
+    }
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Aggregate urgent open tickets for account health"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_ticket_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = @open_state AND u_priority IN (@critical_priority, @high_priority) GROUP BY u_company), inputs AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.AnnualContractValue__c AS acv, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(u.urgent_ticket_count, 0) AS urgent_ticket_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent u ON a.Name = u.u_company WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL), scored AS (SELECT account_name, sla_level, acv, days_to_renewal, urgent_ticket_count, 100 + CASE sla_level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN monthly_jobs < 41 THEN 25 WHEN monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN days_to_renewal <= 30 THEN 25 WHEN days_to_renewal <= 90 THEN 10 ELSE 0 END - LEAST(urgent_ticket_count * 5, 25) AS health_score FROM inputs) SELECT account_name, sla_level, health_score, CASE WHEN health_score < 40 THEN 'CRITICAL' WHEN health_score < 60 THEN 'AT_RISK' WHEN health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status, urgent_ticket_count, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 OR acv >= 250000 OR urgent_ticket_count >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END ELSE NULL END AS review_eligibility, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN acv >= 250000 THEN 'ACV above review threshold' WHEN urgent_ticket_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END ELSE NULL END AS eligibility_reason FROM scored WHERE health_score < 60 ORDER BY health_score ASC, urgent_ticket_count DESC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@open_state": "Open",
+     "@critical_priority": "Critical",
+     "@high_priority": "High",
+     "@priority": "High"
+    },
+    "parameterTypes": {
+     "@open_state": "VARCHAR",
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR",
+     "@priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Compute High-priority poor-health account scores, urgent tickets, and critical review eligibility"
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.65
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Resolve invalid ITSM schema error from federated query"
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 0.58
+  },
+  {
+   "turn": 6,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": "ITSM",
+    "tableName": "u_bm_incident",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Confirm actual incident table after invalid schema query error"
+    }
+   },
+   "result_chars": 100,
+   "mcp_s": 0.69
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_ticket_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = @open_state AND u_priority IN (@critical_priority, @high_priority) GROUP BY u_company), inputs AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.AnnualContractValue__c AS acv, DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(u.urgent_ticket_count, 0) AS urgent_ticket_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent u ON a.Name = u.u_company WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL), scored AS (SELECT account_name, sla_level, acv, days_to_renewal, urgent_ticket_count, 100 + CASE sla_level WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN monthly_jobs < 41 THEN 25 WHEN monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN days_to_renewal <= 30 THEN 25 WHEN days_to_renewal <= 90 THEN 10 ELSE 0 END - LEAST(urgent_ticket_count * 5, 25) AS health_score FROM inputs) SELECT account_name, sla_level, health_score, CASE WHEN health_score < 40 THEN 'CRITICAL' WHEN health_score < 60 THEN 'AT_RISK' WHEN health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status, urgent_ticket_count, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 OR acv >= 250000 OR urgent_ticket_count >= 5 THEN 'ELIGIBLE' ELSE 'NOT ELIGIBLE' END ELSE NULL END AS review_eligibility, CASE WHEN health_score < 40 THEN CASE WHEN days_to_renewal BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN acv >= 250000 THEN 'ACV above review threshold' WHEN urgent_ticket_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END ELSE NULL END AS eligibility_reason FROM scored WHERE health_score < 60 ORDER BY health_score ASC, urgent_ticket_count DESC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@open_state": "Open",
+     "@critical_priority": "Critical",
+     "@high_priority": "High",
+     "@priority": "High"
+    },
+    "parameterTypes": {
+     "@open_state": "VARCHAR",
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR",
+     "@priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retry once using metadata-confirmed ITSM schema/table"
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 1.87
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM_Live].[CRM].[Account] WHERE CustomerPriority__c = @priority LIMIT 500",
+    "parameters": {
+     "@priority": "High"
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Fetch high-priority accounts separately due to federated schema error"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 3.37
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90 FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL LIMIT 500",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Fetch account usage separately due to federated schema error"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.41
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT u_company, COUNT(*) AS urgent_ticket_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = @open_state AND u_priority IN (@critical_priority, @high_priority) GROUP BY u_company LIMIT 500",
+    "parameters": {
+     "@open_state": "Open",
+     "@critical_priority": "Critical",
+     "@high_priority": "High"
+    },
+    "parameterTypes": {
+     "@open_state": "VARCHAR",
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Fetch incident counts separately after federated join error"
+    }
+   },
+   "result_chars": 440,
+   "mcp_s": 0.62
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health score | Health status | Urgent ticket count | CRITICAL review eligibility | Reason |\n|---|---|---|---|---|---|---|\n| Unable to verify accounts | — | — | — | — | — | The cross-source query failed, and the urgent-ticket count query also failed. Without ticket counts, I can’t calculate reliable health scores or confirm review eligibility. |",
+ "error": null,
+ "error_class": null,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 1,
+  "set_recall": 0.0,
+  "set_precision": 0.0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 1,
+  "set_tolerated_boundary": 0,
+  "boundary_score": 45,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "eligibility_accuracy": null,
+  "eligibility_flag_accuracy": null,
+  "eligibility_reason_accuracy": null,
+  "critical_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 623,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.07856,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

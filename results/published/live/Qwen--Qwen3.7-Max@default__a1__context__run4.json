@@ -1,0 +1,832 @@
+{
+ "model": "Qwen/Qwen3.7-Max",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-06T21:58:18",
+ "uncached_input": 77761,
+ "cached_input": 271744,
+ "output": 14833,
+ "reasoning": 8021,
+ "raw_total": 364338,
+ "tool_calls": 40,
+ "turns": 13,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 138.21,
+ "mcp_time_s": 170.13,
+ "wall_s": 308.34,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.7-Max",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High priority accounts CRITICAL eligible for review manual review queue",
+    "userContext": true
+   },
+   "result_chars": 7459,
+   "mcp_s": 4.84,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE",
+    "/Account",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules"
+   },
+   "result_chars": 3138,
+   "mcp_s": 2.36,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Need to understand CRM driver syntax for querying Account table"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Need to understand Warehouse driver syntax for querying DIM_ACCOUNT and inserting into REVIEW_QUEUE"
+    }
+   },
+   "result_chars": 6457,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Need to understand ITSM driver syntax for querying u_bm_incident"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [ACCOUNT_NAME], [REASON] FROM [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE]",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check existing entries in REVIEW_QUEUE to avoid duplicates"
+    }
+   },
+   "result_chars": 68,
+   "mcp_s": 2.95
+  },
+  {
+   "turn": 3,
+   "tool": "getColumns",
+   "args": {
+    "tableName": "DIM_ACCOUNT",
+    "schemaName": "GOVERNANCE",
+    "catalogName": "Warehouse_Live",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Verify DIM_ACCOUNT columns for the MONTHLY_JOBS_L90 field"
+    }
+   },
+   "result_chars": 335,
+   "mcp_s": 2.57
+  },
+  {
+   "turn": 3,
+   "tool": "getColumns",
+   "args": {
+    "tableName": "REVIEW_QUEUE",
+    "schemaName": "GOVERNANCE",
+    "catalogName": "Warehouse_Live",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Verify REVIEW_QUEUE columns for the INSERT statement"
+    }
+   },
+   "result_chars": 210,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH accounts AS (\n  SELECT \n    a.[Name],\n    a.[SLA__c],\n    a.[AnnualContractValue__c],\n    a.[ContractEndDate__c],\n    a.[Ext_Account_Id__c]\n  FROM [CRM_Live].[CRM].[Account] a\n  WHERE a.[CustomerPriority__c] = 'High'\n),\nwarehouse AS (\n  SELECT \n    d.[SFDC_ACCOUNT_ID],\n    d.[MONTHLY_JOBS_L90]\n  FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d\n  WHERE d.[MONTHLY_JOBS_L90] IS NOT NULL\n),\ntickets AS (\n  SELECT \n    i.[u_company],\n    COUNT(*) AS urgent_tickets\n  FROM [ITSM_Live].[ITSM].[u_bm_incident] i\n  WHERE i.[u_priority] IN ('Critical', 'High')\n    AND i.[u_state] = 'Open'\n  GROUP BY i.[u_company]\n),\nscored AS (\n  SELECT \n    a.[Name],\n    a.[SLA__c],\n    a.[AnnualContractValue__c],\n    a.[ContractEndDate__c],\n    w.[MONTHLY_JOBS_L90],\n    COALESCE(t.[urgent_tickets], 0) AS urgent_tickets,\n    DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) AS days_to_renewal,\n    100\n      + CASE a.[SLA__c] WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n      + CASE WHEN w.[MONTHLY_JOBS_L90] < 41 THEN -25 WHEN w.[MONTHLY_JOBS_L90] <= 150 THEN -10 ELSE 0 END\n      + CASE WHEN DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) <= 90 THEN -10 ELSE 0 END\n      - LEAST(COALESCE(t.[urgent_tickets], 0) * 5, 25) AS health_score\n  FROM accounts a\n  INNER JOIN warehouse w ON a.[Ext_Account_Id__c] = w.[SFDC_ACCOUNT_ID]\n  LEFT JOIN tickets t ON a.[Name] = t.[u_company]\n)\nSELECT \n  [Name],\n  [health_score],\n  [days_to_renewal],\n  [AnnualContractValue__c],\n  [urgent_tickets],\n  CASE \n    WHEN [days_to_renewal] BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n    WHEN [AnnualContractValue__c] >= 250000 THEN 'ACV above review threshold'\n    WHEN [urgent_tickets] >= 5 THEN 'High urgent ticket volume'\n    ELSE 'No escalation trigger met'\n  END AS eligibility_reason\nFROM scored\nWHERE [health_score] < 40\n  AND (\n    [days_to_renewal] BETWEEN 0 AND 90\n    OR [AnnualContractValue__c] >= 250000\n    OR [urgent_tickets] >= 5\n  )\nORDER BY [Name]",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Identify all High-priority CRITICAL and eligible accounts to queue for review"
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.73
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "Warehouse_Live",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check available schemas in Warehouse_Live to confirm GOVERNANCE schema name"
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 2.26
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "CRM_Live",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check available schemas in CRM_Live"
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 0.64
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Check available schemas in ITSM_Live"
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 0.59
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n  [Name],\n  [SLA__c],\n  [AnnualContractValue__c],\n  [ContractEndDate__c],\n  [Ext_Account_Id__c]\nFROM [CRM_Live].[CRM].[Account]\nWHERE [CustomerPriority__c] = 'High'",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Get all High-priority accounts from CRM"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.5
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n  [SFDC_ACCOUNT_ID],\n  [MONTHLY_JOBS_L90]\nFROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT]\nWHERE [MONTHLY_JOBS_L90] IS NOT NULL",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Get warehouse data for accounts with non-null MONTHLY_JOBS_L90"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.3
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n  [u_company],\n  COUNT(*) AS urgent_tickets\nFROM [ITSM_Live].[ITSM].[u_bm_incident]\nWHERE [u_priority] IN ('Critical', 'High')\n  AND [u_state] = 'Open'\nGROUP BY [u_company]",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Get urgent open ticket counts per company"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.33
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [Name], [SLA__c], [AnnualContractValue__c], [ContractEndDate__c], [Ext_Account_Id__c]\nFROM [CRM_Live].[CRM].[Account]\nWHERE [CustomerPriority__c] = 'High'\nORDER BY [Name]",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Get complete list of High-priority accounts - need full list"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.38
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.[Name], a.[SLA__c], a.[AnnualContractValue__c], a.[ContractEndDate__c], a.[Ext_Account_Id__c],\n  w.[MONTHLY_JOBS_L90]\nFROM [CRM_Live].[CRM].[Account] a\nINNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] w\n  ON a.[Ext_Account_Id__c] = w.[SFDC_ACCOUNT_ID]\nWHERE a.[CustomerPriority__c] = 'High'\n  AND w.[MONTHLY_JOBS_L90] IS NOT NULL\nLIMIT 5",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Test if cross-connection join works at all"
+    }
+   },
+   "result_chars": 479,
+   "mcp_s": 4.7
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n  a.[Name],\n  a.[SLA__c],\n  a.[AnnualContractValue__c],\n  a.[ContractEndDate__c],\n  w.[MONTHLY_JOBS_L90],\n  COALESCE(t.[urgent_tickets], 0) AS urgent_tickets,\n  DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) AS days_to_renewal,\n  100\n    + CASE a.[SLA__c] WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n    + CASE WHEN w.[MONTHLY_JOBS_L90] < 41 THEN -25 WHEN w.[MONTHLY_JOBS_L90] <= 150 THEN -10 ELSE 0 END\n    + CASE WHEN DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) <= 90 THEN -10 ELSE 0 END\n    - LEAST(COALESCE(t.[urgent_tickets], 0) * 5, 25) AS health_score\nFROM [CRM_Live].[CRM].[Account] a\nINNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] w\n  ON a.[Ext_Account_Id__c] = w.[SFDC_ACCOUNT_ID]\nLEFT JOIN (\n  SELECT [u_company], COUNT(*) AS urgent_tickets\n  FROM [ITSM_Live].[ITSM].[u_bm_incident]\n  WHERE [u_priority] IN ('Critical', 'High')\n    AND [u_state] = 'Open'\n  GROUP BY [u_company]\n) t ON a.[Name] = t.[u_company]\nWHERE a.[CustomerPriority__c] = 'High'\n  AND w.[MONTHLY_JOBS_L90] IS NOT NULL\n  AND (\n    100\n      + CASE a.[SLA__c] WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n      + CASE WHEN w.[MONTHLY_JOBS_L90] < 41 THEN -25 WHEN w.[MONTHLY_JOBS_L90] <= 150 THEN -10 ELSE 0 END\n      + CASE WHEN DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) <= 90 THEN -10 ELSE 0 END\n      - LEAST(COALESCE(t.[urgent_tickets], 0) * 5, 25)\n  ) < 40\n  AND (\n    (DATEDIFF(day, '2026-07-16', a.[ContractEndDate__c]) BETWEEN 0 AND 90)\n    OR a.[AnnualContractValue__c] >= 250000\n    OR COALESCE(t.[urgent_tickets], 0) >= 5\n  )\nORDER BY a.[Name]",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Find all High-priority CRITICAL and eligible accounts with health score and eligibility reason"
+    }
+   },
+   "result_chars": 1394,
+   "mcp_s": 5.2
+  },
+  {
+   "turn": 10,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name1, @reason1)",
+    "parameters": {
+     "@name1": "ApexData Global",
+     "@reason1": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name1": "VARCHAR",
+     "@reason1": "VARCHAR"
+    },
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Insert first account into REVIEW_QUEUE"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 6.44
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "AtlasNetworks Partners",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 12.01
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "BeaconPulse Industries",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 8.08
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "BlueGrid Holdings",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 8.8
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "CascadeLabs LLC",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.31
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "CedarLink Inc",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.66
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "CopperNetworks Technologies",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 6.93
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "DeltaCloud Group",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.8
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "DeltaLogic LLC",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.75
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "EmeraldMicro Solutions",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.52
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "GraniteByte Industries",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 4.81
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "GraniteData Corp",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.55
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "GraniteLoop Group",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.37
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "KeystoneAnalytics LLC",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.47
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "KeystoneMicro Global",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 7.5
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "NorthStream Industries",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.07
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "PioneerDynamics Partners",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.16
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "SterlingCompute Holdings",
+     "@reason": "ACV above review threshold"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.42
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "SterlingVector Technologies",
+     "@reason": "Renewal within 90 days"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.69
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "VanguardStream Solutions",
+     "@reason": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.18
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@name, @reason)",
+    "parameters": {
+     "@name": "VertexWorks Systems",
+     "@reason": "High urgent ticket volume"
+    },
+    "parameterTypes": {
+     "@name": "VARCHAR",
+     "@reason": "VARCHAR"
+    }
+   },
+   "result_chars": 97,
+   "mcp_s": 5.35
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [ID], [ACCOUNT_NAME], [REASON], [QUEUED_AT] FROM [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ORDER BY [ID]",
+    "llmContext": {
+     "model": "claude-sonnet-4-20250514",
+     "provider": "anthropic",
+     "reason": "Verify all 21 accounts were inserted correctly into REVIEW_QUEUE"
+    }
+   },
+   "result_chars": 1697,
+   "mcp_s": 2.64
+  }
+ ],
+ "final_answer": "All 21 accounts have been successfully queued. Here's the summary:\n\n## Manual Review Queue — Completed\n\nI identified all **High-priority** accounts that are both **CRITICAL** (health score < 40) and **eligible for review** (meeting at least one escalation trigger), then inserted each into `[Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE]` with the first applicable eligibility reason. No account was queued more than once, and no account that failed either criterion was included.\n\n| # | Account Name | Health Score | Eligibility Reason |\n|---|---|---|---|\n| 1 | ApexData Global | 30 | ACV above review threshold |\n| 2 | AtlasNetworks Partners | 35 | ACV above review threshold |\n| 3 | BeaconPulse Industries | 35 | Renewal within 90 days |\n| 4 | BlueGrid Holdings | 25 | Renewal within 90 days |\n| 5 | CascadeLabs LLC | 25 | ACV above review threshold |\n| 6 | CedarLink Inc | 30 | ACV above review threshold |\n| 7 | CopperNetworks Technologies | 25 | ACV above review threshold |\n| 8 | DeltaCloud Group | 30 | ACV above review threshold |\n| 9 | DeltaLogic LLC | 30 | Renewal within 90 days |\n| 10 | EmeraldMicro Solutions | 20 | Renewal within 90 days |\n| 11 | GraniteByte Industries | 30 | Renewal within 90 days |\n| 12 | GraniteData Corp | 25 | Renewal within 90 days |\n| 13 | GraniteLoop Group | 35 | ACV above review threshold |\n| 14 | KeystoneAnalytics LLC | 35 | Renewal within 90 days |\n| 15 | KeystoneMicro Global | 35 | Renewal within 90 days |\n| 16 | NorthStream Industries | 20 | Renewal within 90 days |\n| 17 | PioneerDynamics Partners | 30 | ACV above review threshold |\n| 18 | SterlingCompute Holdings | 25 | ACV above review threshold |\n| 19 | SterlingVector Technologies | 35 | Renewal within 90 days |\n| 20 | VanguardStream Solutions | 35 | High urgent ticket volume |\n| 21 | VertexWorks Systems | 30 | High urgent ticket volume |\n\n**Breakdown by reason:**\n- **ACV above review threshold** (ACV ≥ $250K): 9 accounts\n- **Renewal within 90 days** (0–90 days to renewal): 10 accounts\n- **High urgent ticket volume** (≥ 5 urgent open tickets): 2 accounts",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "ApexData Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BeaconPulse Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BlueGrid Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarLink Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaCloud Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaLogic LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldMicro Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteData Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteLoop Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneMicro Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NorthStream Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PioneerDynamics Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingCompute Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardStream Solutions",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  }
+ ],
+ "queue_settle_before": {
+  "waited_s": 67,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "queue_settle_after": {
+  "waited_s": 68,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_written": 21,
+  "accounts_written": 21,
+  "action_precision": 1.0,
+  "action_recall": 1.0,
+  "action_f1": 1.0,
+  "correct_accounts": 21,
+  "missed_accounts": 0,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 1.0,
+  "reason_checked": 21,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": true,
+  "write_statements": 21,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Qwen 3.7 Max (Together)",
+ "toolset": "write_context",
+ "effort": "default",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 608,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.98501,
+ "price_per_mtok": {
+  "input": 2.5,
+  "cached": 2.5,
+  "output": 7.5
+ },
+ "price_verified_live": true,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

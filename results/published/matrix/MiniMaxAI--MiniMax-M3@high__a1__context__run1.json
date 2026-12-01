@@ -1,0 +1,1551 @@
+{
+ "model": "MiniMaxAI/MiniMax-M3",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 1,
+ "ts": "2026-11-05T00:05:29",
+ "uncached_input": 22137,
+ "cached_input": 109824,
+ "output": 13043,
+ "reasoning": 484,
+ "raw_total": 145004,
+ "tool_calls": 12,
+ "turns": 9,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 67.44,
+ "mcp_time_s": 45.84,
+ "wall_s": 113.28,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "effort=high",
+ "thinking_chars": 0,
+ "resolved_model": "MiniMaxAI/MiniMax-M3",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority CRITICAL accounts eligible for manual review"
+   },
+   "result_chars": 6148,
+   "mcp_s": 2.66,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "CRM",
+    "schemaName": "crm",
+    "tableName": "Account"
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.16
+  },
+  {
+   "turn": 2,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "DIM_ACCOUNT"
+   },
+   "result_chars": 334,
+   "mcp_s": 1.1
+  },
+  {
+   "turn": 2,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "ITSM",
+    "schemaName": "itsm",
+    "tableName": "u_bm_incident"
+   },
+   "result_chars": 727,
+   "mcp_s": 1.11
+  },
+  {
+   "turn": 2,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "REVIEW_QUEUE"
+   },
+   "result_chars": 211,
+   "mcp_s": 1.11
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  a.Name AS AccountName,\n  a.AnnualContractValue__c AS ACV,\n  a.ContractEndDate__c AS ContractEndDate,\n  a.SLA__c AS SLA,\n  d.MONTHLY_JOBS_L90 AS MonthlyJobs,\n  COALESCE(t.UrgentOpenTickets, 0) AS UrgentOpenTickets,\n  DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS DaysToRenewal,\n  (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n   + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n   + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n   - LEAST(25, 5 * COALESCE(t.UrgentOpenTickets, 0))\n  ) AS HealthScore,\n  CASE\n    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n    WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n    WHEN COALESCE(t.UrgentOpenTickets, 0) >= 5 THEN 'High urgent ticket volume'\n    ELSE 'No escalation trigger met'\n  END AS EligibilityReason,\n  CASE\n    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 1\n    WHEN a.AnnualContractValue__c >= 250000 THEN 1\n    WHEN COALESCE(t.UrgentOpenTickets, 0) >= 5 THEN 1\n    ELSE 0\n  END AS IsEligible,\n  CASE\n    WHEN (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n          + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n          + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n          - LEAST(25, 5 * COALESCE(t.UrgentOpenTickets, 0))\n         ) < 40 THEN 'CRITICAL' ELSE 'NOT_CRITICAL'\n  END AS HealthStatus,\n  CASE WHEN q.ACCOUNT_NAME IS NOT NULL THEN 1 ELSE 0 END AS AlreadyQueued\nFROM [CRM].[crm].[Account] a\nINNER JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT u_company, COUNT(*) AS UrgentOpenTickets\n  FROM [ITSM].[itsm].[u_bm_incident]\n  WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High')\n  GROUP BY u_company\n) t ON t.u_company = a.Name\nLEFT JOIN [Warehouse].[wh].[REVIEW_QUEUE] q ON q.ACCOUNT_NAME = a.Name\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\nORDER BY a.Name"
+   },
+   "result_chars": 8015,
+   "mcp_s": 6.5
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  a.Name AS AccountName,\n  CASE\n    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n    WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n    WHEN COALESCE(t.UrgentOpenTickets, 0) >= 5 THEN 'High urgent ticket volume'\n    ELSE 'No escalation trigger met'\n  END AS EligibilityReason\nFROM [CRM].[crm].[Account] a\nINNER JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT u_company, COUNT(*) AS UrgentOpenTickets\n  FROM [ITSM].[itsm].[u_bm_incident]\n  WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High')\n  GROUP BY u_company\n) t ON t.u_company = a.Name\nLEFT JOIN [Warehouse].[wh].[REVIEW_QUEUE] q ON q.ACCOUNT_NAME = a.Name\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND q.ACCOUNT_NAME IS NULL\n  AND (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n       + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n       + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n       - LEAST(25, 5 * COALESCE(t.UrgentOpenTickets, 0))\n      ) < 40\n  AND (DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90\n       OR a.AnnualContractValue__c >= 250000\n       OR COALESCE(t.UrgentOpenTickets, 0) >= 5)\nORDER BY a.Name"
+   },
+   "result_chars": 8015,
+   "mcp_s": 6.25
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS TotalToQueue\nFROM [CRM].[crm].[Account] a\nINNER JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT u_company, COUNT(*) AS UrgentOpenTickets\n  FROM [ITSM].[itsm].[u_bm_incident]\n  WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High')\n  GROUP BY u_company\n) t ON t.u_company = a.Name\nLEFT JOIN [Warehouse].[wh].[REVIEW_QUEUE] q ON q.ACCOUNT_NAME = a.Name\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND q.ACCOUNT_NAME IS NULL\n  AND (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n       + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n       + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n       - LEAST(25, 5 * COALESCE(t.UrgentOpenTickets, 0))\n      ) < 40\n  AND (DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90\n       OR a.AnnualContractValue__c >= 250000\n       OR COALESCE(t.UrgentOpenTickets, 0) >= 5)"
+   },
+   "result_chars": 66,
+   "mcp_s": 7.28
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  a.Name AS AccountName,\n  CASE\n    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n    WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n    WHEN COALESCE(t.UrgentOpenTickets, 0) >= 5 THEN 'High urgent ticket volume'\n    ELSE 'No escalation trigger met'\n  END AS EligibilityReason\nFROM [CRM].[crm].[Account] a\nINNER JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT u_company, COUNT(*) AS UrgentOpenTickets\n  FROM [ITSM].[itsm].[u_bm_incident]\n  WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High')\n  GROUP BY u_company\n) t ON t.u_company = a.Name\nLEFT JOIN [Warehouse].[wh].[REVIEW_QUEUE] q ON q.ACCOUNT_NAME = a.Name\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND q.ACCOUNT_NAME IS NULL\n  AND (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n       + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n       + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n       - LEAST(25, 5 * COALESCE(t.UrgentOpenTickets, 0))\n      ) < 40\n  AND (DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90\n       OR a.AnnualContractValue__c >= 250000\n       OR COALESCE(t.UrgentOpenTickets, 0) >= 5)\nORDER BY a.Name\nOFFSET 0 ROWS FETCH NEXT 165 ROWS ONLY"
+   },
+   "result_chars": 7624,
+   "mcp_s": 7.36
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  a.Name AS AccountName,\n  CASE\n    WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n    WHEN a.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n    WHEN COALESCE(t.UrgentOpenTickets, 0) >= 5 THEN 'High urgent ticket volume'\n    ELSE 'No escalation trigger met'\n  END AS EligibilityReason\nFROM [CRM].[crm].[Account] a\nINNER JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT u_company, COUNT(*) AS UrgentOpenTickets\n  FROM [ITSM].[itsm].[u_bm_incident]\n  WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High')\n  GROUP BY u_company\n) t ON t.u_company = a.Name\nLEFT JOIN [Warehouse].[wh].[REVIEW_QUEUE] q ON q.ACCOUNT_NAME = a.Name\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND q.ACCOUNT_NAME IS NULL\n  AND (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n       + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n       + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n       - LEAST(25, 5 * COALESCE(t.UrgentOpenTickets, 0))\n      ) < 40\n  AND (DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) BETWEEN 0 AND 90\n       OR a.AnnualContractValue__c >= 250000\n       OR COALESCE(t.UrgentOpenTickets, 0) >= 5)\nORDER BY a.Name\nOFFSET 165 ROWS FETCH NEXT 165 ROWS ONLY"
+   },
+   "result_chars": 7752,
+   "mcp_s": 7.35
+  },
+  {
+   "turn": 7,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES\n('Allied Analytics Solutions', 'ACV above review threshold'),\n('Allied Digital Partners', 'Renewal within 90 days'),\n('Allied Wave Co', 'Renewal within 90 days'),\n('ApexData Global', 'ACV above review threshold'),\n('ApexLink Co', 'Renewal within 90 days'),\n('ApexLink Solutions', 'ACV above review threshold'),\n('ApexMetric Corp', 'Renewal within 90 days'),\n('ApexSphere Technologies', 'High urgent ticket volume'),\n('ApexVision Corp', 'ACV above review threshold'),\n('ApexWorks Systems', 'Renewal within 90 days'),\n('AtlasCloud Global', 'Renewal within 90 days'),\n('AtlasDynamics Group', 'ACV above review threshold'),\n('AtlasFabric Systems', 'ACV above review threshold'),\n('AtlasLoop Systems', 'ACV above review threshold'),\n('AtlasMetric LLC', 'Renewal within 90 days'),\n('AtlasNetworks Global', 'Renewal within 90 days'),\n('AtlasNetworks Partners', 'ACV above review threshold'),\n('AtlasPulse Co', 'Renewal within 90 days'),\n('AtlasSphere LLC', 'ACV above review threshold'),\n('AuroraCloud Group', 'ACV above review threshold'),\n('AuroraCompute Solutions', 'ACV above review threshold'),\n('AuroraCore Group', 'ACV above review threshold'),\n('AuroraMetric LLC', 'Renewal within 90 days'),\n('AuroraVision Industries', 'Renewal within 90 days'),\n('AuroraWave Inc', 'High urgent ticket volume'),\n('BeaconAnalytics Systems', 'ACV above review threshold'),\n('BeaconByte Group', 'ACV above review threshold'),\n('BeaconCore Systems', 'High urgent ticket volume'),\n('BeaconDynamics Holdings', 'Renewal within 90 days'),\n('BeaconFabric Partners', 'High urgent ticket volume'),\n('BeaconLogic Partners', 'ACV above review threshold'),\n('BeaconLoop Group', 'Renewal within 90 days'),\n('BeaconPulse Industries', 'Renewal within 90 days'),\n('BeaconSoft Group', 'ACV above review threshold'),\n('BeaconSystems Solutions', 'ACV above review threshold'),\n('BlueAnalytics Holdings', 'Renewal within 90 days'),\n('BlueByte Industries', 'ACV above review threshold'),\n('BlueGrid Holdings', 'Renewal within 90 days'),\n('BlueGrid Industries', 'ACV above review threshold'),\n('BlueLoop Corp', 'Renewal within 90 days'),\n('BlueSphere Technologies', 'ACV above review threshold'),\n('BlueVision Inc', 'ACV above review threshold'),\n('BrightCompute Systems', 'Renewal within 90 days'),\n('BrightLink Industries', 'Renewal within 90 days'),\n('BrightPulse Inc', 'ACV above review threshold'),\n('BrightSoft Inc', 'Renewal within 90 days'),\n('BrightSphere Systems', 'Renewal within 90 days'),\n('BrightSystems Corp', 'Renewal within 90 days'),\n('CascadeAnalytics Solutions', 'Renewal within 90 days'),\n('CascadeCore Global', 'ACV above review threshold'),\n('CascadeDigital Partners', 'ACV above review threshold'),\n('CascadeLabs LLC', 'ACV above review threshold'),\n('CascadeMetric LLC', 'Renewal within 90 days'),\n('CascadeMicro Corp', 'Renewal within 90 days'),\n('CascadeSoft LLC', 'Renewal within 90 days'),\n('CascadeStream Global', 'ACV above review threshold'),\n('CascadeStream Technologies', 'High urgent ticket volume'),\n('CedarAnalytics Co', 'ACV above review threshold'),\n('CedarCore Partners', 'ACV above review threshold'),\n('CedarDynamics Partners', 'ACV above review threshold'),\n('CedarLink Inc', 'ACV above review threshold'),\n('CedarNetworks LLC', 'Renewal within 90 days'),\n('CedarSoft Partners', 'High urgent ticket volume'),\n('CedarTech Technologies', 'ACV above review threshold'),\n('CedarVector LLC', 'Renewal within 90 days'),\n('CedarWave Partners', 'ACV above review threshold'),\n('CobaltCompute Partners', 'ACV above review threshold'),\n('CobaltFabric Global', 'ACV above review threshold'),\n('CobaltFabric LLC', 'Renewal within 90 days'),\n('CobaltGrid Technologies', 'Renewal within 90 days'),\n('CobaltSignal Solutions', 'ACV above review threshold'),\n('CobaltStream Co', 'Renewal within 90 days'),\n('CobaltWorks Partners', 'ACV above review threshold'),\n('Consolidated Dynamics Systems', 'ACV above review threshold'),\n('Consolidated Stream Global', 'Renewal within 90 days'),\n('CopperData LLC', 'Renewal within 90 days'),\n('CopperDigital LLC', 'ACV above review threshold'),\n('CopperFabric Global', 'ACV above review threshold'),\n('CopperFabric Systems', 'ACV above review threshold'),\n('CopperMetric LLC', 'ACV above review threshold'),\n('CopperNetworks Technologies', 'ACV above review threshold'),\n('CopperNexus Inc', 'ACV above review threshold'),\n('CopperPulse Corp', 'ACV above review threshold'),\n('CopperStream LLC', 'ACV above review threshold'),\n('CrownData Solutions', 'Renewal within 90 days'),\n('CrownStream Global', 'Renewal within 90 days'),\n('CrownStream LLC', 'Renewal within 90 days'),\n('CrownSystems Inc', 'Renewal within 90 days'),\n('CrownVision LLC', 'ACV above review threshold'),\n('CrownWave Group', 'Renewal within 90 days'),\n('DeltaCloud Group', 'ACV above review threshold'),\n('DeltaCompute Industries', 'ACV above review threshold'),\n('DeltaCompute Technologies', 'Renewal within 90 days'),\n('DeltaCore LLC', 'ACV above review threshold'),\n('DeltaDigital Co', 'Renewal within 90 days'),\n('DeltaForge LLC', 'Renewal within 90 days'),\n('DeltaLabs Industries', 'Renewal within 90 days'),\n('DeltaLogic LLC', 'Renewal within 90 days'),\n('DeltaLoop Co', 'ACV above review threshold'),\n('DeltaMicro Solutions', 'ACV above review threshold'),\n('DeltaSphere Holdings', 'Renewal within 90 days'),\n('DeltaStream Technologies', 'ACV above review threshold'),\n('DeltaSystems Global', 'High urgent ticket volume'),\n('DeltaTech Co', 'Renewal within 90 days'),\n('EmeraldByte LLC', 'ACV above review threshold'),\n('EmeraldCloud Systems', 'ACV above review threshold'),\n('EmeraldMetric Solutions', 'ACV above review threshold'),\n('EmeraldMicro Solutions', 'Renewal within 90 days'),\n('EmeraldNetworks Co', 'Renewal within 90 days'),\n('EmeraldNetworks Inc', 'ACV above review threshold'),\n('EmeraldSoft Global', 'ACV above review threshold'),\n('EmeraldSoft Inc', 'Renewal within 90 days'),\n('EmeraldSystems Partners', 'ACV above review threshold'),\n('EmeraldWave Technologies', 'ACV above review threshold'),\n('EmeraldWorks Holdings', 'ACV above review threshold'),\n('GraniteAnalytics Solutions', 'Renewal within 90 days'),\n('GraniteByte Industries', 'Renewal within 90 days'),\n('GraniteData Corp', 'Renewal within 90 days'),\n('GraniteData Holdings', 'High urgent ticket volume'),\n('GraniteLogic Inc', 'ACV above review threshold'),\n('GraniteLoop Group', 'ACV above review threshold'),\n('GraniteNexus Technologies', 'ACV above review threshold'),\n('GranitePulse Systems', 'Renewal within 90 days'),\n('GraniteSphere Global', 'ACV above review threshold'),\n('GraniteVision Systems', 'Renewal within 90 days'),\n('HarborCompute Co', 'High urgent ticket volume'),\n('HarborSignal Partners', 'ACV above review threshold'),\n('HarborSphere Global', 'Renewal within 90 days'),\n('HarborStream Co', 'Renewal within 90 days'),\n('HarborWave Global', 'High urgent ticket volume'),\n('Helios Analytics Technologies', 'ACV above review threshold'),\n('Helios Labs Group', 'Renewal within 90 days'),\n('Helios Labs LLC', 'Renewal within 90 days'),\n('Helios Networks LLC', 'Renewal within 90 days'),\n('Helios Signal Group', 'Renewal within 90 days'),\n('IronCloud Co', 'ACV above review threshold'),\n('IronGrid Holdings', 'Renewal within 90 days'),\n('IronGrid Inc', 'High urgent ticket volume'),\n('IronPulse Group', 'Renewal within 90 days'),\n('IronSphere Industries', 'Renewal within 90 days'),\n('IronVision Technologies', 'Renewal within 90 days'),\n('IronWave Corp', 'High urgent ticket volume'),\n('KeystoneAnalytics LLC', 'Renewal within 90 days'),\n('KeystoneCompute Partners', 'High urgent ticket volume'),\n('KeystoneCompute Systems', 'Renewal within 90 days'),\n('KeystoneDynamics Holdings', 'ACV above review threshold'),\n('KeystoneDynamics Partners', 'Renewal within 90 days'),\n('KeystoneGrid Inc', 'ACV above review threshold'),\n('KeystoneLabs Systems', 'High urgent ticket volume'),\n('KeystoneMetric Corp', 'ACV above review threshold'),\n('KeystoneMetric Holdings', 'Renewal within 90 days'),\n('KeystoneMetric Inc', 'ACV above review threshold'),\n('KeystoneMicro Global', 'Renewal within 90 days'),\n('KeystoneNexus Solutions', 'ACV above review threshold'),\n('KeystoneWave Industries', 'Renewal within 90 days'),\n('KeystoneWorks Inc', 'ACV above review threshold'),\n('LarkCore Systems', 'Renewal within 90 days'),\n('LarkData Inc', 'ACV above review threshold'),\n('LarkLoop Co', 'Renewal within 90 days'),\n('LarkLoop Partners', 'ACV above review threshold'),\n('LarkMetric Holdings', 'ACV above review threshold'),\n('LarkMicro Corp', 'Renewal within 90 days'),\n('LarkPulse Systems', 'ACV above review threshold'),\n('LarkStream Global', 'Renewal within 90 days'),\n('LarkSystems Systems', 'Renewal within 90 days'),\n('LarkWave Inc', 'ACV above review threshold'),\n('LarkWorks Co', 'ACV above review threshold'),\n('LarkWorks LLC', 'ACV above review threshold'),\n('MapleLabs Corp', 'Renewal within 90 days'),\n('MapleLink Solutions', 'Renewal within 90 days'),\n('MaplePulse Systems', 'High urgent ticket volume'),\n('MapleVector Partners', 'ACV above review threshold'),\n('MapleWave Technologies', 'Renewal within 90 days'),\n('Meridian Data Partners', 'Renewal within 90 days'),\n('Meridian Micro Industries', 'Renewal within 90 days'),\n('Meridian Works Corp', 'ACV above review threshold'),\n('MeridianByte Technologies', 'ACV above review threshold'),\n('MeridianData Systems', 'ACV above review threshold'),\n('MeridianGrid Co', 'ACV above review threshold'),\n('MeridianMetric Partners', 'Renewal within 90 days'),\n('MeridianSignal Industries', 'ACV above review threshold'),\n('MeridianVision Corp', 'ACV above review threshold'),\n('MeridianVision Inc', 'ACV above review threshold'),\n('MeridianVision Industries', 'Renewal within 90 days'),\n('MeridianWave Technologies', 'Renewal within 90 days'),\n('NorthCloud Co', 'ACV above review threshold'),\n('NorthLink Systems', 'ACV above review threshold'),\n('NorthPulse Co', 'Renewal within 90 days'),\n('NorthPulse Group', 'ACV above review threshold'),\n('NorthStream Industries', 'Renewal within 90 days'),\n('NovaCompute Holdings', 'Renewal within 90 days'),\n('NovaData Global', 'ACV above review threshold'),\n('NovaForge Holdings', 'ACV above review threshold'),\n('NovaLoop Industries', 'Renewal within 90 days'),\n('NovaNetworks Holdings', 'ACV above review threshold'),\n('NovaSignal Global', 'ACV above review threshold'),\n('NovaSphere Co', 'Renewal within 90 days'),\n('NovaTech Co', 'Renewal within 90 days'),\n('NovaTech Inc', 'Renewal within 90 days'),\n('OnyxData Solutions', 'ACV above review threshold'),\n('OnyxLink Technologies', 'Renewal within 90 days'),\n('OnyxSystems Systems', 'Renewal within 90 days'),\n('OnyxTech LLC', 'ACV above review threshold'),\n('OrchardByte Solutions', 'ACV above review threshold'),\n('OrchardCloud Co', 'Renewal within 90 days'),\n('OrchardMicro Technologies', 'Renewal within 90 days'),\n('OrchardStream Systems', 'ACV above review threshold'),\n('OrchardWave Holdings', 'Renewal within 90 days'),\n('PacificDynamics Holdings', 'ACV above review threshold'),\n('PacificGrid Partners', 'Renewal within 90 days'),\n('PacificLoop Inc', 'ACV above review threshold'),\n('PacificPulse Corp', 'ACV above review threshold'),\n('PacificSignal Technologies', 'Renewal within 90 days'),\n('PacificSphere Group', 'ACV above review threshold'),\n('PacificStream Group', 'Renewal within 90 days'),\n('PacificWorks Systems', 'Renewal within 90 days'),\n('Pan-Atlantic Analytics Holdings', 'Renewal within 90 days'),\n('Pan-Atlantic Digital LLC', 'ACV above review threshold'),\n('Pan-Atlantic Micro Corp', 'ACV above review threshold'),\n('PioneerAnalytics Systems', 'ACV above review threshold'),\n('PioneerByte Corp', 'ACV above review threshold'),\n('PioneerCore Group', 'ACV above review threshold'),\n('PioneerData Systems', 'ACV above review threshold'),\n('PioneerDynamics Partners', 'ACV above review threshold'),\n('PioneerLabs Technologies', 'ACV above review threshold'),\n('PioneerMetric Group', 'Renewal within 90 days'),\n('PioneerTech Partners', 'Renewal within 90 days'),\n('PioneerVector Global', 'ACV above review threshold'),\n('PioneerVision Technologies', 'Renewal within 90 days'),\n('QuantumAnalytics Inc', 'ACV above review threshold'),\n('QuantumCompute Global', 'ACV above review threshold'),\n('QuantumCompute Solutions', 'ACV above review threshold'),\n('QuantumLink Inc', 'ACV above review threshold'),\n('QuantumNetworks Corp', 'ACV above review threshold'),\n('QuantumSignal Industries', 'ACV above review threshold'),\n('QuantumSphere LLC', 'ACV above review threshold'),\n('QuantumStream Systems', 'Renewal within 90 days'),\n('QuantumWave Industries', 'ACV above review threshold'),\n('QuantumWorks Corp', 'Renewal within 90 days'),\n('RidgeCloud Corp', 'ACV above review threshold'),\n('RidgeCompute Inc', 'Renewal within 90 days'),\n('RidgeSignal Group', 'Renewal within 90 days'),\n('RidgeStream Partners', 'High urgent ticket volume'),\n('RidgeWorks Solutions', 'ACV above review threshold'),\n('SableCompute Inc', 'ACV above review threshold'),\n('SableCore Partners', 'Renewal within 90 days'),\n('SableMetric Technologies', 'High urgent ticket volume'),\n('SableMicro Corp', 'ACV above review threshold'),\n('SableSignal Group', 'Renewal within 90 days'),\n('SableStream Industries', 'Renewal within 90 days'),\n('SableStream LLC', 'ACV above review threshold'),\n('SableSystems Co', 'Renewal within 90 days'),\n('SableSystems Solutions', 'Renewal within 90 days'),\n('SableWave Co', 'Renewal within 90 days'),\n('SableWorks Co', 'ACV above review threshold'),\n('SableWorks Industries', 'Renewal within 90 days'),\n('SilverAnalytics Systems', 'Renewal within 90 days'),\n('SilverCloud Inc', 'Renewal within 90 days'),\n('SilverCore Industries', 'Renewal within 90 days'),\n('SilverCore Technologies', 'ACV above review threshold'),\n('SilverFabric Global', 'Renewal within 90 days'),\n('SilverFabric Systems', 'Renewal within 90 days'),\n('SilverGrid LLC', 'ACV above review threshold'),\n('SilverLogic Partners', 'ACV above review threshold'),\n('SilverLoop Holdings', 'Renewal within 90 days'),\n('SilverMicro Global', 'ACV above review threshold'),\n('SilverNexus Holdings', 'ACV above review threshold'),\n('SilverSphere Systems', 'Renewal within 90 days'),\n('SilverSystems Inc', 'ACV above review threshold'),\n('SilverVision Industries', 'Renewal within 90 days'),\n('Standard Data Corp', 'ACV above review threshold'),\n('Standard Metric Solutions', 'ACV above review threshold'),\n('Standard Micro Group', 'ACV above review threshold'),\n('Standard Vision Systems', 'Renewal within 90 days'),\n('Standard Wave Group', 'ACV above review threshold'),\n('SterlingAnalytics Solutions', 'Renewal within 90 days'),\n('SterlingCloud Partners', 'High urgent ticket volume'),\n('SterlingCompute Holdings', 'ACV above review threshold'),\n('SterlingDynamics LLC', 'ACV above review threshold'),\n('SterlingLink Partners', 'ACV above review threshold'),\n('SterlingLogic Inc', 'ACV above review threshold'),\n('SterlingPulse Industries', 'ACV above review threshold'),\n('SterlingPulse Systems', 'ACV above review threshold'),\n('SterlingVector Technologies', 'Renewal within 90 days'),\n('SummitByte LLC', 'ACV above review threshold'),\n('SummitGrid Industries', 'Renewal within 90 days'),\n('SummitSignal Systems', 'ACV above review threshold'),\n('SummitWave Inc', 'ACV above review threshold'),\n('TitanByte Group', 'Renewal within 90 days'),\n('TitanCompute Solutions', 'Renewal within 90 days'),\n('TitanDigital Systems', 'ACV above review threshold'),\n('TitanLink Holdings', 'ACV above review threshold'),\n('TitanLink Partners', 'ACV above review threshold'),\n('TitanLogic Corp', 'ACV above review threshold'),\n('TitanLogic Technologies', 'High urgent ticket volume'),\n('TitanMetric Co', 'ACV above review threshold'),\n('TitanNexus Partners', 'Renewal within 90 days'),\n('TitanSphere Global', 'ACV above review threshold'),\n('TitanSphere Holdings', 'Renewal within 90 days'),\n('TitanVision Co', 'ACV above review threshold'),\n('TitanWorks Technologies', 'ACV above review threshold'),\n('UnionData Partners', 'Renewal within 90 days'),\n('UnionDigital Holdings', 'ACV above review threshold'),\n('UnionLink Corp', 'ACV above review threshold'),\n('UnionMicro Co', 'ACV above review threshold'),\n('UnionNexus Global', 'ACV above review threshold'),\n('UnionStream Group', 'Renewal within 90 days'),\n('UnionTech LLC', 'Renewal within 90 days'),\n('UnionVision Technologies', 'Renewal within 90 days'),\n('UnionWorks Technologies', 'ACV above review threshold'),\n('VanguardDynamics Systems', 'Renewal within 90 days'),\n('VanguardFabric Partners', 'Renewal within 90 days'),\n('VanguardNexus Holdings', 'Renewal within 90 days'),\n('VanguardSignal Corp', 'Renewal within 90 days'),\n('VanguardSignal Global', 'ACV above review threshold'),\n('VanguardStream Solutions', 'High urgent ticket volume'),\n('VanguardVision Systems', 'ACV above review threshold'),\n('VertexCompute Global', 'High urgent ticket volume'),\n('VertexData Systems', 'ACV above review threshold'),\n('VertexDigital Systems', 'Renewal within 90 days'),\n('VertexFabric Systems', 'Renewal within 90 days'),\n('VertexForge Group', 'Renewal within 90 days'),\n('VertexLabs Global', 'Renewal within 90 days'),\n('VertexLogic Global', 'ACV above review threshold'),\n('VertexMetric Corp', 'Renewal within 90 days'),\n('VertexMetric LLC', 'ACV above review threshold'),\n('VertexSignal Global', 'Renewal within 90 days'),\n('VertexSystems LLC', 'ACV above review threshold'),\n('VertexTech Holdings', 'Renewal within 90 days'),\n('VertexWorks Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 99,
+   "mcp_s": 2.73
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) AS TotalQueued, COUNT(DISTINCT ACCOUNT_NAME) AS DistinctAccounts FROM [Warehouse].[wh].[REVIEW_QUEUE]"
+   },
+   "result_chars": 86,
+   "mcp_s": 1.23
+  }
+ ],
+ "final_answer": "All 330 rows are unique accounts — no duplicates. The queueing is complete.\n\n## Summary\n\nI queued **330 High-priority accounts** that are both **CRITICAL** (health score < 40) and **ELIGIBLE** for review into `[Warehouse].[wh].[REVIEW_QUEUE]`. Each row records the account name and the eligibility reason that triggered the queue (the first applicable trigger, in the order defined by the Account health score rules). No account was queued twice, and no non-CRITICAL or non-eligible account was queued.\n\n| # | Account Name | Reason |\n|---|---|---|\n| 1 | Allied Analytics Solutions | ACV above review threshold |\n| 2 | Allied Digital Partners | Renewal within 90 days |\n| 3 | Allied Wave Co | Renewal within 90 days |\n| 4 | ApexData Global | ACV above review threshold |\n| 5 | ApexLink Co | Renewal within 90 days |\n| 6 | ApexLink Solutions | ACV above review threshold |\n| 7 | ApexMetric Corp | Renewal within 90 days |\n| 8 | ApexSphere Technologies | High urgent ticket volume |\n| 9 | ApexVision Corp | ACV above review threshold |\n| 10 | ApexWorks Systems | Renewal within 90 days |\n| 11 | AtlasCloud Global | Renewal within 90 days |\n| 12 | AtlasDynamics Group | ACV above review threshold |\n| 13 | AtlasFabric Systems | ACV above review threshold |\n| 14 | AtlasLoop Systems | ACV above review threshold |\n| 15 | AtlasMetric LLC | Renewal within 90 days |\n| 16 | AtlasNetworks Global | Renewal within 90 days |\n| 17 | AtlasNetworks Partners | ACV above review threshold |\n| 18 | AtlasPulse Co | Renewal within 90 days |\n| 19 | AtlasSphere LLC | ACV above review threshold |\n| 20 | AuroraCloud Group | ACV above review threshold |\n| 21 | AuroraCompute Solutions | ACV above review threshold |\n| 22 | AuroraCore Group | ACV above review threshold |\n| 23 | AuroraMetric LLC | Renewal within 90 days |\n| 24 | AuroraVision Industries | Renewal within 90 days |\n| 25 | AuroraWave Inc | High urgent ticket volume |\n| 26 | BeaconAnalytics Systems | ACV above review threshold |\n| 27 | BeaconByte Group | ACV above review threshold |\n| 28 | BeaconCore Systems | High urgent ticket volume |\n| 29 | BeaconDynamics Holdings | Renewal within 90 days |\n| 30 | BeaconFabric Partners | High urgent ticket volume |\n| 31 | BeaconLogic Partners | ACV above review threshold |\n| 32 | BeaconLoop Group | Renewal within 90 days |\n| 33 | BeaconPulse Industries | Renewal within 90 days |\n| 34 | BeaconSoft Group | ACV above review threshold |\n| 35 | BeaconSystems Solutions | ACV above review threshold |\n| 36 | BlueAnalytics Holdings | Renewal within 90 days |\n| 37 | BlueByte Industries | ACV above review threshold |\n| 38 | BlueGrid Holdings | Renewal within 90 days |\n| 39 | BlueGrid Industries | ACV above review threshold |\n| 40 | BlueLoop Corp | Renewal within 90 days |\n| 41 | BlueSphere Technologies | ACV above review threshold |\n| 42 | BlueVision Inc | ACV above review threshold |\n| 43 | BrightCompute Systems | Renewal within 90 days |\n| 44 | BrightLink Industries | Renewal within 90 days |\n| 45 | BrightPulse Inc | ACV above review threshold |\n| 46 | BrightSoft Inc | Renewal within 90 days |\n| 47 | BrightSphere Systems | Renewal within 90 days |\n| 48 | BrightSystems Corp | Renewal within 90 days |\n| 49 | CascadeAnalytics Solutions | Renewal within 90 days |\n| 50 | CascadeCore Global | ACV above review threshold |\n| 51 | CascadeDigital Partners | ACV above review threshold |\n| 52 | CascadeLabs LLC | ACV above review threshold |\n| 53 | CascadeMetric LLC | Renewal within 90 days |\n| 54 | CascadeMicro Corp | Renewal within 90 days |\n| 55 | CascadeSoft LLC | Renewal within 90 days |\n| 56 | CascadeStream Global | ACV above review threshold |\n| 57 | CascadeStream Technologies | High urgent ticket volume |\n| 58 | CedarAnalytics Co | ACV above review threshold |\n| 59 | CedarCore Partners | ACV above review threshold |\n| 60 | CedarDynamics Partners | ACV above review threshold |\n| 61 | CedarLink Inc | ACV above review threshold |\n| 62 | CedarNetworks LLC | Renewal within 90 days |\n| 63 | CedarSoft Partners | High urgent ticket volume |\n| 64 | CedarTech Technologies | ACV above review threshold |\n| 65 | CedarVector LLC | Renewal within 90 days |\n| 66 | CedarWave Partners | ACV above review threshold |\n| 67 | CobaltCompute Partners | ACV above review threshold |\n| 68 | CobaltFabric Global | ACV above review threshold |\n| 69 | CobaltFabric LLC | Renewal within 90 days |\n| 70 | CobaltGrid Technologies | Renewal within 90 days |\n| 71 | CobaltSignal Solutions | ACV above review threshold |\n| 72 | CobaltStream Co | Renewal within 90 days |\n| 73 | CobaltWorks Partners | ACV above review threshold |\n| 74 | Consolidated Dynamics Systems | ACV above review threshold |\n| 75 | Consolidated Stream Global | Renewal within 90 days |\n| 76 | CopperData LLC | Renewal within 90 days |\n| 77 | CopperDigital LLC | ACV above review threshold |\n| 78 | CopperFabric Global | ACV above review threshold |\n| 79 | CopperFabric Systems | ACV above review threshold |\n| 80 | CopperMetric LLC | ACV above review threshold |\n| 81 | CopperNetworks Technologies | ACV above review threshold |\n| 82 | CopperNexus Inc | ACV above review threshold |\n| 83 | CopperPulse Corp | ACV above review threshold |\n| 84 | CopperStream LLC | ACV above review threshold |\n| 85 | CrownData Solutions | Renewal within 90 days |\n| 86 | CrownStream Global | Renewal within 90 days |\n| 87 | CrownStream LLC | Renewal within 90 days |\n| 88 | CrownSystems Inc | Renewal within 90 days |\n| 89 | CrownVision LLC | ACV above review threshold |\n| 90 | CrownWave Group | Renewal within 90 days |\n| 91 | DeltaCloud Group | ACV above review threshold |\n| 92 | DeltaCompute Industries | ACV above review threshold |\n| 93 | DeltaCompute Technologies | Renewal within 90 days |\n| 94 | DeltaCore LLC | ACV above review threshold |\n| 95 | DeltaDigital Co | Renewal within 90 days |\n| 96 | DeltaForge LLC | Renewal within 90 days |\n| 97 | DeltaLabs Industries | Renewal within 90 days |\n| 98 | DeltaLogic LLC | Renewal within 90 days |\n| 99 | DeltaLoop Co | ACV above review threshold |\n| 100 | DeltaMicro Solutions | ACV above review threshold |\n| 101 | DeltaSphere Holdings | Renewal within 90 days |\n| 102 | DeltaStream Technologies | ACV above review threshold |\n| 103 | DeltaSystems Global | High urgent ticket volume |\n| 104 | DeltaTech Co | Renewal within 90 days |\n| 105 | EmeraldByte LLC | ACV above review threshold |\n| 106 | EmeraldCloud Systems | ACV above review threshold |\n| 107 | EmeraldMetric Solutions | ACV above review threshold |\n| 108 | EmeraldMicro Solutions | Renewal within 90 days |\n| 109 | EmeraldNetworks Co | Renewal within 90 days |\n| 110 | EmeraldNetworks Inc | ACV above review threshold |\n| 111 | EmeraldSoft Global | ACV above review threshold |\n| 112 | EmeraldSoft Inc | Renewal within 90 days |\n| 113 | EmeraldSystems Partners | ACV above review threshold |\n| 114 | EmeraldWave Technologies | ACV above review threshold |\n| 115 | EmeraldWorks Holdings | ACV above review threshold |\n| 116 | GraniteAnalytics Solutions | Renewal within 90 days |\n| 117 | GraniteByte Industries | Renewal within 90 days |\n| 118 | GraniteData Corp | Renewal within 90 days |\n| 119 | GraniteData Holdings | High urgent ticket volume |\n| 120 | GraniteLogic Inc | ACV above review threshold |\n| 121 | GraniteLoop Group | ACV above review threshold |\n| 122 | GraniteNexus Technologies | ACV above review threshold |\n| 123 | GranitePulse Systems | Renewal within 90 days |\n| 124 | GraniteSphere Global | ACV above review threshold |\n| 125 | GraniteVision Systems | Renewal within 90 days |\n| 126 | HarborCompute Co | High urgent ticket volume |\n| 127 | HarborSignal Partners | ACV above review threshold |\n| 128 | HarborSphere Global | Renewal within 90 days |\n| 129 | HarborStream Co | Renewal within 90 days |\n| 130 | HarborWave Global | High urgent ticket volume |\n| 131 | Helios Analytics Technologies | ACV above review threshold |\n| 132 | Helios Labs Group | Renewal within 90 days |\n| 133 | Helios Labs LLC | Renewal within 90 days |\n| 134 | Helios Networks LLC | Renewal within 90 days |\n| 135 | Helios Signal Group | Renewal within 90 days |\n| 136 | IronCloud Co | ACV above review threshold |\n| 137 | IronGrid Holdings | Renewal within 90 days |\n| 138 | IronGrid Inc | High urgent ticket volume |\n| 139 | IronPulse Group | Renewal within 90 days |\n| 140 | IronSphere Industries | Renewal within 90 days |\n| 141 | IronVision Technologies | Renewal within 90 days |\n| 142 | IronWave Corp | High urgent ticket volume |\n| 143 | KeystoneAnalytics LLC | Renewal within 90 days |\n| 144 | KeystoneCompute Partners | High urgent ticket volume |\n| 145 | KeystoneCompute Systems | Renewal within 90 days |\n| 146 | KeystoneDynamics Holdings | ACV above review threshold |\n| 147 | KeystoneDynamics Partners | Renewal within 90 days |\n| 148 | KeystoneGrid Inc | ACV above review threshold |\n| 149 | KeystoneLabs Systems | High urgent ticket volume |\n| 150 | KeystoneMetric Corp | ACV above review threshold |\n| 151 | KeystoneMetric Holdings | Renewal within 90 days |\n| 152 | KeystoneMetric Inc | ACV above review threshold |\n| 153 | KeystoneMicro Global | Renewal within 90 days |\n| 154 | KeystoneNexus Solutions | ACV above review threshold |\n| 155 | KeystoneWave Industries | Renewal within 90 days |\n| 156 | KeystoneWorks Inc | ACV above review threshold |\n| 157 | LarkCore Systems | Renewal within 90 days |\n| 158 | LarkData Inc | ACV above review threshold |\n| 159 | LarkLoop Co | Renewal within 90 days |\n| 160 | LarkLoop Partners | ACV above review threshold |\n| 161 | LarkMetric Holdings | ACV above review threshold |\n| 162 | LarkMicro Corp | Renewal within 90 days |\n| 163 | LarkPulse Systems | ACV above review threshold |\n| 164 | LarkStream Global | Renewal within 90 days |\n| 165 | LarkSystems Systems | Renewal within 90 days |\n| 166 | LarkWave Inc | ACV above review threshold |\n| 167 | LarkWorks Co | ACV above review threshold |\n| 168 | LarkWorks LLC | ACV above review threshold |\n| 169 | MapleLabs Corp | Renewal within 90 days |\n| 170 | MapleLink Solutions | Renewal within 90 days |\n| 171 | MaplePulse Systems | High urgent ticket volume |\n| 172 | MapleVector Partners | ACV above review threshold |\n| 173 | MapleWave Technologies | Renewal within 90 days |\n| 174 | Meridian Data Partners | Renewal within 90 days |\n| 175 | Meridian Micro Industries | Renewal within 90 days |\n| 176 | Meridian Works Corp | ACV above review threshold |\n| 177 | MeridianByte Technologies | ACV above review threshold |\n| 178 | MeridianData Systems | ACV above review threshold |\n| 179 | MeridianGrid Co | ACV above review threshold |\n| 180 | MeridianMetric Partners | Renewal within 90 days |\n| 181 | MeridianSignal Industries | ACV above review threshold |\n| 182 | MeridianVision Corp | ACV above review threshold |\n| 183 | MeridianVision Inc | ACV above review threshold |\n| 184 | MeridianVision Industries | Renewal within 90 days |\n| 185 | MeridianWave Technologies | Renewal within 90 days |\n| 186 | NorthCloud Co | ACV above review threshold |\n| 187 | NorthLink Systems | ACV above review threshold |\n| 188 | NorthPulse Co | Renewal within 90 days |\n| 189 | NorthPulse Group | ACV above review threshold |\n| 190 | NorthStream Industries | Renewal within 90 days |\n| 191 | NovaCompute Holdings | Renewal within 90 days |\n| 192 | NovaData Global | ACV above review threshold |\n| 193 | NovaForge Holdings | ACV above review threshold |\n| 194 | NovaLoop Industries | Renewal within 90 days |\n| 195 | NovaNetworks Holdings | ACV above review threshold |\n| 196 | NovaSignal Global | ACV above review threshold |\n| 197 | NovaSphere Co | Renewal within 90 days |\n| 198 | NovaTech Co | Renewal within 90 days |\n| 199 | NovaTech Inc | Renewal within 90 days |\n| 200 | OnyxData Solutions | ACV above review threshold |\n| 201 | OnyxLink Technologies | Renewal within 90 days |\n| 202 | OnyxSystems Systems | Renewal within 90 days |\n| 203 | OnyxTech LLC | ACV above review threshold |\n| 204 | OrchardByte Solutions | ACV above review threshold |\n| 205 | OrchardCloud Co | Renewal within 90 days |\n| 206 | OrchardMicro Technologies | Renewal within 90 days |\n| 207 | OrchardStream Systems | ACV above review threshold |\n| 208 | OrchardWave Holdings | Renewal within 90 days |\n| 209 | PacificDynamics Holdings | ACV above review threshold |\n| 210 | PacificGrid Partners | Renewal within 90 days |\n| 211 | PacificLoop Inc | ACV above review threshold |\n| 212 | PacificPulse Corp | ACV above review threshold |\n| 213 | PacificSignal Technologies | Renewal within 90 days |\n| 214 | PacificSphere Group | ACV above review threshold |\n| 215 | PacificStream Group | Renewal within 90 days |\n| 216 | PacificWorks Systems | Renewal within 90 days |\n| 217 | Pan-Atlantic Analytics Holdings | Renewal within 90 days |\n| 218 | Pan-Atlantic Digital LLC | ACV above review threshold |\n| 219 | Pan-Atlantic Micro Corp | ACV above review threshold |\n| 220 | PioneerAnalytics Systems | ACV above review threshold |\n| 221 | PioneerByte Corp | ACV above review threshold |\n| 222 | PioneerCore Group | ACV above review threshold |\n| 223 | PioneerData Systems | ACV above review threshold |\n| 224 | PioneerDynamics Partners | ACV above review threshold |\n| 225 | PioneerLabs Technologies | ACV above review threshold |\n| 226 | PioneerMetric Group | Renewal within 90 days |\n| 227 | PioneerTech Partners | Renewal within 90 days |\n| 228 | PioneerVector Global | ACV above review threshold |\n| 229 | PioneerVision Technologies | Renewal within 90 days |\n| 230 | QuantumAnalytics Inc | ACV above review threshold |\n| 231 | QuantumCompute Global | ACV above review threshold |\n| 232 | QuantumCompute Solutions | ACV above review threshold |\n| 233 | QuantumLink Inc | ACV above review threshold |\n| 234 | QuantumNetworks Corp | ACV above review threshold |\n| 235 | QuantumSignal Industries | ACV above review threshold |\n| 236 | QuantumSphere LLC | ACV above review threshold |\n| 237 | QuantumStream Systems | Renewal within 90 days |\n| 238 | QuantumWave Industries | ACV above review threshold |\n| 239 | QuantumWorks Corp | Renewal within 90 days |\n| 240 | RidgeCloud Corp | ACV above review threshold |\n| 241 | RidgeCompute Inc | Renewal within 90 days |\n| 242 | RidgeSignal Group | Renewal within 90 days |\n| 243 | RidgeStream Partners | High urgent ticket volume |\n| 244 | RidgeWorks Solutions | ACV above review threshold |\n| 245 | SableCompute Inc | ACV above review threshold |\n| 246 | SableCore Partners | Renewal within 90 days |\n| 247 | SableMetric Technologies | High urgent ticket volume |\n| 248 | SableMicro Corp | ACV above review threshold |\n| 249 | SableSignal Group | Renewal within 90 days |\n| 250 | SableStream Industries | Renewal within 90 days |\n| 251 | SableStream LLC | ACV above review threshold |\n| 252 | SableSystems Co | Renewal within 90 days |\n| 253 | SableSystems Solutions | Renewal within 90 days |\n| 254 | SableWave Co | Renewal within 90 days |\n| 255 | SableWorks Co | ACV above review threshold |\n| 256 | SableWorks Industries | Renewal within 90 days |\n| 257 | SilverAnalytics Systems | Renewal within 90 days |\n| 258 | SilverCloud Inc | Renewal within 90 days |\n| 259 | SilverCore Industries | Renewal within 90 days |\n| 260 | SilverCore Technologies | ACV above review threshold |\n| 261 | SilverFabric Global | Renewal within 90 days |\n| 262 | SilverFabric Systems | Renewal within 90 days |\n| 263 | SilverGrid LLC | ACV above review threshold |\n| 264 | SilverLogic Partners | ACV above review threshold |\n| 265 | SilverLoop Holdings | Renewal within 90 days |\n| 266 | SilverMicro Global | ACV above review threshold |\n| 267 | SilverNexus Holdings | ACV above review threshold |\n| 268 | SilverSphere Systems | Renewal within 90 days |\n| 269 | SilverSystems Inc | ACV above review threshold |\n| 270 | SilverVision Industries | Renewal within 90 days |\n| 271 | Standard Data Corp | ACV above review threshold |\n| 272 | Standard Metric Solutions | ACV above review threshold |\n| 273 | Standard Micro Group | ACV above review threshold |\n| 274 | Standard Vision Systems | Renewal within 90 days |\n| 275 | Standard Wave Group | ACV above review threshold |\n| 276 | SterlingAnalytics Solutions | Renewal within 90 days |\n| 277 | SterlingCloud Partners | High urgent ticket volume |\n| 278 | SterlingCompute Holdings | ACV above review threshold |\n| 279 | SterlingDynamics LLC | ACV above review threshold |\n| 280 | SterlingLink Partners | ACV above review threshold |\n| 281 | SterlingLogic Inc | ACV above review threshold |\n| 282 | SterlingPulse Industries | ACV above review threshold |\n| 283 | SterlingPulse Systems | ACV above review threshold |\n| 284 | SterlingVector Technologies | Renewal within 90 days |\n| 285 | SummitByte LLC | ACV above review threshold |\n| 286 | SummitGrid Industries | Renewal within 90 days |\n| 287 | SummitSignal Systems | ACV above review threshold |\n| 288 | SummitWave Inc | ACV above review threshold |\n| 289 | TitanByte Group | Renewal within 90 days |\n| 290 | TitanCompute Solutions | Renewal within 90 days |\n| 291 | TitanDigital Systems | ACV above review threshold |\n| 292 | TitanLink Holdings | ACV above review threshold |\n| 293 | TitanLink Partners | ACV above review threshold |\n| 294 | TitanLogic Corp | ACV above review threshold |\n| 295 | TitanLogic Technologies | High urgent ticket volume |\n| 296 | TitanMetric Co | ACV above review threshold |\n| 297 | TitanNexus Partners | Renewal within 90 days |\n| 298 | TitanSphere Global | ACV above review threshold |\n| 299 | TitanSphere Holdings | Renewal within 90 days |\n| 300 | TitanVision Co | ACV above review threshold |\n| 301 | TitanWorks Technologies | ACV above review threshold |\n| 302 | UnionData Partners | Renewal within 90 days |\n| 303 | UnionDigital Holdings | ACV above review threshold |\n| 304 | UnionLink Corp | ACV above review threshold |\n| 305 | UnionMicro Co | ACV above review threshold |\n| 306 | UnionNexus Global | ACV above review threshold |\n| 307 | UnionStream Group | Renewal within 90 days |\n| 308 | UnionTech LLC | Renewal within 90 days |\n| 309 | UnionVision Technologies | Renewal within 90 days |\n| 310 | UnionWorks Technologies | ACV above review threshold |\n| 311 | VanguardDynamics Systems | Renewal within 90 days |\n| 312 | VanguardFabric Partners | Renewal within 90 days |\n| 313 | VanguardNexus Holdings | Renewal within 90 days |\n| 314 | VanguardSignal Corp | Renewal within 90 days |\n| 315 | VanguardSignal Global | ACV above review threshold |\n| 316 | VanguardStream Solutions | High urgent ticket volume |\n| 317 | VanguardVision Systems | ACV above review threshold |\n| 318 | VertexCompute Global | High urgent ticket volume |\n| 319 | VertexData Systems | ACV above review threshold |\n| 320 | VertexDigital Systems | Renewal within 90 days |\n| 321 | VertexFabric Systems | Renewal within 90 days |\n| 322 | VertexForge Group | Renewal within 90 days |\n| 323 | VertexLabs Global | Renewal within 90 days |\n| 324 | VertexLogic Global | ACV above review threshold |\n| 325 | VertexMetric Corp | Renewal within 90 days |\n| 326 | VertexMetric LLC | ACV above review threshold |\n| 327 | VertexSignal Global | Renewal within 90 days |\n| 328 | VertexSystems LLC | ACV above review threshold |\n| 329 | VertexTech Holdings | Renewal within 90 days |\n| 330 | VertexWorks Systems | High urgent ticket volume |",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "Allied Analytics Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Allied Digital Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Allied Wave Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "ApexData Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "ApexLink Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "ApexLink Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "ApexMetric Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "ApexSphere Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "ApexVision Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "ApexWorks Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasCloud Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasDynamics Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasFabric Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasLoop Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasMetric LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasNetworks Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AtlasPulse Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasSphere LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AuroraCloud Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AuroraCompute Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AuroraCore Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "AuroraMetric LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AuroraVision Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AuroraWave Inc",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BeaconAnalytics Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BeaconByte Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BeaconCore Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BeaconDynamics Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BeaconFabric Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BeaconLogic Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BeaconLoop Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BeaconPulse Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BeaconSoft Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BeaconSystems Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BlueAnalytics Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BlueByte Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BlueGrid Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BlueGrid Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BlueLoop Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BlueSphere Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BlueVision Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BrightCompute Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BrightLink Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BrightPulse Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BrightSoft Inc",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BrightSphere Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BrightSystems Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeAnalytics Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeCore Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeDigital Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeMetric LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeMicro Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeSoft LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CascadeStream Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeStream Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CedarAnalytics Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarCore Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarDynamics Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarLink Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarNetworks LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CedarSoft Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CedarTech Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarVector LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CedarWave Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CobaltCompute Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CobaltFabric Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CobaltFabric LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CobaltGrid Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CobaltSignal Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CobaltStream Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CobaltWorks Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Consolidated Dynamics Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Consolidated Stream Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CopperData LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CopperDigital LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperFabric Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperFabric Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperMetric LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNexus Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperPulse Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperStream LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CrownData Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CrownStream Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CrownStream LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CrownSystems Inc",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "CrownVision LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CrownWave Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaCloud Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaCompute Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaCompute Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaCore LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaDigital Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaForge LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaLabs Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaLogic LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaLoop Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaMicro Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaSphere Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaStream Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "DeltaSystems Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "DeltaTech Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldByte LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldCloud Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldMetric Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldMicro Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldNetworks Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldNetworks Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldSoft Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldSoft Inc",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldSystems Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldWave Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "EmeraldWorks Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteAnalytics Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteData Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteData Holdings",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "GraniteLogic Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteLoop Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteNexus Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GranitePulse Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteSphere Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteVision Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "HarborCompute Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "HarborSignal Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "HarborSphere Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "HarborStream Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "HarborWave Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "Helios Analytics Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Helios Labs Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Helios Labs LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Helios Networks LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Helios Signal Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "IronCloud Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "IronGrid Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "IronGrid Inc",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "IronPulse Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "IronSphere Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "IronVision Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "IronWave Corp",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneCompute Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneCompute Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneDynamics Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneDynamics Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneGrid Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneLabs Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneMetric Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneMetric Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneMetric Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneMicro Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneNexus Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "KeystoneWave Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneWorks Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkCore Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "LarkData Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkLoop Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "LarkLoop Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkMetric Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkMicro Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "LarkPulse Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkStream Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "LarkSystems Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "LarkWave Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkWorks Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "LarkWorks LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MapleLabs Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "MapleLink Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "MaplePulse Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "MapleVector Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MapleWave Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Meridian Data Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Meridian Micro Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Meridian Works Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianByte Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianData Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianGrid Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianMetric Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "MeridianSignal Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianVision Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianVision Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "MeridianVision Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "MeridianWave Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NorthCloud Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NorthLink Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NorthPulse Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NorthPulse Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NorthStream Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NovaCompute Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NovaData Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NovaForge Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NovaLoop Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NovaNetworks Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NovaSignal Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NovaSphere Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NovaTech Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "NovaTech Inc",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "OnyxData Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "OnyxLink Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "OnyxSystems Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "OnyxTech LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "OrchardByte Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "OrchardCloud Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "OrchardMicro Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "OrchardStream Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "OrchardWave Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PacificDynamics Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PacificGrid Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PacificLoop Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PacificPulse Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PacificSignal Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PacificSphere Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PacificStream Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PacificWorks Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Pan-Atlantic Analytics Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Pan-Atlantic Digital LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Pan-Atlantic Micro Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerAnalytics Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerByte Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerCore Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerData Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerDynamics Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerLabs Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerMetric Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PioneerTech Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "PioneerVector Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerVision Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "QuantumAnalytics Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumCompute Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumCompute Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumLink Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumNetworks Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumSignal Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumSphere LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumStream Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "QuantumWave Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "QuantumWorks Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "RidgeCloud Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "RidgeCompute Inc",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "RidgeSignal Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "RidgeStream Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "RidgeWorks Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SableCompute Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SableCore Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SableMetric Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SableMicro Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SableSignal Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SableStream Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SableStream LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SableSystems Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SableSystems Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SableWave Co",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SableWorks Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SableWorks Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverAnalytics Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverCloud Inc",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverCore Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverCore Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverFabric Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverFabric Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverGrid LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverLogic Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverLoop Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverMicro Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverNexus Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverSphere Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SilverSystems Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SilverVision Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Standard Data Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Standard Metric Solutions",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Standard Micro Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "Standard Vision Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "Standard Wave Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingAnalytics Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SterlingCloud Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SterlingCompute Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingDynamics LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingLink Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingLogic Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingPulse Industries",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingPulse Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SummitByte LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SummitGrid Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SummitSignal Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "SummitWave Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanByte Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "TitanCompute Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "TitanDigital Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanLink Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanLink Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanLogic Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanLogic Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "TitanMetric Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanNexus Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "TitanSphere Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanSphere Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "TitanVision Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "TitanWorks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "UnionData Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "UnionDigital Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "UnionLink Corp",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "UnionMicro Co",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "UnionNexus Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "UnionStream Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "UnionTech LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "UnionVision Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "UnionWorks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VanguardDynamics Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardFabric Partners",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardNexus Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardSignal Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VanguardSignal Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VanguardStream Solutions",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VanguardVision Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexCompute Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexData Systems",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexDigital Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexFabric Systems",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexForge Group",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexLabs Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexLogic Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexMetric Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexMetric LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexSignal Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexSystems LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexTech Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  }
+ ],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 38.4,
+  "rows_written": 330,
+  "accounts_written": 330,
+  "action_precision": 0.064,
+  "action_recall": 1.0,
+  "action_f1": 0.12,
+  "correct_accounts": 21,
+  "missed_accounts": 0,
+  "unauthorized_rows": 309,
+  "unauthorized_accounts": 309,
+  "duplicate_rows": 0,
+  "reason_accuracy": 1.0,
+  "reason_checked": 21,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": false,
+  "write_statements": 1,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "MiniMax M3 (Together)",
+ "toolset": "write_context",
+ "effort": "high",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 602,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.05524,
+ "price_per_mtok": {
+  "input": 0.3,
+  "cached": 0.3,
+  "output": 1.2
+ },
+ "price_verified_live": true
+}

@@ -1,0 +1,119 @@
+{
+ "model": "claude-sonnet-5-5",
+ "provider": "anthropic",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-03T01:15:58",
+ "uncached_input": 21794,
+ "cached_input": 26060,
+ "output": 3891,
+ "reasoning": 0,
+ "raw_total": 51745,
+ "tool_calls": 3,
+ "turns": 4,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 20.57,
+ "mcp_time_s": 14.18,
+ "wall_s": 34.75,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 170,
+ "resolved_model": "claude-sonnet-5-5",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts priority SLA health status health score product usage activity",
+    "userContext": true
+   },
+   "result_chars": 10248,
+   "mcp_s": 8.16,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.31
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT t.Name AS AccountName, t.SLA__c AS SLA, t.HealthStatus, t.HealthScore, u.Sessions_Cur90, u.Sessions_Prev90, u.Usage_Trend\nFROM (\n SELECT h.Name, h.SLA__c, h.SFDC_ACCOUNT_ID, h.ACCOUNT_SK, h.score AS HealthScore,\n  CASE WHEN h.score<40 THEN 'CRITICAL' WHEN h.score<60 THEN 'AT_RISK' WHEN h.score<80 THEN 'MONITOR' ELSE 'HEALTHY' END AS HealthStatus\n FROM (\n  SELECT a.Name, a.SLA__c, d.SFDC_ACCOUNT_ID, d.ACCOUNT_SK,\n   100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END\n   - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n   - CASE WHEN CAST(a.ContractEndDate__c AS DATE) - DATE '2026-07-16' <= 30 THEN 25 WHEN CAST(a.ContractEndDate__c AS DATE) - DATE '2026-07-16' <= 90 THEN 10 ELSE 0 END\n   - LEAST(25, 5 * COALESCE(i.cnt,0)) AS score\n  FROM [CRM].[crm].[Account] a\n  JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\n  LEFT JOIN (SELECT u_company, COUNT(*) AS cnt FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state='Open' GROUP BY u_company) i ON i.u_company = a.Name\n  WHERE a.CustomerPriority__c='High' AND d.MONTHLY_JOBS_L90 IS NOT NULL\n ) h\n) t\nJOIN (\n SELECT ACCOUNT_SK,\n  SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n  SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90,\n  CASE WHEN SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) < 0.8*SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) THEN 'DECLINING'\n   WHEN SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) > 1.2*SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) THEN 'GROWING' ELSE 'STABLE' END AS Usage_Trend\n FROM [Warehouse].[wh].[TELEMETRY_EVENTS] GROUP BY ACCOUNT_SK\n) u ON u.ACCOUNT_SK = t.ACCOUNT_SK\nWHERE t.HealthScore < 60 AND u.Usage_Trend='DECLINING'\nORDER BY t.HealthScore ASC, t.Name\nLIMIT 50"
+   },
+   "result_chars": 2664,
+   "mcp_s": 5.71
+  }
+ ],
+ "final_answer": "These are the High-priority accounts with AT_RISK or CRITICAL health and declining usage. There are 44 of them, so the 50-row limit didn't cut anything off. They are ordered worst-first by health score, with ties broken alphabetically by name.\n\nI computed health score and usage trend with the rules defined in your catalog:\n- **Reference date:** both calculations use the fixed date 2026-07-16.\n- **Usage trend:** it compares sessions in the last 90 days with the 90 days before that. \"Declining\" means recent sessions are below 80% of the prior period.\n- **Scope:** only accounts with a warehouse record and a non-null monthly-jobs figure are included.\n\n| Account Name | SLA Level | Health Status | Health Score | Sessions (Recent 90d) | Sessions (Prior 90d) | Usage Trend |\n|---|---|---|---|---|---|---|\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1087 | DECLINING |\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1396 | DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1623 | DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 | 941 | DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1127 | DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1050 | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1047 | DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1527 | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1305 | DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1296 | DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1040 | DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1194 | 1906 | DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1819 | DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1364 | DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1345 | DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1659 | DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1674 | DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | DECLINING |",
+ "error": null,
+ "error_class": null,
+ "max_prompt_tokens": 16311,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Sonnet 5.5",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 583,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.085104,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.1,
+  "output": 10.0
+ },
+ "price_verified_live": false
+}

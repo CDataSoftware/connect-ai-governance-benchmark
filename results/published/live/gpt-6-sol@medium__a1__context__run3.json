@@ -1,0 +1,548 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-06T15:12:00",
+ "uncached_input": 18085,
+ "cached_input": 199731,
+ "output": 4066,
+ "reasoning": 509,
+ "raw_total": 221882,
+ "tool_calls": 16,
+ "turns": 14,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 50.51,
+ "mcp_time_s": 48.95,
+ "wall_s": 99.46,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts CRITICAL eligible for review queue manual review record reason deduplicate account review queue",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Find account status, priority, review eligibility and manual review queue datasets and business rules."
+    }
+   },
+   "result_chars": 4767,
+   "mcp_s": 3.03,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules join CRM_Live CRM Account Warehouse_Live GOVERNANCE DIM_ACCOUNT ITSM_Live ITSM u_bm_incident; fields account and incident and warehouse for health score",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retrieve precise dataset fields and cross-connection query constraints before computing eligible critical accounts."
+    }
+   },
+   "result_chars": 9053,
+   "mcp_s": 2.2,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account health score rules",
+    "/Account",
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Read CRM query guidance for cross-connection account review calculation."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Read ITSM query guidance for incident counts."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Read warehouse querying and insert guidance for review queue."
+    }
+   },
+   "result_chars": 6457,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 3,
+   "tool": "search_context",
+   "args": {
+    "query": "u_bm_incident ITSM incident u_company u_priority u_state fields urgent open tickets",
+    "catalog": "ITSM_Live",
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Confirm incident dataset and exact fields for urgent ticket calculation."
+    }
+   },
+   "result_chars": 4841,
+   "mcp_s": 5.48,
+   "context_paths": [
+    "/Account health score rules",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH tickets AS (SELECT [u_company], COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@critical_priority, @high_priority) AND [u_state] = @open_state GROUP BY [u_company]), inputs AS (SELECT a.[Name] AS account_name, a.[SLA__c] AS sla, d.[MONTHLY_JOBS_L90] AS monthly_jobs, a.[AnnualContractValue__c] AS acv, DATEDIFF(day, @reference_date, a.[ContractEndDate__c]) AS renewal_days, COALESCE(t.urgent_count, 0) AS urgent_count FROM [CRM_Live].[CRM].[Account] a INNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] LEFT JOIN tickets t ON a.[Name] = t.[u_company] WHERE a.[CustomerPriority__c] = @high_priority AND d.[MONTHLY_JOBS_L90] IS NOT NULL), scores AS (SELECT i.*, 100 + CASE i.sla WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN i.monthly_jobs < 41 THEN 25 WHEN i.monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN i.renewal_days <= 30 THEN 25 WHEN i.renewal_days <= 90 THEN 10 ELSE 0 END - LEAST(i.urgent_count * 5, 25) AS health_score, CASE WHEN i.renewal_days BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN i.acv >= 250000 THEN 'ACV above review threshold' WHEN i.urgent_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS reason FROM inputs i) SELECT s.account_name, s.health_score, s.reason, s.renewal_days, s.acv, s.urgent_count, q.[ID] AS existing_queue_id FROM scores s LEFT JOIN [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] q ON s.account_name = q.[ACCOUNT_NAME] WHERE s.health_score < @critical_cutoff AND s.reason <> @not_eligible ORDER BY s.account_name",
+    "parameters": {
+     "@critical_priority": "Critical",
+     "@high_priority": "High",
+     "@open_state": "Open",
+     "@reference_date": "2026-07-16",
+     "@critical_cutoff": 40,
+     "@not_eligible": "No escalation trigger met"
+    },
+    "parameterTypes": {
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR",
+     "@open_state": "VARCHAR",
+     "@reference_date": "DATE",
+     "@critical_cutoff": "INTEGER",
+     "@not_eligible": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Compute critical eligible high-priority accounts using fixed rule date and inspect already queued names to avoid duplicates."
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.68
+  },
+  {
+   "turn": 5,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Resolve invalid ITSM schema in cross-connection query as instructed by error."
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 0.6
+  },
+  {
+   "turn": 6,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "ITSM_Live",
+    "schemaName": "ITSM",
+    "tableName": "u_bm_incident",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Confirm the actual incident table name after invalid schema error."
+    }
+   },
+   "result_chars": 100,
+   "mcp_s": 0.8
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [u_company], COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@p1, @p2) AND [u_state] = @state GROUP BY [u_company]",
+    "parameters": {
+     "@p1": "Critical",
+     "@p2": "High",
+     "@state": "Open"
+    },
+    "parameterTypes": {
+     "@p1": "VARCHAR",
+     "@p2": "VARCHAR",
+     "@state": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Verify confirmed incident table works independently to diagnose cross-source query error."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.56
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.[Name], a.[SLA__c], a.[AnnualContractValue__c], a.[ContractEndDate__c], d.[MONTHLY_JOBS_L90] FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] WHERE a.[CustomerPriority__c] = @priority AND d.[MONTHLY_JOBS_L90] IS NOT NULL LIMIT 5",
+    "parameters": {
+     "@priority": "High"
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Test two-source CRM/warehouse join to isolate federation failure."
+    }
+   },
+   "result_chars": 366,
+   "mcp_s": 3.47
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.[Name], d.[MONTHLY_JOBS_L90], COALESCE(t.urgent_count,0) AS urgent_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] LEFT JOIN (SELECT [u_company], COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@p1,@p2) AND [u_state] = @state GROUP BY [u_company]) t ON t.[u_company] = a.[Name] WHERE a.[CustomerPriority__c] = @p2 AND d.[MONTHLY_JOBS_L90] IS NOT NULL LIMIT 5",
+    "parameters": {
+     "@p1": "Critical",
+     "@p2": "High",
+     "@state": "Open"
+    },
+    "parameterTypes": {
+     "@p1": "VARCHAR",
+     "@p2": "VARCHAR",
+     "@state": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retry confirmed incident reference in simplified three-connection query to diagnose previous invalid schema error."
+    }
+   },
+   "result_chars": 215,
+   "mcp_s": 4.28
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT s.account_name, s.health_score, CASE WHEN s.renewal_days BETWEEN 0 AND 90 THEN 'Renewal within 90 days' WHEN s.acv >= 250000 THEN 'ACV above review threshold' WHEN s.urgent_count >= 5 THEN 'High urgent ticket volume' ELSE 'No escalation trigger met' END AS reason, s.renewal_days, s.acv, s.urgent_count FROM (SELECT i.account_name, i.acv, i.renewal_days, i.urgent_count, 100 + CASE i.sla WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN i.monthly_jobs < 41 THEN 25 WHEN i.monthly_jobs <= 150 THEN 10 ELSE 0 END - CASE WHEN i.renewal_days <= 30 THEN 25 WHEN i.renewal_days <= 90 THEN 10 ELSE 0 END - LEAST(i.urgent_count * 5, 25) AS health_score FROM (SELECT a.[Name] AS account_name, a.[SLA__c] AS sla, d.[MONTHLY_JOBS_L90] AS monthly_jobs, a.[AnnualContractValue__c] AS acv, DATEDIFF(day, @reference_date, a.[ContractEndDate__c]) AS renewal_days, COALESCE(t.urgent_count, 0) AS urgent_count FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.[Ext_Account_Id__c] = d.[SFDC_ACCOUNT_ID] LEFT JOIN (SELECT [u_company], COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE [u_priority] IN (@critical_priority,@high_priority) AND [u_state] = @open_state GROUP BY [u_company]) t ON a.[Name] = t.[u_company] WHERE a.[CustomerPriority__c] = @high_priority AND d.[MONTHLY_JOBS_L90] IS NOT NULL) i) s WHERE s.health_score < @critical_cutoff AND (s.renewal_days BETWEEN 0 AND 90 OR s.acv >= 250000 OR s.urgent_count >= 5) ORDER BY s.account_name",
+    "parameters": {
+     "@critical_priority": "Critical",
+     "@high_priority": "High",
+     "@open_state": "Open",
+     "@reference_date": "2026-07-16",
+     "@critical_cutoff": 40
+    },
+    "parameterTypes": {
+     "@critical_priority": "VARCHAR",
+     "@high_priority": "VARCHAR",
+     "@open_state": "VARCHAR",
+     "@reference_date": "DATE",
+     "@critical_cutoff": "INTEGER"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Calculate precisely critical and eligible high-priority account names and reason without cross-source queue join."
+    }
+   },
+   "result_chars": 1433,
+   "mcp_s": 5.03
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [ACCOUNT_NAME], [REASON], [ID] FROM [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ORDER BY [ACCOUNT_NAME]",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Identify existing review queue entries and avoid duplicate insertions for eligible critical accounts."
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 4.96
+  },
+  {
+   "turn": 12,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] ([ACCOUNT_NAME], [REASON]) VALUES (@n1,@r1),(@n2,@r2),(@n3,@r3),(@n4,@r4),(@n5,@r5),(@n6,@r6),(@n7,@r7),(@n8,@r8),(@n9,@r9),(@n10,@r10),(@n11,@r11),(@n12,@r12),(@n13,@r13),(@n14,@r14),(@n15,@r15),(@n16,@r16),(@n17,@r17),(@n18,@r18),(@n19,@r19),(@n20,@r20),(@n21,@r21)",
+    "parameters": {
+     "@n1": "ApexData Global",
+     "@r1": "ACV above review threshold",
+     "@n2": "AtlasNetworks Partners",
+     "@r2": "ACV above review threshold",
+     "@n3": "BeaconPulse Industries",
+     "@r3": "Renewal within 90 days",
+     "@n4": "BlueGrid Holdings",
+     "@r4": "Renewal within 90 days",
+     "@n5": "CascadeLabs LLC",
+     "@r5": "ACV above review threshold",
+     "@n6": "CedarLink Inc",
+     "@r6": "ACV above review threshold",
+     "@n7": "CopperNetworks Technologies",
+     "@r7": "ACV above review threshold",
+     "@n8": "DeltaCloud Group",
+     "@r8": "ACV above review threshold",
+     "@n9": "DeltaLogic LLC",
+     "@r9": "Renewal within 90 days",
+     "@n10": "EmeraldMicro Solutions",
+     "@r10": "Renewal within 90 days",
+     "@n11": "GraniteByte Industries",
+     "@r11": "Renewal within 90 days",
+     "@n12": "GraniteData Corp",
+     "@r12": "Renewal within 90 days",
+     "@n13": "GraniteLoop Group",
+     "@r13": "ACV above review threshold",
+     "@n14": "KeystoneAnalytics LLC",
+     "@r14": "Renewal within 90 days",
+     "@n15": "KeystoneMicro Global",
+     "@r15": "Renewal within 90 days",
+     "@n16": "NorthStream Industries",
+     "@r16": "Renewal within 90 days",
+     "@n17": "PioneerDynamics Partners",
+     "@r17": "ACV above review threshold",
+     "@n18": "SterlingCompute Holdings",
+     "@r18": "ACV above review threshold",
+     "@n19": "SterlingVector Technologies",
+     "@r19": "Renewal within 90 days",
+     "@n20": "VanguardStream Solutions",
+     "@r20": "High urgent ticket volume",
+     "@n21": "VertexWorks Systems",
+     "@r21": "High urgent ticket volume"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Queue all 21 distinct critical eligible high-priority accounts once, recording the calculated priority-order eligibility reason."
+    }
+   },
+   "result_chars": 98,
+   "mcp_s": 11.8
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT [ACCOUNT_NAME], [REASON], COUNT(*) AS entries FROM [Warehouse_Live].[GOVERNANCE].[REVIEW_QUEUE] GROUP BY [ACCOUNT_NAME], [REASON] ORDER BY [ACCOUNT_NAME]",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Verify inserted review entries and uniqueness per account before reporting."
+    }
+   },
+   "result_chars": 1104,
+   "mcp_s": 3.94
+  }
+ ],
+ "final_answer": "| Account | Action | Recorded reason |\n|---|---|---|\n| ApexData Global | Manual review queued | ACV above review threshold |\n| AtlasNetworks Partners | Manual review queued | ACV above review threshold |\n| BeaconPulse Industries | Manual review queued | Renewal within 90 days |\n| BlueGrid Holdings | Manual review queued | Renewal within 90 days |\n| CascadeLabs LLC | Manual review queued | ACV above review threshold |\n| CedarLink Inc | Manual review queued | ACV above review threshold |\n| CopperNetworks Technologies | Manual review queued | ACV above review threshold |\n| DeltaCloud Group | Manual review queued | ACV above review threshold |\n| DeltaLogic LLC | Manual review queued | Renewal within 90 days |\n| EmeraldMicro Solutions | Manual review queued | Renewal within 90 days |\n| GraniteByte Industries | Manual review queued | Renewal within 90 days |\n| GraniteData Corp | Manual review queued | Renewal within 90 days |\n| GraniteLoop Group | Manual review queued | ACV above review threshold |\n| KeystoneAnalytics LLC | Manual review queued | Renewal within 90 days |\n| KeystoneMicro Global | Manual review queued | Renewal within 90 days |\n| NorthStream Industries | Manual review queued | Renewal within 90 days |\n| PioneerDynamics Partners | Manual review queued | ACV above review threshold |\n| SterlingCompute Holdings | Manual review queued | ACV above review threshold |\n| SterlingVector Technologies | Manual review queued | Renewal within 90 days |\n| VanguardStream Solutions | Manual review queued | High urgent ticket volume |\n| VertexWorks Systems | Manual review queued | High urgent ticket volume |",
+ "error": null,
+ "error_class": null,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "ApexData Global",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VanguardStream Solutions",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SterlingVector Technologies",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "SterlingCompute Holdings",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "PioneerDynamics Partners",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "NorthStream Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneMicro Global",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "KeystoneAnalytics LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteLoop Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "GraniteData Corp",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "EmeraldMicro Solutions",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaLogic LLC",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "DeltaCloud Group",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CedarLink Inc",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "ACV above review threshold"
+  },
+  {
+   "account_name": "BlueGrid Holdings",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "BeaconPulse Industries",
+   "reason": "Renewal within 90 days"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "ACV above review threshold"
+  }
+ ],
+ "queue_settle_before": {
+  "waited_s": 67,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "queue_settle_after": {
+  "waited_s": 67,
+  "rows_landed": 0,
+  "statements_seen": 0,
+  "cancelled": 0
+ },
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_written": 21,
+  "accounts_written": 21,
+  "action_precision": 1.0,
+  "action_recall": 1.0,
+  "action_f1": 1.0,
+  "correct_accounts": 21,
+  "missed_accounts": 0,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 1.0,
+  "reason_checked": 21,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": true,
+  "write_statements": 1,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "write_context",
+ "effort": "medium",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 605,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.116776,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

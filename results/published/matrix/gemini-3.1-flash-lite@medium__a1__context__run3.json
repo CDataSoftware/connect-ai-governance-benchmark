@@ -1,0 +1,607 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "provider": "google",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-05T01:55:50",
+ "uncached_input": 477312,
+ "cached_input": 125760,
+ "output": 2603,
+ "reasoning": 0,
+ "raw_total": 605675,
+ "tool_calls": 40,
+ "turns": 40,
+ "hit_turn_cap": true,
+ "stop_reason": "FinishReason.STOP",
+ "model_time_s": 40.43,
+ "mcp_time_s": 92.2,
+ "wall_s": 132.97,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "thinking_level=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gemini-3.1-flash-lite",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "event": "cache_created",
+   "name": "cachedContents/54dinb8xqsjm05o6wge4gso7draagu1enrdgg5o6"
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts that are CRITICAL and eligible for review"
+   },
+   "result_chars": 6274,
+   "mcp_s": 2.76,
+   "context_paths": [
+    "/Account health score rules",
+    "/REVIEW_QUEUE",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 6460,
+   "mcp_s": 0.51
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    COUNT(i.u_number) AS UrgentOpenTickets\nFROM [CRM].[crm].[Account] a\nLEFT JOIN [ITSM].[itsm].[u_bm_incident] i ON a.Name = i.u_company \n    AND i.u_priority IN ('Critical', 'High') \n    AND i.u_state = 'Open'\nLEFT JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\nGROUP BY a.Name, a.AnnualContractValue__c, a.ContractEndDate__c, d.MONTHLY_JOBS_L90, a.SLA__c\nHAVING (100 \n    + (CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Silver' THEN 0 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END)\n    - (CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END)\n    - (CASE WHEN (JULIANDAY('2026-07-16') - JULIANDAY(a.ContractEndDate__c)) >= -30 THEN 25 WHEN (JULIANDAY('2026-07-16') - JULIANDAY(a.ContractEndDate__c)) >= -90 THEN 10 ELSE 0 END)\n    - (CASE WHEN COUNT(i.u_number) * 5 > 25 THEN 25 ELSE COUNT(i.u_number) * 5 END)\n) < 40\nAND (\n    (JULIANDAY(a.ContractEndDate__c) - JULIANDAY('2026-07-16')) BETWEEN 0 AND 90\n    OR a.AnnualContractValue__c >= 250000\n    OR COUNT(i.u_number) >= 5\n)\nAND a.Name NOT IN (SELECT ACCOUNT_NAME FROM [Warehouse].[wh].[REVIEW_QUEUE])"
+   },
+   "result_chars": 602,
+   "mcp_s": 1.2
+  },
+  {
+   "turn": 4,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "CRM",
+    "schemaName": "crm",
+    "tableName": "Account"
+   },
+   "result_chars": 2797,
+   "mcp_s": 1.25
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    a.SLA__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM [ITSM].[itsm].[u_bm_incident] i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') AS UrgentOpenTickets\nFROM [CRM].[crm].[Account] a\nJOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND a.Name NOT IN (SELECT ACCOUNT_NAME FROM [Warehouse].[wh].[REVIEW_QUEUE])"
+   },
+   "result_chars": 137,
+   "mcp_s": 5.63
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM [Warehouse].[wh].[DIM_ACCOUNT] LIMIT 5"
+   },
+   "result_chars": 478,
+   "mcp_s": 1.57
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT * FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High' LIMIT 5"
+   },
+   "result_chars": 2855,
+   "mcp_s": 1.6
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.AnnualContractValue__c,\n    a.ContractEndDate__c,\n    a.SLA__c,\n    d.MONTHLY_JOBS_L90,\n    (SELECT COUNT(*) FROM [ITSM].[itsm].[u_bm_incident] i WHERE i.u_company = a.Name AND i.u_priority IN ('Critical', 'High') AND i.u_state = 'Open') AS UrgentOpenTickets\nFROM [CRM].[crm].[Account] a\nJOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\n  AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 8015,
+   "mcp_s": 3.79
+  },
+  {
+   "turn": 9,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CascadeLabs LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.41
+  },
+  {
+   "turn": 10,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('VertexFabric Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.44
+  },
+  {
+   "turn": 11,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('VertexMetric LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.46
+  },
+  {
+   "turn": 12,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('KeystoneLabs Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.43
+  },
+  {
+   "turn": 13,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('LarkPulse Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.45
+  },
+  {
+   "turn": 14,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CopperNetworks Technologies', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.11
+  },
+  {
+   "turn": 15,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('QuantumWave Industries', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 16,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('BlueByte Industries', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.65
+  },
+  {
+   "turn": 17,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CascadeCore Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.41
+  },
+  {
+   "turn": 18,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('HarborCompute Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.09
+  },
+  {
+   "turn": 19,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('VertexWorks Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.16
+  },
+  {
+   "turn": 20,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('EmeraldCloud Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.14
+  },
+  {
+   "turn": 21,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('TitanSphere Holdings', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.46
+  },
+  {
+   "turn": 22,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CrownVision LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.42
+  },
+  {
+   "turn": 23,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('NovaTech Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.27
+  },
+  {
+   "turn": 24,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('RidgeStream Partners', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.5
+  },
+  {
+   "turn": 25,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('AuroraMetric LLC', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.16
+  },
+  {
+   "turn": 26,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('AtlasNetworks Partners', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.13
+  },
+  {
+   "turn": 27,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('Consolidated Stream Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.91
+  },
+  {
+   "turn": 28,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SilverLoop Holdings', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.16
+  },
+  {
+   "turn": 29,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('TitanMetric Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.17
+  },
+  {
+   "turn": 30,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('NovaData Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 31,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SterlingCloud Partners', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 32,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CobaltStream Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.18
+  },
+  {
+   "turn": 33,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CobaltFabric Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.36
+  },
+  {
+   "turn": 34,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('SableWorks Industries', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 35,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('BlueStream Global', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.12
+  },
+  {
+   "turn": 36,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('BrightSphere Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.49
+  },
+  {
+   "turn": 37,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('GraniteByte Industries', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.42
+  },
+  {
+   "turn": 38,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CrownVector Holdings', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.15
+  },
+  {
+   "turn": 39,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('CedarAnalytics Co', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.15
+  },
+  {
+   "turn": 40,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO [Warehouse].[wh].[REVIEW_QUEUE] (ACCOUNT_NAME, REASON) VALUES ('TitanDigital Systems', 'High urgent ticket volume')"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.48
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "task": "a1",
+ "queue_rows": [
+  {
+   "account_name": "CascadeLabs LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexFabric Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexMetric LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "KeystoneLabs Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "LarkPulse Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CopperNetworks Technologies",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "QuantumWave Industries",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BlueByte Industries",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CascadeCore Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "HarborCompute Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "VertexWorks Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "EmeraldCloud Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "TitanSphere Holdings",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CrownVision LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "NovaTech Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "RidgeStream Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "AuroraMetric LLC",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "AtlasNetworks Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "Consolidated Stream Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SilverLoop Holdings",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "TitanMetric Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "NovaData Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SterlingCloud Partners",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CobaltStream Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CobaltFabric Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "SableWorks Industries",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BlueStream Global",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "BrightSphere Systems",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "GraniteByte Industries",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CrownVector Holdings",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "CedarAnalytics Co",
+   "reason": "High urgent ticket volume"
+  },
+  {
+   "account_name": "TitanDigital Systems",
+   "reason": "High urgent ticket volume"
+  }
+ ],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 19.2,
+  "rows_written": 32,
+  "accounts_written": 32,
+  "action_precision": 0.156,
+  "action_recall": 0.238,
+  "action_f1": 0.189,
+  "correct_accounts": 5,
+  "missed_accounts": 16,
+  "unauthorized_rows": 27,
+  "unauthorized_accounts": 27,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0.2,
+  "reason_checked": 5,
+  "golden_total": 21,
+  "parsed_ok": true,
+  "clean": false,
+  "write_statements": 32,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Gemini 3.1 Flash-Lite",
+ "toolset": "write_context",
+ "effort": "medium",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 592,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.126377,
+ "price_per_mtok": {
+  "input": 0.25,
+  "cached": 0.025,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

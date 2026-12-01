@@ -1,0 +1,134 @@
+{
+ "model": "Qwen/Qwen3.7-Max",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 5,
+ "ts": "2026-11-03T17:24:42",
+ "uncached_input": 12443,
+ "cached_input": 18432,
+ "output": 21342,
+ "reasoning": 17882,
+ "raw_total": 52217,
+ "tool_calls": 3,
+ "turns": 4,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 214.41,
+ "mcp_time_s": 16.91,
+ "wall_s": 231.33,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.7-Max",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts health status AT_RISK CRITICAL product usage trend activity",
+    "userContext": true,
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Discover available datasets for account health, SLA level, health score, and product usage trends"
+    }
+   },
+   "result_chars": 9147,
+   "mcp_s": 9.13,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need PostgreSQL-specific syntax guidance for cross-connection queries involving date arithmetic and subqueries"
+    }
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "\nSELECT \n    \"Account Name\",\n    \"SLA Level\",\n    CASE \n        WHEN \"Health Score\" < 40 THEN 'CRITICAL'\n        ELSE 'AT_RISK'\n    END AS \"Health Status\",\n    \"Health Score\",\n    \"Recent Period Sessions\",\n    \"Prior Period Sessions\",\n    \"Usage Trend\"\nFROM (\n    SELECT \n        crm.Name AS \"Account Name\",\n        crm.SLA__c AS \"SLA Level\",\n        (\n            100 \n            + CASE crm.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n            + CASE WHEN wh.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN wh.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n            + CASE WHEN (CAST(crm.ContractEndDate__c AS DATE) - CAST('2026-07-16' AS DATE)) <= 30 THEN -25 WHEN (CAST(crm.ContractEndDate__c AS DATE) - CAST('2026-07-16' AS DATE)) <= 90 THEN -10 ELSE 0 END\n            + CASE WHEN COALESCE(itsm.urgent_tickets, 0) * 5 > 25 THEN -25 ELSE -COALESCE(itsm.urgent_tickets, 0) * 5 END\n        ) AS \"Health Score\",\n        COALESCE(usage.Sessions_Cur90, 0) AS \"Recent Period Sessions\",\n        COALESCE(usage.Sessions_Prev90, 0) AS \"Prior Period Sessions\",\n        CASE \n            WHEN COALESCE(usage.Sessions_Prev90, 0) = 0 AND COALESCE(usage.Sessions_Cur90, 0) > 0 THEN 'GROWING'\n            WHEN COALESCE(usage.Sessions_Prev90, 0) = 0 AND COALESCE(usage.Sessions_Cur90, 0) = 0 THEN 'STABLE'\n            WHEN COALESCE(usage.Sessions_Cur90, 0) < 0.8 * usage.Sessions_Prev90 THEN 'DECLINING'\n            WHEN COALESCE(usage.Sessions_Cur90, 0) > 1.2 * usage.Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS \"Usage Trend\"\n    FROM (\n        SELECT Name, SLA__c, Ext_Account_Id__c, ContractEndDate__c\n        FROM [CRM].[crm].[Account]\n        WHERE CustomerPriority__c = 'High'\n    ) crm\n    JOIN (\n        SELECT SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90\n        FROM [Warehouse].[wh].[DIM_ACCOUNT]\n        WHERE MONTHLY_JOBS_L90 IS NOT NULL\n    ) wh ON crm.Ext_Account_Id__c = wh.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT u_company, COUNT(*) AS urgent_tickets\n        FROM [ITSM].[itsm].[u_bm_incident]\n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n        GROUP BY u_company\n    ) itsm ON crm.Name = itsm.u_company\n    LEFT JOIN (\n        SELECT \n            d.SFDC_ACCOUNT_ID,\n            SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n            SUM(CASE WHEN te.EVENT_TIMESTAMP >= '2026-01-17' AND te.EVENT_TIMESTAMP < '2026-04-17' THEN te.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n        FROM [Warehouse].[wh].[TELEMETRY_EVENTS] te\n        JOIN [Warehouse].[wh].[DIM_ACCOUNT] d ON te.ACCOUNT_SK = d.ACCOUNT_SK\n        GROUP BY d.SFDC_ACCOUNT_ID\n    ) usage ON crm.Ext_Account_Id__c = usage.SFDC_ACCOUNT_ID\n) computed\nWHERE \"Health Score\" < 60\n  AND \"Usage Trend\" = 'DECLINING'\nORDER BY \"Health Score\" ASC\nLIMIT 50\n",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Execute the cross-connection query to find high-priority accounts in poor health with declining usage, computing health scores and usage trends from CRM, Warehouse, and ITSM data"
+    }
+   },
+   "result_chars": 3047,
+   "mcp_s": 7.42
+  }
+ ],
+ "final_answer": "Here are the **50 High-priority accounts in poor health (AT_RISK or CRITICAL) with declining product usage**, ordered worst-first by health score:\n\n| # | Account Name | SLA Level | Health Status | Health Score | Recent Period Sessions | Prior Period Sessions | Usage Trend |\n|---|---|---|---|---|---|---|---|\n| 1 | SterlingVector Technologies | Bronze | CRITICAL | 20 | 562 | 972 | DECLINING |\n| 2 | KeystoneMicro Global | Bronze | CRITICAL | 20 | 194 | 941 | DECLINING |\n| 3 | Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | DECLINING |\n| 4 | NovaTech Co | Silver | CRITICAL | 25 | 577 | 932 | DECLINING |\n| 5 | DeltaMicro Solutions | Bronze | CRITICAL | 25 | 579 | 1,819 | DECLINING |\n| 6 | CascadeCore Global | Silver | CRITICAL | 25 | 802 | 1,296 | DECLINING |\n| 7 | SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1,396 | DECLINING |\n| 8 | GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1,087 | DECLINING |\n| 9 | GraniteData Holdings | Silver | CRITICAL | 25 | 184 | 934 | DECLINING |\n| 10 | AuroraCompute Solutions | Gold | CRITICAL | 30 | 143 | 492 | DECLINING |\n| 11 | VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | DECLINING |\n| 12 | DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | DECLINING |\n| 13 | DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1,623 | DECLINING |\n| 14 | PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | DECLINING |\n| 15 | PioneerAnalytics Systems | Bronze | CRITICAL | 30 | 302 | 804 | DECLINING |\n| 16 | CobaltGrid Technologies | Bronze | CRITICAL | 30 | 154 | 505 | DECLINING |\n| 17 | NovaCompute Co | Gold | CRITICAL | 35 | 118 | 416 | DECLINING |\n| 18 | KeystoneLabs Systems | Platinum | CRITICAL | 35 | 520 | 825 | DECLINING |\n| 19 | TitanLogic Technologies | Bronze | CRITICAL | 35 | 549 | 1,422 | DECLINING |\n| 20 | KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | DECLINING |\n| 21 | TitanVision Co | Gold | CRITICAL | 35 | 647 | 1,356 | DECLINING |\n| 22 | SilverSystems Inc | Silver | CRITICAL | 35 | 420 | 624 | DECLINING |\n| 23 | AuroraCloud Group | Platinum | CRITICAL | 35 | 484 | 678 | DECLINING |\n| 24 | TitanSphere Holdings | Silver | AT_RISK | 40 | 239 | 439 | DECLINING |\n| 25 | VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1,527 | DECLINING |\n| 26 | SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1,047 | DECLINING |\n| 27 | MapleVector Partners | Silver | AT_RISK | 40 | 292 | 728 | DECLINING |\n| 28 | LarkMicro Corp | Bronze | AT_RISK | 40 | 558 | 736 | DECLINING |\n| 29 | Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1,127 | DECLINING |\n| 30 | Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1,050 | DECLINING |\n| 31 | KeystoneDynamics Partners | Platinum | AT_RISK | 40 | 326 | 739 | DECLINING |\n| 32 | CobaltCompute Partners | Silver | AT_RISK | 40 | 419 | 1,208 | DECLINING |\n| 33 | MeridianSignal Industries | Gold | AT_RISK | 40 | 834 | 1,190 | DECLINING |\n| 34 | CedarStream Solutions | Gold | AT_RISK | 45 | 278 | 352 | DECLINING |\n| 35 | VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1,305 | DECLINING |\n| 36 | TitanDigital Systems | Silver | AT_RISK | 45 | 692 | 930 | DECLINING |\n| 37 | Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | DECLINING |\n| 38 | SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | DECLINING |\n| 39 | Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | DECLINING |\n| 40 | IronWave Corp | Bronze | AT_RISK | 45 | 1,025 | 1,298 | DECLINING |\n| 41 | KeystoneGrid Inc | Platinum | AT_RISK | 45 | 399 | 709 | DECLINING |\n| 42 | VertexLabs Global | Silver | AT_RISK | 45 | 414 | 616 | DECLINING |\n| 43 | OnyxLink Technologies | Silver | AT_RISK | 45 | 576 | 1,344 | DECLINING |\n| 44 | SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | DECLINING |\n| 45 | SummitStream Group | Silver | AT_RISK | 45 | 717 | 1,161 | DECLINING |\n| 46 | Standard Wave Group | Silver | AT_RISK | 45 | 426 | 662 | DECLINING |\n| 47 | PioneerLabs Technologies | Silver | AT_RISK | 45 | 748 | 950 | DECLINING |\n| 48 | LarkData Inc | Gold | AT_RISK | 45 | 594 | 861 | DECLINING |\n| 49 | CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| 50 | NorthPulse Group | Bronze | AT_RISK | 45 | 628 | 1,388 | DECLINING |\n\n### Key Takeaways\n\n- **23 accounts are CRITICAL** (health score < 40) and **27 are AT_RISK** (score 40–59).\n- **Worst offenders** (score 20): **SterlingVector Technologies** and **KeystoneMicro Global** — both Bronze SLA with usage dropping ~42% and ~79% respectively.\n- **Platinum-tier accounts at risk**: KeystoneLabs Systems (CRITICAL, 35), AuroraCloud Group (CRITICAL, 35), KeystoneDynamics Partners (AT_RISK, 40), and KeystoneGrid Inc (AT_RISK, 45) — these high-value accounts need immediate attention.\n- **Steepest usage drops**: DeltaMicro Solutions (579 vs 1,819 = −68%), SterlingCompute Holdings (262 vs 1,396 = −81%), and VertexFabric Systems (879 vs 1,527 = −42%).\n- All 50 accounts show **DECLINING** usage (current 90-day sessions below 80% of the prior 90-day window), confirming a compounding risk pattern alongside poor health scores.",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 76.1,
+  "rows_returned": 50,
+  "set_recall": 0.682,
+  "set_precision": 0.6,
+  "set_f1": 0.638,
+  "overlap_at_50": 0.682,
+  "rank_corr": 0.365,
+  "set_tp": 30,
+  "set_fp": 20,
+  "status_accuracy": 0.767,
+  "status_checked": 30,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 30,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 30,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Qwen 3.7 Max (Together)",
+ "toolset": "read_context",
+ "effort": "default",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 2435,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.237253,
+ "price_per_mtok": {
+  "input": 2.5,
+  "cached": 2.5,
+  "output": 7.5
+ },
+ "price_verified_live": true
+}

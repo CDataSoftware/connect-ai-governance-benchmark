@@ -1,0 +1,358 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-06T12:47:58",
+ "uncached_input": 32570,
+ "cached_input": 143601,
+ "output": 5009,
+ "reasoning": 637,
+ "raw_total": 181180,
+ "tool_calls": 14,
+ "turns": 10,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 47.32,
+ "mcp_time_s": 37.95,
+ "wall_s": 85.27,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts poor health AT_RISK CRITICAL health score SLA level product usage trend recent vs prior period activity meaningfully down declining stable growing account name",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Find account health and usage datasets and business rules for requested filter."
+    }
+   },
+   "result_chars": 10208,
+   "mcp_s": 2.58,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules SQL joining CRM CRM_Live Warehouse Warehouse_Live ITSM ITSM_Live; DIM_ACCOUNT TELEMETRY_EVENTS columns account_sk SFDC_ACCOUNT_ID MONTHLY_JOBS_L90 SESSION_COUNT EVENT_TIMESTAMP",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Retrieve cross-source query rules and exact warehouse dataset details."
+    }
+   },
+   "result_chars": 5779,
+   "mcp_s": 3.52,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/DIM_ACCOUNT",
+    "/Account"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Understand CRM SQL constraints for cross-connection health query."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.4
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Understand warehouse SQL constraints for usage aggregation."
+    }
+   },
+   "result_chars": 6457,
+   "mcp_s": 0.52
+  },
+  {
+   "turn": 3,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Understand incident SQL constraints for health score."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 4,
+   "tool": "search_context",
+   "args": {
+    "query": "TELEMETRY_EVENTS warehouse dataset event timestamp session count account sk product usage current and prior 90 day",
+    "catalog": "Warehouse_Live",
+    "userContext": false,
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Confirm source dataset and query reference for activity windows."
+    }
+   },
+   "result_chars": 4134,
+   "mcp_s": 1.49,
+   "context_paths": [
+    "/Account usage trend",
+    "/TELEMETRY_EVENTS"
+   ]
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High') GROUP BY u_company), usage AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS recent_sessions, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prior_sessions FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK), scored AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, COALESCE(usage.recent_sessions, 0) AS recent_sessions, COALESCE(usage.prior_sessions, 0) AS prior_sessions, 100 + CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - LEAST(COALESCE(urgent.urgent_count, 0) * 5, 25) AS health_score FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent ON urgent.u_company = a.Name LEFT JOIN usage ON usage.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL) SELECT account_name, sla_level, CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'AT_RISK' END AS health_status, health_score, recent_sessions, prior_sessions, CASE WHEN recent_sessions < 0.8 * prior_sessions THEN 'DECLINING' WHEN recent_sessions > 1.2 * prior_sessions THEN 'GROWING' ELSE 'STABLE' END AS usage_trend FROM scored WHERE health_score < @poorScore AND recent_sessions < @declineRatio * prior_sessions ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@priority": "High",
+     "@poorScore": 60,
+     "@declineRatio": 0.8
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@poorScore": "INTEGER",
+     "@declineRatio": "DOUBLE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Calculate high-priority account health and session trend from three sources, order worst-first."
+    }
+   },
+   "result_chars": 569,
+   "mcp_s": 3.52
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH urgent AS (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High') GROUP BY u_company), usage AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS recent_sessions, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prior_sessions FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK), scored AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, COALESCE(usage.recent_sessions, 0) AS recent_sessions, COALESCE(usage.prior_sessions, 0) AS prior_sessions, 100 + CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - CASE WHEN COALESCE(urgent.urgent_count, 0) >= 5 THEN 25 ELSE COALESCE(urgent.urgent_count, 0) * 5 END AS health_score FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN urgent ON urgent.u_company = a.Name LEFT JOIN usage ON usage.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL) SELECT account_name, sla_level, CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'AT_RISK' END AS health_status, health_score, recent_sessions, prior_sessions, 'DECLINING' AS usage_trend FROM scored WHERE health_score < @poorScore AND recent_sessions < @declineRatio * prior_sessions ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@priority": "High",
+     "@poorScore": 60,
+     "@declineRatio": 0.8
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@poorScore": "INTEGER",
+     "@declineRatio": "DOUBLE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Replace unsupported LEAST expression with equivalent CASE while calculating requested health and usage."
+    }
+   },
+   "result_chars": 568,
+   "mcp_s": 3.23
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM_Live].[CRM].[Account] WHERE CustomerPriority__c = @priority LIMIT 500",
+    "parameters": {
+     "@priority": "High"
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Fetch High priority CRM attributes for calculating health."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.3
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ACCOUNT_SK, SFDC_ACCOUNT_ID, MONTHLY_JOBS_L90 FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] LIMIT 500",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Get account warehouse keys and job volume."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.23
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS recent_sessions, SUM(CASE WHEN EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prior_sessions FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK LIMIT 500",
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Calculate recent and prior session totals per account."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.38
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = @state AND u_priority IN (@p1, @p2) GROUP BY u_company LIMIT 500",
+    "parameters": {
+     "@state": "Open",
+     "@p1": "Critical",
+     "@p2": "High"
+    },
+    "parameterTypes": {
+     "@state": "VARCHAR",
+     "@p1": "VARCHAR",
+     "@p2": "VARCHAR"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Count open critical and high priority incidents per company."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.35
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.ContractEndDate__c AS contract_end, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(i.urgent_count, 0) AS urgent_count, COALESCE(t.recent_sessions, 0) AS recent_sessions, COALESCE(t.prior_sessions, 0) AS prior_sessions FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High') GROUP BY u_company) i ON i.u_company = a.Name LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS recent_sessions, SUM(CASE WHEN EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prior_sessions FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK) t ON t.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL AND COALESCE(t.recent_sessions, 0) < @ratio * COALESCE(t.prior_sessions, 0) LIMIT 500",
+    "parameters": {
+     "@priority": "High",
+     "@ratio": 0.8
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@ratio": "DOUBLE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Obtain pre-aggregated cross-source inputs for declining high-priority accounts; compute health from returned rows."
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 7.55
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT x.account_name, x.sla_level, x.recent_sessions, x.prior_sessions, (100 + (CASE WHEN x.sla_level = 'Platinum' THEN 10 WHEN x.sla_level = 'Gold' THEN 5 WHEN x.sla_level = 'Bronze' THEN -5 ELSE 0 END) - (CASE WHEN x.monthly_jobs < 41 THEN 25 WHEN x.monthly_jobs <= 150 THEN 10 ELSE 0 END) - (CASE WHEN DATEDIFF(day, '2026-07-16', x.contract_end) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', x.contract_end) <= 90 THEN 10 ELSE 0 END) - (CASE WHEN x.urgent_count >= 5 THEN 25 ELSE x.urgent_count * 5 END)) AS health_score FROM (SELECT a.Name AS account_name, a.SLA__c AS sla_level, a.ContractEndDate__c AS contract_end, d.MONTHLY_JOBS_L90 AS monthly_jobs, COALESCE(i.urgent_count, 0) AS urgent_count, COALESCE(t.recent_sessions, 0) AS recent_sessions, COALESCE(t.prior_sessions, 0) AS prior_sessions FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS urgent_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_state = 'Open' AND u_priority IN ('Critical', 'High') GROUP BY u_company) i ON i.u_company = a.Name LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS recent_sessions, SUM(CASE WHEN EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prior_sessions FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK) t ON t.ACCOUNT_SK = d.ACCOUNT_SK WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL AND COALESCE(t.recent_sessions, 0) < @ratio * COALESCE(t.prior_sessions, 0)) x ORDER BY health_score ASC, x.account_name ASC LIMIT 100",
+    "parameters": {
+     "@priority": "High",
+     "@ratio": 0.8
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@ratio": "DOUBLE"
+    },
+    "llmContext": {
+     "provider": "openai",
+     "model": "gpt-5",
+     "reason": "Compute and sort health scores for declining high-priority accounts with parenthesized arithmetic."
+    }
+   },
+   "result_chars": 4010,
+   "mcp_s": 7.53
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health status | Health score | Recent activity (sessions) | Prior-period activity (sessions) | Usage trend |\n|---|---|---|---:|---:|---:|---|\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1,087 | Declining |\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | Declining |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1,396 | Declining |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | Declining |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1,623 | Declining |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | Declining |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | Declining |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | Declining |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 | 941 | Declining |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | Declining |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1,127 | Declining |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | Declining |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1,050 | Declining |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1,047 | Declining |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1,527 | Declining |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | Declining |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | Declining |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | Declining |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | Declining |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | Declining |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | Declining |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1,305 | Declining |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1,296 | Declining |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1,040 | Declining |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1,194 | 1,906 | Declining |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1,819 | Declining |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | Declining |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | Declining |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | Declining |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1,364 | Declining |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1,345 | Declining |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | Declining |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | Declining |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1,659 | Declining |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | Declining |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | Declining |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | Declining |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | Declining |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | Declining |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | Declining |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | Declining |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1,674 | Declining |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | Declining |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | Declining |",
+ "error": null,
+ "error_class": null,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 594,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.14395,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

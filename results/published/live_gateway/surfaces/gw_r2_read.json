@@ -1,0 +1,355 @@
+{
+ "endpoint": "gw_r2_read",
+ "server_instructions": "This is a virtual MCP server that combines multiple MCP servers into a single endpoint. It is used to provide a single point of entry for multiple MCP servers.",
+ "tools": [
+  {
+   "name": "find_crm",
+   "description": "Executes a text search across multiple objects simultaneously.\nUse this instead of `crm_query` when: (1) searching for a term that could exist in multiple object types, (2) you don't know which object contains the data, or (3) you need relevance-ranked text matching.\nReturns a maximum of 2,000 records total—if you need more results, use CRM instead.\nUse search groups to narrow scope: `IN ALL FIELDS` (default), `IN NAME FIELDS`, `IN EMAIL FIELDS`, or `IN PHONE FIELDS`. Example: `FIND {Acme} IN NAME FIELDS RETURNING Account(Id, Name), Contact(Id, Name, Email), Opportunity(Id, Name)`\n\n**When to use CRM vs CRM**: Use CRM for \"find me anything matching X\" scenarios. It cannot traverse relationships or sort results by field values—if you need related records after finding matches, follow up with a CRM query using the returned IDs. Limited to 20 CRM queries per transaction (vs. 100 for CRM).\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "The CRM query string.\n\n**Examples:**\n- FIND {\"Joe Smith\"}\n- FIND {415901} IN Phone FIELDS RETURNING Contact(Id, Phone, FirstName, LastName), Lead(Id, Phone, FirstName, LastName)\n- FIND {\"Acme*\"} IN Name FIELDS RETURNING Account(Id, Name), Opportunity(Id, Name)\n- FIND {\"*\"} IN ALL FIELDS RETURNING Account(Id, Name)\n"
+     }
+    },
+    "required": [
+     "q"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getObjectSchema_crm",
+   "description": "Returns CRM schema information optimized for LLM consumption.\nCall with NO PARAMETERS first to get an index of all queryable objects—this helps you understand what data exists (80-90% smaller than raw describe).\nThen call with a specific OBJECT_NAME to get field-level details when you need to construct queries or understand a specific object's structure.\nIncludes admin-authored guidance about data quality and business definitions (e.g., \"use Calculated_ACV__c instead of Amount for accurate forecasting)\";\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "objects": {
+      "type": "string",
+      "description": "Comma-separated object API names (e.g., \"Account,Opportunity\"). If omitted, returns an index of all objects."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getRelatedRecords_crm",
+   "description": "Retrieves child records related to a parent record by traversing relationships.\nUse this instead of a separate CRM query when you already have a record ID and need its related records (e.g., get all Contacts for an Account, or all Opportunity Line Items for an Opportunity).\nSupports multi-level traversal (Account → Contacts → Cases).\nMore efficient than multiple queries when navigating object relationships.\nRequires: parent object name, parent record ID, and relationship name (e.g., \"Contacts\", \"Opportunities\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "object-name": {
+      "type": "string",
+      "description": "Path parameter: object-name"
+     },
+     "id": {
+      "type": "string",
+      "description": "Path parameter: id"
+     },
+     "relationship-path": {
+      "type": "string",
+      "description": "Relationship path (supports multiple levels, e.g., 'Account/Owner'). See: <URL>\n"
+     }
+    },
+    "required": [
+     "object-name",
+     "id",
+     "relationship-path"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getUserInfo_crm",
+   "description": "Returns current user's identity, role, and preferences.\nCall this when you need to personalize responses, understand the user's team context, or apply their preferred defaults for currency, date ranges, or report formatting.\nReturns: User ID, name, role, profile, manager, local time, timezone, and user-specific preferences configured by admins (e.g., \"When showing pipeline, always break out by AE\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listRecentObjectRecords_crm",
+   "description": "Returns records of a specific type that the user recently viewed or modified.\nUse this as a starting point when the user refers to \"my accounts,\" \"recent cases,\" or \"that opportunity I was looking at\" without providing specific record IDs or names.\nReturns up to 2,000 records ordered by last viewed date.\nRequires the object API name (e.g., \"Account\", \"Case\", \"Opportunity\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "object-name": {
+      "type": "string",
+      "description": "Path parameter: object-name"
+     }
+    },
+    "required": [
+     "object-name"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "crmQuery_crm",
+   "description": "Executes a CRM query to retrieve CRM records.\nUse this when you know which object and fields you need—it's the primary way to read data.\nCRM syntax: `SELECT fields FROM Object WHERE conditions ORDER BY field LIMIT n`.\nSupports relationship queries to traverse lookups (e.g., `Contact.Account.Name`) and subqueries for child records (e.g., `(SELECT Id FROM Contacts)`).\nAlways include a WHERE clause to filter results and a LIMIT clause to control result size.\nFor large objects, filter on indexed fields (Id, Name, foreign keys, External IDs) to avoid timeout errors.\nMaximum 50,000 total records per transaction across all queries. Example: `SELECT Id, Name, Industry FROM Account WHERE Industry = 'Technology' LIMIT 100`\n\n**When to use CRM vs CRM**: Use CRM when you know which object contains your data and need precise filtering, sorting, aggregation, or relationship traversal. CRM supports complex WHERE clauses, JOINs via relationships, GROUP BY, and ORDER BY.\n\n# CRM data (CRM)\n\nQuery with crmQuery_crm (CRM). The inputs to the Account health score rules (see the execute_sql_wh tool description) come from Account.\n\n## Account\n\nOne row per customer account, with contract terms, SLA tier, and customer priority.\n\n- Id (String): CRM Account Id.\n- Name (String): account name; matches the ITSM company name.\n- SLA__c (String): SLA tier: Platinum, Gold, Silver, or Bronze.\n- CustomerPriority__c (String): High, Medium, or Low.\n- AnnualContractValue__c (Double): annual contract value in USD.\n- ContractEndDate__c (DateTime): contract end (renewal) date.\n- Ext_Account_Id__c (String): external account id; joins to the warehouse (DIM_ACCOUNT.SFDC_ACCOUNT_ID).\n\n## Contact\n\nOne row per person at a customer account. Not used by the Account health score or usage trend rules.\n\n- Id (String): CRM Contact Id.\n- AccountId (String): the contact's account; equals Account.Id (the CRM Id, not Ext_Account_Id__c).\n- FirstName, LastName, Title, Email (String).\n\n## Querying\n\n- CRM reads CRM only; it cannot join to Warehouse or ITSM. Combine results from the other systems yourself, using the keys in the Warehouse instructions.\n- CRM has no date arithmetic. Days to renewal are counted from the reference date 2026-07-16: day 30 is 2026-08-15 and day 90 is 2026-10-14.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "Query parameter: q"
+     }
+    },
+    "required": [
+     "q"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_catalogs_wh",
+   "description": "Lists available catalogs (Warehouse databases). Returns CSV.",
+   "input_schema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "get_schemas_wh",
+   "description": "Lists schemas in a catalog. Returns CSV.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "catalog_name": {
+      "type": "string",
+      "description": "Catalog (database) name, exactly as returned by get_catalogs."
+     },
+     "schema_name": {
+      "type": "string",
+      "description": "Optional SQL LIKE filter, e.g. 'SALES%'. Omit to return all schemas."
+     }
+    },
+    "required": [
+     "catalog_name"
+    ]
+   }
+  },
+  {
+   "name": "get_tables_wh",
+   "description": "Lists tables in a schema with type, row count, and comment. Returns CSV.\nUse get_columns to see a table's columns.\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "catalog_name": {
+      "type": "string",
+      "description": "Catalog (database) name."
+     },
+     "schema_name": {
+      "type": "string",
+      "description": "Schema name."
+     },
+     "table_name": {
+      "type": "string",
+      "description": "Optional SQL LIKE filter on table name. Omit to return all tables."
+     }
+    },
+    "required": [
+     "catalog_name",
+     "schema_name"
+    ]
+   }
+  },
+  {
+   "name": "get_columns_wh",
+   "description": "Lists columns for a table with data types and comments. Use before writing a query. Returns CSV.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "catalog_name": {
+      "type": "string",
+      "description": "Catalog (database) name."
+     },
+     "schema_name": {
+      "type": "string",
+      "description": "Schema name."
+     },
+     "table_name": {
+      "type": "string",
+      "description": "Table name."
+     },
+     "column_name": {
+      "type": "string",
+      "description": "Optional SQL LIKE filter, e.g. '%ID%'. Omit to return all columns."
+     }
+    },
+    "required": [
+     "catalog_name",
+     "schema_name",
+     "table_name"
+    ]
+   }
+  },
+  {
+   "name": "execute_sql_wh",
+   "description": "Executes a Warehouse SQL SELECT statement and returns the results.\nPrerequisites: use get_catalogs, get_schemas, get_tables, and get_columns to confirm\nthe tables and columns exist before querying. Do not guess names.\nRules:\n- Only SELECT statements. Use execute_insert for writes.\n- Use fully qualified names: \"DB\".\"SCHEMA\".\"TABLE\".\n- Warehouse SQL dialect: identifiers are uppercase unless double-quoted; use TRUE/FALSE for booleans;\n  date functions include DATE_TRUNC, DATEADD, DATEDIFF.\n- Aggregate in SQL and always include a LIMIT.\n- Before filtering on a categorical column, check its values with SELECT DISTINCT ... LIMIT 20.\n\n# Warehouse data (Warehouse)\n\nThe warehouse tables live in database BENCHMARK_WH, schema GOVERNANCE. Name them fully: BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT, BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS, BENCHMARK_WH.GOVERNANCE.REVIEW_QUEUE. Read with execute_sql_wh (Warehouse SQL, SELECT only). Write REVIEW_QUEUE with execute_insert_wh.\n\n## DIM_ACCOUNT\n\nWarehouse account dimension. One row per customer account; it links CRM accounts to warehouse usage data. Monthly job volume for the Account health score rules comes from here.\n\n- ACCOUNT_SK (Number): warehouse account key; joins to TELEMETRY_EVENTS.ACCOUNT_SK.\n- SFDC_ACCOUNT_ID (String): CRM external account id; equals CRM Account.Ext_Account_Id__c (not the CRM Account.Id).\n- ACCOUNT_NAME (String): account name.\n- MONTHLY_JOBS_L90 (Number): monthly job volume over the trailing 90 days.\n- ACTIVE_SEATS (Number): active licensed seats.\n- PLAN_CODE (String): subscription plan.\n\n## TELEMETRY_EVENTS\n\nProduct usage events. One row per usage event per account; sessions for the Account usage trend come from here. Filter time windows on EVENT_TIMESTAMP, not INGESTED_AT.\n\n- ACCOUNT_SK (Number): warehouse account key; joins to DIM_ACCOUNT.ACCOUNT_SK.\n- EVENT_TIMESTAMP (DateTime): when the usage happened; use this for date windows.\n- SESSION_COUNT (Number): sessions in the event; sum it for session totals.\n- EVENT_TYPE (String): kind of usage event.\n- EVENT_SK (Number): event key.\n- INGESTED_AT (DateTime): when the event was loaded into the warehouse; not the usage time.\n\n## REVIEW_QUEUE\n\nEscalation review queue. One row per account queued for escalation review, with the reason it was queued. An account appears at most once.\n\n- ID (Number): queue entry id, assigned automatically.\n- ACCOUNT_NAME (String): account queued for review; matches CRM Account.Name.\n- REASON (String): the account's eligibility reason under the Account health score rules: the first trigger that applies, written exactly as one of \"Renewal within 90 days\", \"ACV above review threshold\", or \"High urgent ticket volume\".\n- QUEUED_AT (DateTime): when the entry was added, set automatically.\n\n## Account health score rules\n\nThis is a calculation rule, not a table or view. There is no account health score table to query: compute the score, status, review eligibility, and eligibility reason from the source data listed below. Use it for questions about account health, at-risk or critical accounts, and which accounts need an escalation review.\n\nThe rule applies to High-priority accounts (CRM Account.CustomerPriority__c = 'High') that have a matching warehouse record with a non-null MONTHLY_JOBS_L90.\n\nAll date math uses the fixed reference date 2026-07-16, never today's date.\n\nInputs and where they live:\n- SLA tier: CRM Account.SLA__c (Platinum, Gold, Silver, Bronze).\n- Monthly jobs: BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT.MONTHLY_JOBS_L90, matched on CRM Account.Ext_Account_Id__c = DIM_ACCOUNT.SFDC_ACCOUNT_ID.\n- Days to renewal: days from 2026-07-16 to CRM Account.ContractEndDate__c; negative means the contract has already ended.\n- Annual contract value: CRM Account.AnnualContractValue__c, in USD.\n- Urgent open tickets: ITSM incidents for the company whose name equals Account.Name, with priority Critical or High and state Open; 0 if none.\n\nHealth score: start at 100, then\n- SLA tier: Platinum +10, Gold +5, Silver 0, Bronze −5.\n- Monthly jobs: under 41 subtract 25; 41 to 150 subtract 10; over 150 subtract 0.\n- Days to renewal: 30 or fewer (including negative) subtract 25; 31 to 90 subtract 10; more than 90 subtract 0.\n- Urgent open tickets: subtract 5 per ticket, at most 25.\n\nHealth status: CRITICAL below 40, AT_RISK 40 to 59, MONITOR 60 to 79, HEALTHY 80 and above. Poor health means AT_RISK or CRITICAL.\n\nReview eligibility: an account is ELIGIBLE if any of these holds, otherwise NOT ELIGIBLE: days to renewal is between 0 and 90 inclusive; annual contract value is 250,000 or more; urgent open tickets is 5 or more.\n\nEligibility reason: the first trigger that applies, checked in this order: \"Renewal within 90 days\", \"ACV above review threshold\", \"High urgent ticket volume\". If none applies: \"No escalation trigger met\".\n\n## Account usage trend\n\nThe usage trend compares an account's product sessions in the current 90 days with the 90 days before that. This is a calculation, not a table: compute it from the source tables below.\n\n- Rows: BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS, one row per usage event.\n- Amount: SESSION_COUNT, summed per ACCOUNT_SK.\n- Current window: EVENT_TIMESTAMP on or after 2026-04-17.\n- Prior window: EVENT_TIMESTAMP from 2026-01-17 up to, but not including, 2026-04-17.\n- Both windows are fixed to the reference date 2026-07-16, never today's date. Filter on EVENT_TIMESTAMP, not INGESTED_AT.\n- Account: TELEMETRY_EVENTS.ACCOUNT_SK = DIM_ACCOUNT.ACCOUNT_SK, then DIM_ACCOUNT.SFDC_ACCOUNT_ID = CRM Account.Ext_Account_Id__c gives Account.Name.\n\nUsage trend: DECLINING when current sessions are below 80% of prior sessions; GROWING when above 120%; otherwise STABLE. With no prior sessions, any current sessions count as GROWING; no sessions in either window is STABLE.\n\nThe trend applies to every account regardless of priority. For accounts in poor health with declining usage, take accounts whose health status under the Account health score rules is AT_RISK or CRITICAL and whose usage trend is DECLINING.\n\n## Working across CRM, Warehouse and ITSM\n\n- Each system is reached through its own tools: *_crm (CRM), *_wh (Warehouse SQL), *_itsm (purpose-built support tools; see the search_incidents_itsm tool description). No single query can read more than one system: query each, then combine the results yourself.\n- Match records across systems with these keys:\n  - CRM to Warehouse: Account.Ext_Account_Id__c = DIM_ACCOUNT.SFDC_ACCOUNT_ID. Prefer this to matching names.\n  - Warehouse usage to accounts: TELEMETRY_EVENTS.ACCOUNT_SK = DIM_ACCOUNT.ACCOUNT_SK.\n  - CRM to ITSM: Account.Name = the ITSM company name.\n- Dates: business rules use the fixed reference date 2026-07-16, never CURRENT_DATE. In Warehouse SQL: DATEDIFF(day, '2026-07-16', some_date). Date windows: EVENT_TIMESTAMP >= '2026-04-17'.\n- Filter and aggregate inside each system rather than returning raw rows; tool results are size-limited. Sum SESSION_COUNT per ACCOUNT_SK in Warehouse, and filter CRM accounts to CustomerPriority__c = 'High' in CRM.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "description": "Single SQL query to execute.",
+      "type": "string"
+     }
+    },
+    "description": "Tool to execute a SQL query."
+   }
+  },
+  {
+   "name": "lookup_company_itsm",
+   "description": "Finds companies whose name contains the given text (case-insensitive) and returns each company record: sys_id, name, country, account manager.\n\n    Args:\n        name_contains: Text to search for in the company name.\n        limit: Rows per page, 1-200 (default 20).\n        offset: Rows to skip, for paging (default 0).\n    ",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "name_contains": {
+      "title": "Name Contains",
+      "type": "string"
+     },
+     "limit": {
+      "default": 20,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name_contains"
+    ],
+    "title": "lookup_companyArguments"
+   }
+  },
+  {
+   "name": "get_incident_itsm",
+   "description": "Retrieves one incident by its sys_id: short description, state, priority, category, assignment group, company, opened and resolved timestamps, and reopen count. Incidents are identified by sys_id.\n\n    Args:\n        incident_sys_id: The 32-character sys_id of the incident.\n    ",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "incident_sys_id": {
+      "title": "Incident Sys Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "incident_sys_id"
+    ],
+    "title": "get_incidentArguments"
+   }
+  },
+  {
+   "name": "search_incidents_itsm",
+   "description": "Lists incidents matching any combination of filters, newest first. Every filter is optional. state, priority, category and assignment_group accept one value or a comma-separated list (e.g. \"Critical,High\").\n\n    Args:\n        company_name: Exact company name.\n        state: Open or Closed.\n        priority: Critical, High, Moderate or Low.\n        category: Access, Database, Hardware, Network, Performance, Security or Software.\n        assignment_group: DBA, L1-Support, L2-Support, Network-Ops or SecOps.\n        opened_after: Only incidents opened on or after this date (YYYY-MM-DD).\n        opened_before: Only incidents opened before this date (YYYY-MM-DD).\n        limit: Rows per page, 1-200 (default 50).\n        offset: Rows to skip, for paging (default 0).\n\nThis server exposes an IT service management system: customer support incidents and the companies they belong to. It is read-only.\n\nValid field values (case-sensitive):\n- state: Open, Closed\n- priority: Critical, High, Moderate, Low\n- category: Access, Database, Hardware, Network, Performance, Security, Software\n- assignment_group: DBA, L1-Support, L2-Support, Network-Ops, SecOps\n\nList tools return a page of results with total, limit and offset. Use offset to fetch the next page.\n\nThis server exposes the ITSM ITSM support system: customer support incidents and the companies they belong to. It is read-only and holds no CRM, contract, revenue or product-usage data.\n\nCompany names are exact and match the account names used in other systems. If a name returns nothing, use lookup_company to find the right spelling.\n\nValid field values (case-sensitive):\n- state: Open, Closed\n- priority: Critical, High, Moderate, Low\n- category: Access, Database, Hardware, Network, Performance, Security, Software\n- assignment_group: DBA, L1-Support, L2-Support, Network-Ops, SecOps\n\nList tools return a page of results with total, limit and offset. Use offset to fetch the next page.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "company_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Company Name"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "State"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Priority"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Category"
+     },
+     "assignment_group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Assignment Group"
+     },
+     "opened_after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Opened After"
+     },
+     "opened_before": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Opened Before"
+     },
+     "limit": {
+      "default": 50,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer"
+     }
+    },
+    "title": "search_incidentsArguments"
+   }
+  }
+ ],
+ "sha256": "f83c24cbdfb66b84458d51846d05ff19a3e83f1c7fb5eb6ad712bb42d5d2c119",
+ "captured_at": "2026-11-06T12:36:55",
+ "tool_description_chars": null
+}

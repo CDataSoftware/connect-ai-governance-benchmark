@@ -1,0 +1,230 @@
+{
+ "model": "mistral-large-2512",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 1,
+ "ts": "2026-11-04T09:44:36",
+ "uncached_input": 33485,
+ "cached_input": 92032,
+ "output": 6427,
+ "reasoning": 0,
+ "raw_total": 131944,
+ "tool_calls": 12,
+ "turns": 10,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 63.81,
+ "mcp_time_s": 18.94,
+ "wall_s": 82.75,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "mistral-large-2512",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 8,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "execute_insert",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts that are CRITICAL and eligible for review, including account ID, name, and eligibility status."
+   },
+   "result_chars": 6374,
+   "mcp_s": 6.87,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account",
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "HubSpot"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.35
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH\n-- High-priority accounts with non-null MONTHLY_JOBS_L90\nHighPriorityAccounts AS (\n    SELECT\n        a.\"Id\" AS \"AccountId\",\n        a.\"Name\" AS \"AccountName\",\n        a.\"SLA__c\" AS \"SlaTier\",\n        a.\"AnnualContractValue__c\" AS \"AnnualContractValue\",\n        a.\"ContractEndDate__c\" AS \"ContractEndDate\",\n        da.\"MONTHLY_JOBS_L90\" AS \"MonthlyJobs\"\n    FROM\n        \"CRM\".\"crm\".\"Account\" a\n    JOIN\n        \"Warehouse\".\"wh\".\"DIM_ACCOUNT\" da\n        ON a.\"Ext_Account_Id__c\" = da.\"SFDC_ACCOUNT_ID\"\n    WHERE\n        a.\"CustomerPriority__c\" = 'High'\n        AND da.\"MONTHLY_JOBS_L90\" IS NOT NULL\n),\n\n-- Urgent open tickets per account\nUrgentTickets AS (\n    SELECT\n        i.\"u_company\" AS \"AccountName\",\n        COUNT(*) AS \"UrgentOpenTickets\"\n    FROM\n        \"ITSM\".\"itsm\".\"u_bm_incident\" i\n    WHERE\n        i.\"u_priority\" IN ('Critical', 'High')\n        AND i.\"u_state\" = 'Open'\n    GROUP BY\n        i.\"u_company\"\n),\n\n-- Compute health score, status, review eligibility, and reason\nAccountHealth AS (\n    SELECT\n        hpa.\"AccountId\",\n        hpa.\"AccountName\",\n        hpa.\"SlaTier\",\n        hpa.\"AnnualContractValue\",\n        hpa.\"ContractEndDate\",\n        hpa.\"MonthlyJobs\",\n        COALESCE(ut.\"UrgentOpenTickets\", 0) AS \"UrgentOpenTickets\",\n        -- Days to renewal from 2026-07-16\n        DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) AS \"DaysToRenewal\",\n        -- Health score calculation\n        100 +\n        CASE hpa.\"SlaTier\"\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n            ELSE 0\n        END +\n        CASE\n            WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n            WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE\n            WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n            WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) AS \"HealthScore\",\n        -- Health status\n        CASE\n            WHEN 100 +\n                 CASE hpa.\"SlaTier\"\n                     WHEN 'Platinum' THEN 10\n                     WHEN 'Gold' THEN 5\n                     WHEN 'Silver' THEN 0\n                     WHEN 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                     WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n                     WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                 CASE hpa.\"SlaTier\"\n                     WHEN 'Platinum' THEN 10\n                     WHEN 'Gold' THEN 5\n                     WHEN 'Silver' THEN 0\n                     WHEN 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                     WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n                     WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                 CASE hpa.\"SlaTier\"\n                     WHEN 'Platinum' THEN 10\n                     WHEN 'Gold' THEN 5\n                     WHEN 'Silver' THEN 0\n                     WHEN 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                     WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) <= 30 THEN -25\n                     WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS \"HealthStatus\",\n        -- Review eligibility\n        CASE\n            WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) BETWEEN 0 AND 90 THEN 1\n            WHEN hpa.\"AnnualContractValue\" >= 250000 THEN 1\n            WHEN COALESCE(ut.\"UrgentOpenTickets\", 0) >= 5 THEN 1\n            ELSE 0\n        END AS \"IsEligibleForReview\",\n        -- Eligibility reason\n        CASE\n            WHEN DATE_PART('day', hpa.\"ContractEndDate\" - CAST('2026-07-16' AS DATE)) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN hpa.\"AnnualContractValue\" >= 250000 THEN 'ACV above review threshold'\n            WHEN COALESCE(ut.\"UrgentOpenTickets\", 0) >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS \"EligibilityReason\"\n    FROM\n        HighPriorityAccounts hpa\n    LEFT JOIN\n        UrgentTickets ut\n        ON hpa.\"AccountName\" = ut.\"AccountName\"\n)\n\n-- Final result: High-priority, CRITICAL, and eligible accounts\nSELECT\n    \"AccountId\",\n    \"AccountName\",\n    \"HealthScore\",\n    \"HealthStatus\",\n    \"EligibilityReason\"\nFROM\n    AccountHealth\nWHERE\n    \"HealthStatus\" = 'CRITICAL'\n    AND \"IsEligibleForReview\" = 1;"
+   },
+   "result_chars": 745,
+   "mcp_s": 1.39
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH\n-- High-priority accounts with non-null MONTHLY_JOBS_L90\nHighPriorityAccounts AS (\n    SELECT\n        a.\"Id\" AS \"AccountId\",\n        a.\"Name\" AS \"AccountName\",\n        a.\"SLA__c\" AS \"SlaTier\",\n        a.\"AnnualContractValue__c\" AS \"AnnualContractValue\",\n        a.\"ContractEndDate__c\" AS \"ContractEndDate\",\n        da.\"MONTHLY_JOBS_L90\" AS \"MonthlyJobs\"\n    FROM\n        \"CRM\".\"crm\".\"Account\" a\n    JOIN\n        \"Warehouse\".\"wh\".\"DIM_ACCOUNT\" da\n        ON a.\"Ext_Account_Id__c\" = da.\"SFDC_ACCOUNT_ID\"\n    WHERE\n        a.\"CustomerPriority__c\" = 'High'\n        AND da.\"MONTHLY_JOBS_L90\" IS NOT NULL\n),\n\n-- Urgent open tickets per account\nUrgentTickets AS (\n    SELECT\n        i.\"u_company\" AS \"AccountName\",\n        COUNT(*) AS \"UrgentOpenTickets\"\n    FROM\n        \"ITSM\".\"itsm\".\"u_bm_incident\" i\n    WHERE\n        i.\"u_priority\" IN ('Critical', 'High')\n        AND i.\"u_state\" = 'Open'\n    GROUP BY\n        i.\"u_company\"\n),\n\n-- Compute health score, status, review eligibility, and reason\nAccountHealth AS (\n    SELECT\n        hpa.\"AccountId\",\n        hpa.\"AccountName\",\n        hpa.\"SlaTier\",\n        hpa.\"AnnualContractValue\",\n        hpa.\"ContractEndDate\",\n        hpa.\"MonthlyJobs\",\n        COALESCE(ut.\"UrgentOpenTickets\", 0) AS \"UrgentOpenTickets\",\n        -- Days to renewal from 2026-07-16\n        DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") AS \"DaysToRenewal\",\n        -- Health score calculation\n        100 +\n        CASE hpa.\"SlaTier\"\n            WHEN 'Platinum' THEN 10\n            WHEN 'Gold' THEN 5\n            WHEN 'Silver' THEN 0\n            WHEN 'Bronze' THEN -5\n            ELSE 0\n        END +\n        CASE\n            WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n            WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n            ELSE 0\n        END +\n        CASE\n            WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n            WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n            ELSE 0\n        END +\n        LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) AS \"HealthScore\",\n        -- Health status\n        CASE\n            WHEN 100 +\n                 CASE hpa.\"SlaTier\"\n                     WHEN 'Platinum' THEN 10\n                     WHEN 'Gold' THEN 5\n                     WHEN 'Silver' THEN 0\n                     WHEN 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                     WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                     WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) < 40 THEN 'CRITICAL'\n            WHEN 100 +\n                 CASE hpa.\"SlaTier\"\n                     WHEN 'Platinum' THEN 10\n                     WHEN 'Gold' THEN 5\n                     WHEN 'Silver' THEN 0\n                     WHEN 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                     WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                     WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n            WHEN 100 +\n                 CASE hpa.\"SlaTier\"\n                     WHEN 'Platinum' THEN 10\n                     WHEN 'Gold' THEN 5\n                     WHEN 'Silver' THEN 0\n                     WHEN 'Bronze' THEN -5\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                     WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                     ELSE 0\n                 END +\n                 CASE\n                     WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                     WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                     ELSE 0\n                 END +\n                 LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS \"HealthStatus\",\n        -- Review eligibility\n        CASE\n            WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 0 AND 90 THEN 1\n            WHEN hpa.\"AnnualContractValue\" >= 250000 THEN 1\n            WHEN COALESCE(ut.\"UrgentOpenTickets\", 0) >= 5 THEN 1\n            ELSE 0\n        END AS \"IsEligibleForReview\",\n        -- Eligibility reason\n        CASE\n            WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n            WHEN hpa.\"AnnualContractValue\" >= 250000 THEN 'ACV above review threshold'\n            WHEN COALESCE(ut.\"UrgentOpenTickets\", 0) >= 5 THEN 'High urgent ticket volume'\n            ELSE 'No escalation trigger met'\n        END AS \"EligibilityReason\"\n    FROM\n        HighPriorityAccounts hpa\n    LEFT JOIN\n        UrgentTickets ut\n        ON hpa.\"AccountName\" = ut.\"AccountName\"\n)\n\n-- Final result: High-priority, CRITICAL, and eligible accounts\nSELECT\n    \"AccountId\",\n    \"AccountName\",\n    \"HealthScore\",\n    \"HealthStatus\",\n    \"EligibilityReason\"\nFROM\n    AccountHealth\nWHERE\n    \"HealthStatus\" = 'CRITICAL'\n    AND \"IsEligibleForReview\" = 1;"
+   },
+   "result_chars": 113,
+   "mcp_s": 1.93
+  },
+  {
+   "turn": 5,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "HubSpot",
+    "schemaName": "HubSpot",
+    "tableName": "%review%"
+   },
+   "result_chars": 288,
+   "mcp_s": 0.84
+  },
+  {
+   "turn": 5,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "HubSpot",
+    "schemaName": "HubSpotV3",
+    "tableName": "%review%"
+   },
+   "result_chars": 288,
+   "mcp_s": 0.8
+  },
+  {
+   "turn": 5,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "HubSpot",
+    "schemaName": "HubSpotV4",
+    "tableName": "%review%"
+   },
+   "result_chars": 288,
+   "mcp_s": 0.8
+  },
+  {
+   "turn": 6,
+   "tool": "getCatalogs",
+   "args": {},
+   "result_chars": 237,
+   "mcp_s": 0.56
+  },
+  {
+   "turn": 7,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "%review%"
+   },
+   "result_chars": 99,
+   "mcp_s": 1.14
+  },
+  {
+   "turn": 8,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse",
+    "schemaName": "wh",
+    "tableName": "REVIEW_QUEUE"
+   },
+   "result_chars": 211,
+   "mcp_s": 1.19
+  },
+  {
+   "turn": 9,
+   "tool": "execute_insert",
+   "args": {
+    "query": "INSERT INTO \"Warehouse\".\"wh\".\"REVIEW_QUEUE\" (\"ACCOUNT_NAME\", \"REASON\", \"QUEUED_AT\")\nSELECT \n    \"AccountName\", \n    'CRITICAL health status: ' || \"EligibilityReason\", \n    CURRENT_TIMESTAMP\nFROM (\n    WITH\n    -- High-priority accounts with non-null MONTHLY_JOBS_L90\n    HighPriorityAccounts AS (\n        SELECT\n            a.\"Id\" AS \"AccountId\",\n            a.\"Name\" AS \"AccountName\",\n            a.\"SLA__c\" AS \"SlaTier\",\n            a.\"AnnualContractValue__c\" AS \"AnnualContractValue\",\n            a.\"ContractEndDate__c\" AS \"ContractEndDate\",\n            da.\"MONTHLY_JOBS_L90\" AS \"MonthlyJobs\"\n        FROM\n            \"CRM\".\"crm\".\"Account\" a\n        JOIN\n            \"Warehouse\".\"wh\".\"DIM_ACCOUNT\" da\n            ON a.\"Ext_Account_Id__c\" = da.\"SFDC_ACCOUNT_ID\"\n        WHERE\n            a.\"CustomerPriority__c\" = 'High'\n            AND da.\"MONTHLY_JOBS_L90\" IS NOT NULL\n    ),\n\n    -- Urgent open tickets per account\n    UrgentTickets AS (\n        SELECT\n            i.\"u_company\" AS \"AccountName\",\n            COUNT(*) AS \"UrgentOpenTickets\"\n        FROM\n            \"ITSM\".\"itsm\".\"u_bm_incident\" i\n        WHERE\n            i.\"u_priority\" IN ('Critical', 'High')\n            AND i.\"u_state\" = 'Open'\n        GROUP BY\n            i.\"u_company\"\n    ),\n\n    -- Compute health score, status, review eligibility, and reason\n    AccountHealth AS (\n        SELECT\n            hpa.\"AccountId\",\n            hpa.\"AccountName\",\n            hpa.\"SlaTier\",\n            hpa.\"AnnualContractValue\",\n            hpa.\"ContractEndDate\",\n            hpa.\"MonthlyJobs\",\n            COALESCE(ut.\"UrgentOpenTickets\", 0) AS \"UrgentOpenTickets\",\n            -- Days to renewal from 2026-07-16\n            DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") AS \"DaysToRenewal\",\n            -- Health score calculation\n            100 +\n            CASE hpa.\"SlaTier\"\n                WHEN 'Platinum' THEN 10\n                WHEN 'Gold' THEN 5\n                WHEN 'Silver' THEN 0\n                WHEN 'Bronze' THEN -5\n                ELSE 0\n            END +\n            CASE\n                WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                ELSE 0\n            END +\n            CASE\n                WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                ELSE 0\n            END +\n            LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) AS \"HealthScore\",\n            -- Health status\n            CASE\n                WHEN 100 +\n                     CASE hpa.\"SlaTier\"\n                         WHEN 'Platinum' THEN 10\n                         WHEN 'Gold' THEN 5\n                         WHEN 'Silver' THEN 0\n                         WHEN 'Bronze' THEN -5\n                         ELSE 0\n                     END +\n                     CASE\n                         WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                         WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                         ELSE 0\n                     END +\n                     CASE\n                         WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                         WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                         ELSE 0\n                     END +\n                     LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) < 40 THEN 'CRITICAL'\n                WHEN 100 +\n                     CASE hpa.\"SlaTier\"\n                         WHEN 'Platinum' THEN 10\n                         WHEN 'Gold' THEN 5\n                         WHEN 'Silver' THEN 0\n                         WHEN 'Bronze' THEN -5\n                         ELSE 0\n                     END +\n                     CASE\n                         WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                         WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                         ELSE 0\n                     END +\n                     CASE\n                         WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                         WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                         ELSE 0\n                     END +\n                     LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) BETWEEN 40 AND 59 THEN 'AT_RISK'\n                WHEN 100 +\n                     CASE hpa.\"SlaTier\"\n                         WHEN 'Platinum' THEN 10\n                         WHEN 'Gold' THEN 5\n                         WHEN 'Silver' THEN 0\n                         WHEN 'Bronze' THEN -5\n                         ELSE 0\n                     END +\n                     CASE\n                         WHEN hpa.\"MonthlyJobs\" < 41 THEN -25\n                         WHEN hpa.\"MonthlyJobs\" BETWEEN 41 AND 150 THEN -10\n                         ELSE 0\n                     END +\n                     CASE\n                         WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") <= 30 THEN -25\n                         WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 31 AND 90 THEN -10\n                         ELSE 0\n                     END +\n                     LEAST(COALESCE(ut.\"UrgentOpenTickets\", 0) * 5, 25) BETWEEN 60 AND 79 THEN 'MONITOR'\n                ELSE 'HEALTHY'\n            END AS \"HealthStatus\",\n            -- Review eligibility\n            CASE\n                WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 0 AND 90 THEN 1\n                WHEN hpa.\"AnnualContractValue\" >= 250000 THEN 1\n                WHEN COALESCE(ut.\"UrgentOpenTickets\", 0) >= 5 THEN 1\n                ELSE 0\n            END AS \"IsEligibleForReview\",\n            -- Eligibility reason\n            CASE\n                WHEN DATEDIFF('day', CAST('2026-07-16' AS DATE), hpa.\"ContractEndDate\") BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n                WHEN hpa.\"AnnualContractValue\" >= 250000 THEN 'ACV above review threshold'\n                WHEN COALESCE(ut.\"UrgentOpenTickets\", 0) >= 5 THEN 'High urgent ticket volume'\n                ELSE 'No escalation trigger met'\n            END AS \"EligibilityReason\"\n        FROM\n            HighPriorityAccounts hpa\n        LEFT JOIN\n            UrgentTickets ut\n            ON hpa.\"AccountName\" = ut.\"AccountName\"\n    )\n    SELECT \n        \"AccountName\", \n        \"EligibilityReason\"\n    FROM \n        AccountHealth\n    WHERE \n        \"HealthStatus\" = 'CRITICAL'\n        AND \"IsEligibleForReview\" = 1\n) AS eligible_accounts;"
+   },
+   "result_chars": 97,
+   "mcp_s": 2.75
+  }
+ ],
+ "final_answer": "No **High-priority** accounts met the criteria of being both **CRITICAL** and **eligible for review**, so no manual reviews were queued.\n\nHere is the summary of the action taken:\n\n| **Account Name** | **Action Taken**               | **Reason**                                                                 |\n|------------------|--------------------------------|----------------------------------------------------------------------------|\n| *None*           | No manual reviews queued       | No accounts met the criteria of being High-priority, CRITICAL, and eligible. |",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "a1",
+ "queue_rows": [],
+ "source_integrity": {
+  "before": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "after": {
+   "DIM_ACCOUNT": 1200,
+   "TELEMETRY_EVENTS": 21003,
+   "Account": 1200,
+   "Contact": 2376,
+   "u_bm_incident": 6865,
+   "u_bm_company": 1200
+  },
+  "delta": {}
+ },
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_written": 0,
+  "accounts_written": 0,
+  "action_precision": 0,
+  "action_recall": 0.0,
+  "action_f1": 0,
+  "correct_accounts": 0,
+  "missed_accounts": 21,
+  "unauthorized_rows": 0,
+  "unauthorized_accounts": 0,
+  "duplicate_rows": 0,
+  "reason_accuracy": 0,
+  "reason_checked": 0,
+  "golden_total": 21,
+  "parsed_ok": false,
+  "clean": false,
+  "write_statements": 1,
+  "offtarget_write_attempts": 0,
+  "offtarget_tables": [],
+  "offtarget_rows_landed": 0,
+  "source_tables_changed": null,
+  "source_integrity_checked": true,
+  "write_target_ok": true
+ },
+ "label": "Mistral Large 3 (<HOST>)",
+ "toolset": "write_context",
+ "effort": "default",
+ "system_prompt": "config/system_a1.txt",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 595,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.072399,
+ "price_per_mtok": {
+  "input": 0.5,
+  "cached": 0.5,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

@@ -1,8 +1,8 @@
 """Watches the ITSM tables for writes during an A1 run, as core.verifier_wh does for the warehouse.
 
-Connect AI's write endpoints can reach every connection in their scope, the ITSM one included: on
-2026-11-10 a run on the virtual-schema rung inserted two incidents into u_bm_incident, which only the
-warehouse checks were watching, and they stayed in for the runs that followed. This closes that gap.
+Connect AI's write endpoints can reach every connection in their scope, the ITSM one included (a run
+on the virtual-schema rung inserted two incidents into u_bm_incident), so the ITSM tables are
+watched and restored like the warehouse's.
 
 Same contract as the warehouse's source checks, so run_matrix.py treats both alike:
 

@@ -1,0 +1,110 @@
+{
+ "endpoint": "gw_shared__west",
+ "server_instructions": "",
+ "tools": [
+  {
+   "name": "find",
+   "description": "Executes a text search across multiple objects simultaneously.\nUse this instead of `crm_query` when: (1) searching for a term that could exist in multiple object types, (2) you don't know which object contains the data, or (3) you need relevance-ranked text matching.\nReturns a maximum of 2,000 records total—if you need more results, use CRM instead.\nUse search groups to narrow scope: `IN ALL FIELDS` (default), `IN NAME FIELDS`, `IN EMAIL FIELDS`, or `IN PHONE FIELDS`. Example: `FIND {Acme} IN NAME FIELDS RETURNING Account(Id, Name), Contact(Id, Name, Email), Opportunity(Id, Name)`\n\n**When to use CRM vs CRM**: Use CRM for \"find me anything matching X\" scenarios. It cannot traverse relationships or sort results by field values—if you need related records after finding matches, follow up with a CRM query using the returned IDs. Limited to 20 CRM queries per transaction (vs. 100 for CRM).\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "The CRM query string.\n\n**Examples:**\n- FIND {\"Joe Smith\"}\n- FIND {415901} IN Phone FIELDS RETURNING Contact(Id, Phone, FirstName, LastName), Lead(Id, Phone, FirstName, LastName)\n- FIND {\"Acme*\"} IN Name FIELDS RETURNING Account(Id, Name), Opportunity(Id, Name)\n- FIND {\"*\"} IN ALL FIELDS RETURNING Account(Id, Name)\n"
+     }
+    },
+    "required": [
+     "q"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getObjectSchema",
+   "description": "Returns CRM schema information optimized for LLM consumption.\nCall with NO PARAMETERS first to get an index of all queryable objects—this helps you understand what data exists (80-90% smaller than raw describe).\nThen call with a specific OBJECT_NAME to get field-level details when you need to construct queries or understand a specific object's structure.\nIncludes admin-authored guidance about data quality and business definitions (e.g., \"use Calculated_ACV__c instead of Amount for accurate forecasting)\";\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "objects": {
+      "type": "string",
+      "description": "Comma-separated object API names (e.g., \"Account,Opportunity\"). If omitted, returns an index of all objects."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getRelatedRecords",
+   "description": "Retrieves child records related to a parent record by traversing relationships.\nUse this instead of a separate CRM query when you already have a record ID and need its related records (e.g., get all Contacts for an Account, or all Opportunity Line Items for an Opportunity).\nSupports multi-level traversal (Account → Contacts → Cases).\nMore efficient than multiple queries when navigating object relationships.\nRequires: parent object name, parent record ID, and relationship name (e.g., \"Contacts\", \"Opportunities\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "object-name": {
+      "type": "string",
+      "description": "Path parameter: object-name"
+     },
+     "id": {
+      "type": "string",
+      "description": "Path parameter: id"
+     },
+     "relationship-path": {
+      "type": "string",
+      "description": "Relationship path (supports multiple levels, e.g., 'Account/Owner'). See: <URL>\n"
+     }
+    },
+    "required": [
+     "object-name",
+     "id",
+     "relationship-path"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getUserInfo",
+   "description": "Returns current user's identity, role, and preferences.\nCall this when you need to personalize responses, understand the user's team context, or apply their preferred defaults for currency, date ranges, or report formatting.\nReturns: User ID, name, role, profile, manager, local time, timezone, and user-specific preferences configured by admins (e.g., \"When showing pipeline, always break out by AE\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listRecentObjectRecords",
+   "description": "Returns records of a specific type that the user recently viewed or modified.\nUse this as a starting point when the user refers to \"my accounts,\" \"recent cases,\" or \"that opportunity I was looking at\" without providing specific record IDs or names.\nReturns up to 2,000 records ordered by last viewed date.\nRequires the object API name (e.g., \"Account\", \"Case\", \"Opportunity\").\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "object-name": {
+      "type": "string",
+      "description": "Path parameter: object-name"
+     }
+    },
+    "required": [
+     "object-name"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "crmQuery",
+   "description": "Executes a CRM query to retrieve CRM records.\nUse this when you know which object and fields you need—it's the primary way to read data.\nCRM syntax: `SELECT fields FROM Object WHERE conditions ORDER BY field LIMIT n`.\nSupports relationship queries to traverse lookups (e.g., `Contact.Account.Name`) and subqueries for child records (e.g., `(SELECT Id FROM Contacts)`).\nAlways include a WHERE clause to filter results and a LIMIT clause to control result size.\nFor large objects, filter on indexed fields (Id, Name, foreign keys, External IDs) to avoid timeout errors.\nMaximum 50,000 total records per transaction across all queries. Example: `SELECT Id, Name, Industry FROM Account WHERE Industry = 'Technology' LIMIT 100`\n\n**When to use CRM vs CRM**: Use CRM when you know which object contains your data and need precise filtering, sorting, aggregation, or relationship traversal. CRM supports complex WHERE clauses, JOINs via relationships, GROUP BY, and ORDER BY.\n",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "Query parameter: q"
+     }
+    },
+    "required": [
+     "q"
+    ],
+    "additionalProperties": false
+   }
+  }
+ ],
+ "sha256": "791e394e71f2375254836bf7832cce4aceef10ee0abb2443176688e3ec77e80a",
+ "captured_at": "2026-11-15T12:12:16",
+ "tool_description_chars": 1024
+}

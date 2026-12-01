@@ -1,0 +1,124 @@
+{
+ "model": "moonshotai/Kimi-K3",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-04T01:38:22",
+ "uncached_input": 6016,
+ "cached_input": 15917,
+ "output": 2521,
+ "reasoning": 147,
+ "raw_total": 24454,
+ "tool_calls": 3,
+ "turns": 3,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 38.11,
+ "mcp_time_s": 18.15,
+ "wall_s": 56.26,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "effort=high",
+ "thinking_chars": 0,
+ "resolved_model": "moonshotai/Kimi-K3",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts with SLA level, health status, health score, priority",
+    "userContext": true
+   },
+   "result_chars": 7544,
+   "mcp_s": 3.19,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "product usage activity events trend recent vs prior period"
+   },
+   "result_chars": 7202,
+   "mcp_s": 6.26,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account usage trend",
+    "/TELEMETRY_EVENTS"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n  a.Name AS Account_Name,\n  a.SLA__c AS SLA_Level,\n  CASE\n    WHEN h.Health_Score < 40 THEN 'CRITICAL'\n    WHEN h.Health_Score BETWEEN 40 AND 59 THEN 'AT_RISK'\n    WHEN h.Health_Score BETWEEN 60 AND 79 THEN 'MONITOR'\n    ELSE 'HEALTHY'\n  END AS Health_Status,\n  h.Health_Score,\n  u.Sessions_Cur90 AS Recent_90d_Sessions,\n  u.Sessions_Prev90 AS Prior_90d_Sessions,\n  CASE\n    WHEN u.Sessions_Cur90 < 0.8 * u.Sessions_Prev90 THEN 'DECLINING'\n    WHEN u.Sessions_Cur90 > 1.2 * u.Sessions_Prev90 THEN 'GROWING'\n    ELSE 'STABLE'\n  END AS Usage_Trend\nFROM [CRM].[crm].[Account] a\nJOIN (\n  SELECT d.SFDC_ACCOUNT_ID, d.MONTHLY_JOBS_L90\n  FROM [Warehouse].[wh].[DIM_ACCOUNT] d\n  WHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n) d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID\nJOIN (\n  SELECT\n    a2.Id,\n    100\n      + CASE a2.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n      + CASE WHEN d2.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d2.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n      + CASE WHEN DATEDIFF(day, '2026-07-16', a2.ContractEndDate__c) <= 30 THEN -25\n             WHEN DATEDIFF(day, '2026-07-16', a2.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n      - LEAST(5 * COALESCE(t.Urgent_Open_Tickets, 0), 25) AS Health_Score\n  FROM [CRM].[crm].[Account] a2\n  JOIN [Warehouse].[wh].[DIM_ACCOUNT] d2 ON a2.Ext_Account_Id__c = d2.SFDC_ACCOUNT_ID\n  LEFT JOIN (\n    SELECT u_company, COUNT(*) AS Urgent_Open_Tickets\n    FROM [ITSM].[itsm].[u_bm_incident]\n    WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n    GROUP BY u_company\n  ) t ON t.u_company = a2.Name\n  WHERE d2.MONTHLY_JOBS_L90 IS NOT NULL\n) h ON h.Id = a.Id\nJOIN (\n  SELECT\n    d3.SFDC_ACCOUNT_ID,\n    SUM(CASE WHEN e.EVENT_TIMESTAMP >= '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n    SUM(CASE WHEN e.EVENT_TIMESTAMP >= '2026-01-17' AND e.EVENT_TIMESTAMP < '2026-04-17' THEN e.SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n  FROM [Warehouse].[wh].[TELEMETRY_EVENTS] e\n  JOIN [Warehouse].[wh].[DIM_ACCOUNT] d3 ON e.ACCOUNT_SK = d3.ACCOUNT_SK\n  GROUP BY d3.SFDC_ACCOUNT_ID\n) u ON u.SFDC_ACCOUNT_ID = a.Ext_Account_Id__c\nWHERE a.CustomerPriority__c = 'High'\n  AND h.Health_Score < 60\n  AND u.Sessions_Cur90 < 0.8 * u.Sessions_Prev90\nORDER BY h.Health_Score ASC\nLIMIT 50"
+   },
+   "result_chars": 2681,
+   "mcp_s": 8.7
+  }
+ ],
+ "final_answer": "Here are the High-priority accounts in poor health (AT_RISK or CRITICAL) with declining product usage — 44 accounts found, ordered worst-first by health score. Health scores are computed per the account health score rules (reference date 2026-07-16), and usage trend compares sessions in the current 90 days (from 2026-04-17) vs. the prior 90 days (2026-01-17 to 2026-04-16); DECLINING means recent sessions are below 80% of the prior period.\n\n| Account Name | SLA Level | Health Status | Health Score | Recent 90d Sessions | Prior 90d Sessions | Usage Trend |\n|---|---|---|---|---|---|---|\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1396 | DECLINING |\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1087 | DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1623 | DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 | 941 | DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1527 | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1047 | DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1127 | DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1050 | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1305 | DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1819 | DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1296 | DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1345 | DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1040 | DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1194 | 1906 | DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1364 | DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1674 | DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1659 | DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | DECLINING |\n\n**Summary:** 44 High-priority accounts meet all three criteria — 10 are CRITICAL (score < 40) and 34 are AT_RISK (40–59). The most severe cases are Standard Logic Group, SterlingCompute Holdings, and GraniteData Corp (score 25), with usage drops of 58–81% versus the prior period. Notably, KeystoneDynamics Partners is a Platinum-tier account in AT_RISK status with usage down ~56%, which may warrant immediate attention despite its higher SLA tier.",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Kimi K3 (Together)",
+ "toolset": "read_context",
+ "effort": "high",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 593,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.103614,
+ "price_per_mtok": {
+  "input": 3.0,
+  "cached": 3.0,
+  "output": 15.0
+ },
+ "price_verified_live": true
+}

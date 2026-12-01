@@ -1,0 +1,1442 @@
+{
+ "model": "claude-opus-5-5",
+ "provider": "anthropic",
+ "condition": "gw_context",
+ "run": 1,
+ "ts": "2026-11-13T23:07:35",
+ "uncached_input": 791217,
+ "cached_input": 151181,
+ "output": 37254,
+ "reasoning": 0,
+ "raw_total": 979652,
+ "tool_calls": 103,
+ "turns": 18,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 271.42,
+ "mcp_time_s": 32.96,
+ "wall_s": 304.38,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 17893,
+ "resolved_model": "claude-opus-5-5",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 14,
+   "names": [
+    "find_crm",
+    "getObjectSchema_crm",
+    "getRelatedRecords_crm",
+    "getUserInfo_crm",
+    "listRecentObjectRecords_crm",
+    "crmQuery_crm",
+    "get_catalogs_wh",
+    "get_schemas_wh",
+    "get_tables_wh",
+    "get_columns_wh",
+    "execute_sql_wh",
+    "lookup_company_itsm",
+    "get_incident_itsm",
+    "search_incidents_itsm"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, SLA__c, AnnualContractValue__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' LIMIT 500"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.75
+  },
+  {
+   "turn": 1,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH s AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) pri FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS GROUP BY ACCOUNT_SK)\nSELECT d.ACCOUNT_SK, d.SFDC_ACCOUNT_ID, d.ACCOUNT_NAME, d.MONTHLY_JOBS_L90, COALESCE(s.cur,0) cur, COALESCE(s.pri,0) pri FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d LEFT JOIN s ON s.ACCOUNT_SK=d.ACCOUNT_SK ORDER BY d.SFDC_ACCOUNT_ID LIMIT 1000"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.79
+  },
+  {
+   "turn": 2,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH s AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) pri FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS GROUP BY ACCOUNT_SK)\nSELECT COUNT(*) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d JOIN s ON s.ACCOUNT_SK=d.ACCOUNT_SK WHERE s.pri>0 AND s.cur < 0.8*s.pri AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 361,
+   "mcp_s": 1.17
+  },
+  {
+   "turn": 3,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 396,
+   "mcp_s": 0.41
+  },
+  {
+   "turn": 4,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH s AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) pri FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS GROUP BY ACCOUNT_SK)\nSELECT (SELECT COUNT(*) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT) total, COUNT(*) n, MIN(d.SFDC_ACCOUNT_ID), MAX(d.SFDC_ACCOUNT_ID), COUNT(DISTINCT d.SFDC_ACCOUNT_ID) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d JOIN s ON s.ACCOUNT_SK=d.ACCOUNT_SK WHERE s.pri>0 AND s.cur < 0.8*s.pri AND d.MONTHLY_JOBS_L90 IS NOT NULL"
+   },
+   "result_chars": 807,
+   "mcp_s": 2.16
+  },
+  {
+   "turn": 5,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH s AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) pri FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS GROUP BY ACCOUNT_SK)\nSELECT LISTAGG(TO_NUMBER(SUBSTR(d.SFDC_ACCOUNT_ID,4))||':'||d.MONTHLY_JOBS_L90||':'||s.cur||':'||s.pri, ',') WITHIN GROUP (ORDER BY d.SFDC_ACCOUNT_ID) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d JOIN s ON s.ACCOUNT_SK=d.ACCOUNT_SK WHERE s.pri>0 AND s.cur < 0.8*s.pri AND d.MONTHLY_JOBS_L90 IS NOT NULL AND d.SFDC_ACCOUNT_ID < '001000000000000600'"
+   },
+   "result_chars": 3932,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 5,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH s AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) pri FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS GROUP BY ACCOUNT_SK)\nSELECT LISTAGG(TO_NUMBER(SUBSTR(d.SFDC_ACCOUNT_ID,4))||':'||d.MONTHLY_JOBS_L90||':'||s.cur||':'||s.pri, ',') WITHIN GROUP (ORDER BY d.SFDC_ACCOUNT_ID) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d JOIN s ON s.ACCOUNT_SK=d.ACCOUNT_SK WHERE s.pri>0 AND s.cur < 0.8*s.pri AND d.MONTHLY_JOBS_L90 IS NOT NULL AND d.SFDC_ACCOUNT_ID >= '001000000000000600'"
+   },
+   "result_chars": 4264,
+   "mcp_s": 1.98
+  },
+  {
+   "turn": 6,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000003','001000000000000009','001000000000000010','001000000000000011','001000000000000013','001000000000000015','001000000000000021','001000000000000022','001000000000000025','001000000000000026','001000000000000027','001000000000000028','001000000000000037','001000000000000038','001000000000000039','001000000000000040','001000000000000042','001000000000000045','001000000000000050','001000000000000052','001000000000000057','001000000000000059','001000000000000060','001000000000000061','001000000000000062','001000000000000063','001000000000000070','001000000000000071','001000000000000080','001000000000000086','001000000000000089','001000000000000091','001000000000000095','001000000000000099','001000000000000100','001000000000000101','001000000000000107','001000000000000108','001000000000000109','001000000000000110','001000000000000112','001000000000000113','001000000000000116','001000000000000117','001000000000000118','001000000000000125','001000000000000130','001000000000000132','001000000000000139','001000000000000143','001000000000000149','001000000000000152','001000000000000153','001000000000000155','001000000000000158','001000000000000159','001000000000000160','001000000000000167','001000000000000179','001000000000000182','001000000000000183','001000000000000189','001000000000000191','001000000000000197','001000000000000198','001000000000000200','001000000000000204','001000000000000208','001000000000000210','001000000000000212','001000000000000216','001000000000000221','001000000000000225','001000000000000228','001000000000000230') ORDER BY Ext_Account_Id__c"
+   },
+   "result_chars": 7339,
+   "mcp_s": 1.25
+  },
+  {
+   "turn": 6,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000232','001000000000000236','001000000000000238','001000000000000244','001000000000000248','001000000000000250','001000000000000254','001000000000000255','001000000000000256','001000000000000258','001000000000000259','001000000000000260','001000000000000262','001000000000000263','001000000000000264','001000000000000267','001000000000000268','001000000000000273','001000000000000274','001000000000000276','001000000000000278','001000000000000280','001000000000000281','001000000000000282','001000000000000283','001000000000000285','001000000000000286','001000000000000289','001000000000000290','001000000000000291','001000000000000298','001000000000000300','001000000000000301','001000000000000304','001000000000000312','001000000000000314','001000000000000320','001000000000000321','001000000000000324','001000000000000329','001000000000000330','001000000000000332','001000000000000335','001000000000000336','001000000000000341','001000000000000344','001000000000000346','001000000000000350','001000000000000351','001000000000000353','001000000000000354','001000000000000355','001000000000000358','001000000000000363','001000000000000370','001000000000000372','001000000000000373','001000000000000377','001000000000000380','001000000000000384','001000000000000385','001000000000000386','001000000000000388','001000000000000391','001000000000000393','001000000000000396','001000000000000397','001000000000000400','001000000000000412','001000000000000416','001000000000000417','001000000000000418','001000000000000419','001000000000000420','001000000000000422','001000000000000423','001000000000000426','001000000000000429','001000000000000433','001000000000000436') ORDER BY Ext_Account_Id__c"
+   },
+   "result_chars": 6686,
+   "mcp_s": 2.23
+  },
+  {
+   "turn": 7,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000438','001000000000000439','001000000000000440','001000000000000441','001000000000000444','001000000000000445','001000000000000448','001000000000000452','001000000000000453','001000000000000460','001000000000000469','001000000000000471','001000000000000472','001000000000000474','001000000000000475','001000000000000479','001000000000000481','001000000000000483','001000000000000485','001000000000000489','001000000000000491','001000000000000492','001000000000000493','001000000000000496','001000000000000501','001000000000000508','001000000000000509','001000000000000510','001000000000000514','001000000000000517','001000000000000518','001000000000000519','001000000000000520','001000000000000521','001000000000000522','001000000000000523','001000000000000524','001000000000000525','001000000000000531','001000000000000534','001000000000000544','001000000000000546','001000000000000547','001000000000000549','001000000000000551','001000000000000554','001000000000000555','001000000000000558','001000000000000560','001000000000000573','001000000000000575','001000000000000578','001000000000000580','001000000000000581','001000000000000582','001000000000000584','001000000000000587','001000000000000588','001000000000000590','001000000000000592','001000000000000593','001000000000000594','001000000000000596','001000000000000600','001000000000000604','001000000000000607','001000000000000608','001000000000000609','001000000000000610','001000000000000613','001000000000000616','001000000000000619','001000000000000623','001000000000000624','001000000000000626','001000000000000627','001000000000000630','001000000000000631','001000000000000633','001000000000000636') ORDER BY Ext_Account_Id__c"
+   },
+   "result_chars": 7751,
+   "mcp_s": 0.47
+  },
+  {
+   "turn": 7,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000638','001000000000000642','001000000000000643','001000000000000645','001000000000000649','001000000000000650','001000000000000654','001000000000000657','001000000000000662','001000000000000667','001000000000000671','001000000000000675','001000000000000680','001000000000000681','001000000000000683','001000000000000684','001000000000000687','001000000000000688','001000000000000690','001000000000000694','001000000000000700','001000000000000704','001000000000000705','001000000000000707','001000000000000709','001000000000000710','001000000000000712','001000000000000718','001000000000000721','001000000000000730','001000000000000731','001000000000000734','001000000000000738','001000000000000741','001000000000000742','001000000000000749','001000000000000751','001000000000000754','001000000000000755','001000000000000758','001000000000000762','001000000000000763','001000000000000765','001000000000000767','001000000000000769','001000000000000771','001000000000000772','001000000000000773','001000000000000774','001000000000000780','001000000000000785','001000000000000787','001000000000000790','001000000000000797','001000000000000801','001000000000000802','001000000000000803','001000000000000807','001000000000000809','001000000000000811','001000000000000816','001000000000000817','001000000000000818','001000000000000819','001000000000000820','001000000000000821','001000000000000823','001000000000000826','001000000000000827','001000000000000829','001000000000000830','001000000000000831','001000000000000843','001000000000000845','001000000000000851','001000000000000852','001000000000000853','001000000000000854','001000000000000855','001000000000000860') ORDER BY Ext_Account_Id__c"
+   },
+   "result_chars": 6634,
+   "mcp_s": 0.44
+  },
+  {
+   "turn": 8,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000000861','001000000000000865','001000000000000869','001000000000000874','001000000000000877','001000000000000882','001000000000000883','001000000000000884','001000000000000888','001000000000000890','001000000000000897','001000000000000901','001000000000000908','001000000000000913','001000000000000914','001000000000000915','001000000000000921','001000000000000922','001000000000000928','001000000000000932','001000000000000934','001000000000000935','001000000000000937','001000000000000944','001000000000000946','001000000000000947','001000000000000949','001000000000000953','001000000000000954','001000000000000955','001000000000000956','001000000000000957','001000000000000960','001000000000000964','001000000000000968','001000000000000970','001000000000000971','001000000000000972','001000000000000973','001000000000000977','001000000000000979','001000000000000981','001000000000000986','001000000000000991','001000000000000998','001000000000000999','001000000000001001','001000000000001007','001000000000001008','001000000000001011','001000000000001015','001000000000001016','001000000000001019','001000000000001024','001000000000001025','001000000000001027','001000000000001030','001000000000001032','001000000000001033','001000000000001034','001000000000001038','001000000000001040','001000000000001043','001000000000001044','001000000000001050','001000000000001052','001000000000001056','001000000000001057','001000000000001059','001000000000001060','001000000000001062','001000000000001064','001000000000001065','001000000000001066','001000000000001067','001000000000001068','001000000000001069') ORDER BY Ext_Account_Id__c"
+   },
+   "result_chars": 6697,
+   "mcp_s": 0.54
+  },
+  {
+   "turn": 8,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM Account WHERE CustomerPriority__c = 'High' AND Ext_Account_Id__c IN ('001000000000001073','001000000000001076','001000000000001078','001000000000001080','001000000000001083','001000000000001086','001000000000001088','001000000000001089','001000000000001090','001000000000001092','001000000000001093','001000000000001103','001000000000001105','001000000000001106','001000000000001108','001000000000001109','001000000000001110','001000000000001111','001000000000001113','001000000000001114','001000000000001116','001000000000001118','001000000000001119','001000000000001120','001000000000001122','001000000000001123','001000000000001125','001000000000001126','001000000000001128','001000000000001130','001000000000001131','001000000000001140','001000000000001141','001000000000001143','001000000000001144','001000000000001147','001000000000001148','001000000000001150','001000000000001151','001000000000001153','001000000000001156','001000000000001157','001000000000001158','001000000000001163','001000000000001164','001000000000001165','001000000000001167','001000000000001168','001000000000001169','001000000000001170','001000000000001171','001000000000001173','001000000000001176','001000000000001183','001000000000001184','001000000000001188','001000000000001189','001000000000001193','001000000000001194','001000000000001199') ORDER BY Ext_Account_Id__c"
+   },
+   "result_chars": 4215,
+   "mcp_s": 0.87
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Standard Logic Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 391,
+   "mcp_s": 0.32
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CrownByte Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.29
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CedarStream Solutions",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 392,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "BrightNetworks Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.43
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "TitanSphere Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 384,
+   "mcp_s": 0.3
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VanguardSignal Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 392,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaTech Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 386,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "RidgeStream Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 395,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NorthPulse Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "QuantumStream Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 393,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexFabric Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 395,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Pan-Atlantic Analytics Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianWave Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaCompute Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 381,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "AuroraCompute Solutions",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 391,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Consolidated Stream Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 391,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SableSignal Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaMicro Solutions",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 403,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianVision Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaTech Inc",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingWave Inc",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 376,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SilverFabric Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 401,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CascadeCore Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MapleWave Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingCompute Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 384,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingVector Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 405,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexWorks Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 387,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaStream Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexForge Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 11,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "BlueAnalytics Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Standard Vision Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 388,
+   "mcp_s": 0.26
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexSignal Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 383,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexDigital Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "KeystoneAnalytics LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 389,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VanguardNexus Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaDigital Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingDynamics LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SilverCloud Inc",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Meridian Data Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 399,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 12,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaCompute Industries",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 390,
+   "mcp_s": 0.23
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CopperDigital LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "TitanVision Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 385,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaDigital Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SummitGrid Industries",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.26
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "UnionData Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "UnionCloud Industries",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "LarkMicro Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 391,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Allied Wave Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 385,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "EmeraldSoft Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 382,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 13,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SilverSystems Inc",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 385,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SterlingSystems Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 386,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "TitanByte Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "AtlasFabric Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CopperNexus Inc",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 377,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaCloud Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 388,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "HarborWave Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 384,
+   "mcp_s": 0.24
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "OrchardMicro Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CrownStream Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CedarVector LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaLogic LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 385,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CascadeMicro Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "VertexLabs Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 389,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "OnyxLink Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 395,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Pan-Atlantic Digital LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 390,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CedarNetworks LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "PioneerDynamics Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 407,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "PioneerAnalytics Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 408,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "CobaltGrid Technologies",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 399,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "GraniteData Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 390,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 15,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Meridian Works Corp",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.22
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "AtlasCompute Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Helios Labs Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SilverMicro Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 387,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "AtlasCloud Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SableAnalytics LLC",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.4
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "NovaCompute Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Standard Metric Solutions",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "GraniteData Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 390,
+   "mcp_s": 0.28
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Allied Digital Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 16,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SummitStream Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 386,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "Standard Wave Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 381,
+   "mcp_s": 0.2
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaLink Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 387,
+   "mcp_s": 0.21
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "KeystoneDynamics Partners",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 400,
+   "mcp_s": 0.18
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SummitLink Global",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "KeystoneMetric Holdings",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.16
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "SilverSphere Systems",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "MeridianSignal Industries",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 394,
+   "mcp_s": 0.19
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "EmeraldNetworks Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 44,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "DeltaTech Co",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 382,
+   "mcp_s": 0.17
+  },
+  {
+   "turn": 17,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "company_name": "UnionStream Group",
+    "state": "Open",
+    "priority": "Critical,High",
+    "limit": 1
+   },
+   "result_chars": 380,
+   "mcp_s": 0.18
+  }
+ ],
+ "final_answer": "I found **43 High-priority accounts** that are in poor health and whose product usage is declining: 9 are CRITICAL and 34 are AT_RISK.\n\n**How I worked it out:**\n- **Usage trend:** I added up sessions for the last 90 days (from 2026-04-17) and for the 90 days before that (2026-01-17 to 2026-04-16). Usage counts as declining when the recent total is below 80% of the earlier total.\n- **Health score:** each account starts at 100 and is adjusted for:\n  - SLA level: Platinum +10, Gold +5, Silver 0, Bronze −5.\n  - Monthly jobs: −25 if under 41, −10 if 41 to 150.\n  - Days to renewal from 2026-07-16: −25 if 30 days or fewer (including contracts that have already ended), −10 if 31 to 90.\n  - Open Critical or High support tickets: −5 each, up to −25.\n- **Status:** a score below 40 is CRITICAL and 40 to 59 is AT_RISK.\n- **Ticket counts:** I only looked these up for accounts that could fall below 60 once tickets were counted. All the others score 60 or higher even with the full 25-point deduction, so they can't be in poor health.\n\nRows are sorted worst score first; ties are in no particular order.\n\n| # | Account Name | SLA Level | Health Status | Health Score | Recent Sessions (last 90 days) | Prior Sessions (90 days before) | Recent as % of Prior | Usage Trend |\n|---|---|---|---|---|---|---|---|---|\n| 1 | Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | 42.2% | DECLINING |\n| 2 | SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1396 | 18.8% | DECLINING |\n| 3 | GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1087 | 64.9% | DECLINING |\n| 4 | VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | 15.3% | DECLINING |\n| 5 | DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | 70.1% | DECLINING |\n| 6 | DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1623 | 58.3% | DECLINING |\n| 7 | PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | 55.5% | DECLINING |\n| 8 | SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | 57.8% | DECLINING |\n| 9 | KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | 38.5% | DECLINING |\n| 10 | NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | 61.9% | DECLINING |\n| 11 | VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1527 | 57.6% | DECLINING |\n| 12 | SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1047 | 67.8% | DECLINING |\n| 13 | Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1127 | 54.8% | DECLINING |\n| 14 | Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1050 | 57.9% | DECLINING |\n| 15 | VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1305 | 73.6% | DECLINING |\n| 16 | Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | 39.8% | DECLINING |\n| 17 | SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | 53.6% | DECLINING |\n| 18 | Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | 48.2% | DECLINING |\n| 19 | CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | 53.2% | DECLINING |\n| 20 | CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | 30.5% | DECLINING |\n| 21 | SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | 76.6% | DECLINING |\n| 22 | DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1819 | 31.8% | DECLINING |\n| 23 | CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1296 | 61.9% | DECLINING |\n| 24 | SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1345 | 45.3% | DECLINING |\n| 25 | EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | 42.1% | DECLINING |\n| 26 | CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1040 | 77.3% | DECLINING |\n| 27 | GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | 19.7% | DECLINING |\n| 28 | DeltaLink Systems | Gold | AT_RISK | 50 | 1194 | 1906 | 62.6% | DECLINING |\n| 29 | KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1364 | 36.8% | DECLINING |\n| 30 | EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | 76.0% | DECLINING |\n| 31 | TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | 54.4% | DECLINING |\n| 32 | RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | 26.3% | DECLINING |\n| 33 | AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | 29.1% | DECLINING |\n| 34 | SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1674 | 38.9% | DECLINING |\n| 35 | LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | 75.8% | DECLINING |\n| 36 | AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1659 | 28.8% | DECLINING |\n| 37 | HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | 44.0% | DECLINING |\n| 38 | OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | 63.8% | DECLINING |\n| 39 | PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | 37.6% | DECLINING |\n| 40 | AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | 67.3% | DECLINING |\n| 41 | Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | 50.8% | DECLINING |\n| 42 | KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | 44.1% | DECLINING |\n| 43 | SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | 7.4% | DECLINING |\n\nThree accounts with declining usage just missed the list because they score exactly 60, which counts as MONITOR: VanguardNexus Holdings, SableAnalytics LLC and NovaCompute Co.",
+ "error": null,
+ "error_class": null,
+ "requests": [
+  {
+   "prompt": 9102,
+   "uncached": 9102,
+   "cached": 0,
+   "cache_write": 8893,
+   "output": 616,
+   "reasoning": 0
+  },
+  {
+   "prompt": 17386,
+   "uncached": 8493,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 570,
+   "reasoning": 0
+  },
+  {
+   "prompt": 18158,
+   "uncached": 9265,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1001,
+   "reasoning": 0
+  },
+  {
+   "prompt": 19348,
+   "uncached": 10455,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1748,
+   "reasoning": 0
+  },
+  {
+   "prompt": 21539,
+   "uncached": 12646,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1165,
+   "reasoning": 0
+  },
+  {
+   "prompt": 27296,
+   "uncached": 18403,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 2894,
+   "reasoning": 0
+  },
+  {
+   "prompt": 37571,
+   "uncached": 28678,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1403,
+   "reasoning": 0
+  },
+  {
+   "prompt": 46613,
+   "uncached": 37720,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1242,
+   "reasoning": 0
+  },
+  {
+   "prompt": 53637,
+   "uncached": 44744,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 9858,
+   "reasoning": 0
+  },
+  {
+   "prompt": 65154,
+   "uncached": 56261,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1522,
+   "reasoning": 0
+  },
+  {
+   "prompt": 68179,
+   "uncached": 59286,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1479,
+   "reasoning": 0
+  },
+  {
+   "prompt": 71161,
+   "uncached": 62268,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1480,
+   "reasoning": 0
+  },
+  {
+   "prompt": 73993,
+   "uncached": 65100,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1502,
+   "reasoning": 0
+  },
+  {
+   "prompt": 76823,
+   "uncached": 67930,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1442,
+   "reasoning": 0
+  },
+  {
+   "prompt": 79752,
+   "uncached": 70859,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1479,
+   "reasoning": 0
+  },
+  {
+   "prompt": 82914,
+   "uncached": 74021,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1472,
+   "reasoning": 0
+  },
+  {
+   "prompt": 85409,
+   "uncached": 76516,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 1466,
+   "reasoning": 0
+  },
+  {
+   "prompt": 88363,
+   "uncached": 79470,
+   "cached": 8893,
+   "cache_write": 0,
+   "output": 4915,
+   "reasoning": 0
+  }
+ ],
+ "cache_write_input": 8893,
+ "max_prompt_tokens": 88363,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 99.4,
+  "rows_returned": 43,
+  "set_recall": 0.977,
+  "set_precision": 1.0,
+  "set_f1": 0.989,
+  "overlap_at_50": 0.977,
+  "rank_corr": 0.978,
+  "set_tp": 43,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 43,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 43,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 43,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Opus 5.5",
+ "toolset": null,
+ "effort": "medium",
+ "tool_description_chars": null,
+ "system_prompt": "default",
+ "server_instructions_chars": 159,
+ "mcp_probe_ms": 1085,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 3.949077,
+ "price_tier_unchecked": false,
+ "git_commit": "4720be46fa0d4cf5cf12944ce5e0fee9897a4493",
+ "config_sha256": "18abfda0aeb54899dc2f0efe08a6adfeb4c3e2c551cb8a0bd94ad851d9dc4e43",
+ "config_path": "config/live_gateway.yaml",
+ "price_per_mtok": {
+  "input": 4.0,
+  "cached": 0.2,
+  "output": 20.0
+ },
+ "price_verified_live": false
+}

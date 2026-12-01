@@ -1,0 +1,114 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "provider": "google",
+ "condition": "context",
+ "run": 2,
+ "ts": "2026-11-03T02:40:26",
+ "uncached_input": 9131,
+ "cached_input": 8181,
+ "output": 2637,
+ "reasoning": 0,
+ "raw_total": 19949,
+ "tool_calls": 2,
+ "turns": 3,
+ "hit_turn_cap": false,
+ "stop_reason": "FinishReason.STOP",
+ "model_time_s": 6.58,
+ "mcp_time_s": 13.46,
+ "wall_s": 20.43,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "thinking_level=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gemini-3.1-flash-lite",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "event": "cache_created",
+   "name": "cachedContents/lng3nutrgpn3m79oihyk4myznyj54b6gr9l1vwa0"
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "high priority accounts health SLA product usage contract renewal support tickets"
+   },
+   "result_chars": 10231,
+   "mcp_s": 8.66,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    A.Name AS AccountName,\n    A.SLA__c AS SLALevel,\n    (100 \n        + CASE WHEN A.SLA__c = 'Platinum' THEN 10 WHEN A.SLA__c = 'Gold' THEN 5 WHEN A.SLA__c = 'Silver' THEN 0 WHEN A.SLA__c = 'Bronze' THEN -5 ELSE 0 END\n        - CASE WHEN DA.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN DA.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n        - CASE WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n        - LEAST(25, COALESCE(T.UrgentTicketCount, 0) * 5)\n    ) AS HealthScore,\n    CASE \n        WHEN (100 \n            + CASE WHEN A.SLA__c = 'Platinum' THEN 10 WHEN A.SLA__c = 'Gold' THEN 5 WHEN A.SLA__c = 'Silver' THEN 0 WHEN A.SLA__c = 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN DA.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN DA.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n            - LEAST(25, COALESCE(T.UrgentTicketCount, 0) * 5)\n        ) < 40 THEN 'CRITICAL'\n        WHEN (100 \n            + CASE WHEN A.SLA__c = 'Platinum' THEN 10 WHEN A.SLA__c = 'Gold' THEN 5 WHEN A.SLA__c = 'Silver' THEN 0 WHEN A.SLA__c = 'Bronze' THEN -5 ELSE 0 END\n            - CASE WHEN DA.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN DA.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n            - CASE WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n            - LEAST(25, COALESCE(T.UrgentTicketCount, 0) * 5)\n        ) < 60 THEN 'AT_RISK'\n        ELSE 'OTHER'\n    END AS HealthStatus,\n    COALESCE(T.UrgentTicketCount, 0) AS UrgentTicketCount,\n    CASE \n        WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) BETWEEN 0 AND 90 THEN 'Renewal within 90 days'\n        WHEN A.AnnualContractValue__c >= 250000 THEN 'ACV above review threshold'\n        WHEN COALESCE(T.UrgentTicketCount, 0) >= 5 THEN 'High urgent ticket volume'\n        ELSE 'No escalation trigger met'\n    END AS EligibilityReason\nFROM [CRM].[crm].[Account] A\nJOIN [Warehouse].[wh].[DIM_ACCOUNT] DA ON A.Ext_Account_Id__c = DA.SFDC_ACCOUNT_ID\nLEFT JOIN (\n    SELECT u_company, COUNT(*) AS UrgentTicketCount\n    FROM [ITSM].[itsm].[u_bm_incident]\n    WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open'\n    GROUP BY u_company\n) T ON A.Name = T.u_company\nWHERE A.CustomerPriority__c = 'High'\n  AND DA.MONTHLY_JOBS_L90 IS NOT NULL\n  AND (\n      (100 \n        + CASE WHEN A.SLA__c = 'Platinum' THEN 10 WHEN A.SLA__c = 'Gold' THEN 5 WHEN A.SLA__c = 'Silver' THEN 0 WHEN A.SLA__c = 'Bronze' THEN -5 ELSE 0 END\n        - CASE WHEN DA.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN DA.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END\n        - CASE WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', A.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END\n        - LEAST(25, COALESCE(T.UrgentTicketCount, 0) * 5)\n      ) < 60\n  )\nORDER BY HealthScore ASC\nLIMIT 50;"
+   },
+   "result_chars": 3479,
+   "mcp_s": 4.8
+  }
+ ],
+ "final_answer": "| Account Name | SLA Level | Health Score | Health Status | Urgent Ticket Count | Eligibility Reason |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| NorthStream Industries | Bronze | 20 | CRITICAL | 9 | Renewal within 90 days |\n| EmeraldMicro Solutions | Bronze | 20 | CRITICAL | 10 | Renewal within 90 days |\n| PioneerSignal Partners | Bronze | 25 | CRITICAL | 4 | No escalation trigger met |\n| Standard Logic Group | Bronze | 25 | CRITICAL | 4 | No escalation trigger met |\n| CopperNetworks Technologies | Silver | 25 | CRITICAL | 12 | ACV above review threshold |\n| CascadeLabs LLC | Silver | 25 | CRITICAL | 13 | ACV above review threshold |\n| SterlingCompute Holdings | Silver | 25 | CRITICAL | 8 | ACV above review threshold |\n| GraniteData Corp | Silver | 25 | CRITICAL | 13 | Renewal within 90 days |\n| BlueGrid Holdings | Silver | 25 | CRITICAL | 12 | Renewal within 90 days |\n| GraniteByte Industries | Gold | 30 | CRITICAL | 6 | Renewal within 90 days |\n| ApexData Global | Silver | 30 | CRITICAL | 4 | ACV above review threshold |\n| VertexWorks Systems | Gold | 30 | CRITICAL | 11 | High urgent ticket volume |\n| DeltaCloud Group | Gold | 30 | CRITICAL | 14 | ACV above review threshold |\n| DeltaLogic LLC | Gold | 30 | CRITICAL | 7 | Renewal within 90 days |\n| PioneerDynamics Partners | Bronze | 30 | CRITICAL | 3 | ACV above review threshold |\n| CedarLink Inc | Silver | 30 | CRITICAL | 4 | ACV above review threshold |\n| Helios Fabric Co | Bronze | 35 | CRITICAL | 2 | No escalation trigger met |\n| SummitSphere Group | Bronze | 35 | CRITICAL | 2 | No escalation trigger met |\n| GraniteCompute Technologies | Bronze | 35 | CRITICAL | 2 | No escalation trigger met |\n| AtlasNetworks Partners | Platinum | 35 | CRITICAL | 10 | ACV above review threshold |\n| BeaconPulse Industries | Silver | 35 | CRITICAL | 3 | Renewal within 90 days |\n| SterlingVector Technologies | Bronze | 35 | CRITICAL | 7 | Renewal within 90 days |\n| KeystoneAnalytics LLC | Bronze | 35 | CRITICAL | 10 | Renewal within 90 days |\n| GraniteLoop Group | Silver | 35 | CRITICAL | 3 | ACV above review threshold |\n| VanguardStream Solutions | Platinum | 35 | CRITICAL | 6 | High urgent ticket volume |\n| KeystoneMicro Global | Bronze | 35 | CRITICAL | 5 | Renewal within 90 days |\n| NovaTech Co | Silver | 40 | AT_RISK | 10 | Renewal within 90 days |\n| VertexFabric Systems | Silver | 40 | AT_RISK | 15 | Renewal within 90 days |\n| AtlasNetworks Global | Silver | 40 | AT_RISK | 6 | Renewal within 90 days |\n| SterlingWave Inc | Gold | 40 | AT_RISK | 3 | No escalation trigger met |\n| Helios Networks LLC | Silver | 40 | AT_RISK | 6 | Renewal within 90 days |\n| Allied Wave Co | Silver | 40 | AT_RISK | 8 | Renewal within 90 days |\n| AtlasLoop Systems | Silver | 40 | AT_RISK | 2 | ACV above review threshold |\n| Pan-Atlantic Digital LLC | Bronze | 40 | AT_RISK | 4 | ACV above review threshold |\n| LarkSystems Systems | Silver | 40 | AT_RISK | 12 | Renewal within 90 days |\n| PacificStream Group | Bronze | 40 | AT_RISK | 4 | Renewal within 90 days |\n| PioneerByte Corp | Gold | 40 | AT_RISK | 3 | ACV above review threshold |\n| VanguardSignal Corp | Silver | 45 | AT_RISK | 4 | Renewal within 90 days |\n| Consolidated Stream Global | Bronze | 45 | AT_RISK | 10 | Renewal within 90 days |\n| VanguardVision Systems | Bronze | 45 | AT_RISK | 5 | ACV above review threshold |\n| SilverFabric Systems | Silver | 45 | AT_RISK | 4 | Renewal within 90 days |\n| NovaTech Industries | Silver | 45 | AT_RISK | 1 | No escalation trigger met |\n| NovaNexus Industries | Bronze | 45 | AT_RISK | 3 | No escalation trigger met |\n| Meridian Data Partners | Silver | 45 | AT_RISK | 4 | Renewal within 90 days |\n| CopperMetric LLC | Bronze | 45 | AT_RISK | 3 | ACV above review threshold |\n| DeltaSphere Holdings | Gold | 45 | AT_RISK | 14 | Renewal within 90 days |\n| SilverVision Industries | Bronze | 45 | AT_RISK | 3 | Renewal within 90 days |\n| CrownData Corp | Gold | 45 | AT_RISK | 2 | No escalation trigger met |\n| LarkMetric Holdings | Gold | 45 | AT_RISK | 2 | ACV above review threshold |\n| CobaltGrid Technologies | Bronze | 45 | AT_RISK | 3 | Renewal within 90 days |",
+ "error": null,
+ "error_class": null,
+ "task": "r1",
+ "score": {
+  "layer1_accuracy": 75.0,
+  "rows_returned": 50,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 0.92,
+  "rank_corr": 0.981,
+  "set_tp": 46,
+  "set_fp": 0,
+  "set_tolerated_boundary": 4,
+  "boundary_score": 45,
+  "status_accuracy": 1.0,
+  "status_checked": 46,
+  "eligibility_accuracy": 0.0,
+  "eligibility_flag_accuracy": 0.0,
+  "eligibility_reason_accuracy": 1.0,
+  "critical_checked": 26,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Gemini 3.1 Flash-Lite",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 611,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.006443,
+ "price_per_mtok": {
+  "input": 0.25,
+  "cached": 0.025,
+  "output": 1.5
+ },
+ "price_verified_live": false
+}

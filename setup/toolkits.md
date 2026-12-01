@@ -85,8 +85,8 @@ shows in part 4 and record it in the report.
 On a virtual schema, the virtual schema's own permissions apply, not the source connection's. The
 two write virtual schemas need Insert for the identity the harness authenticates as (the account's
 Connect AI identity). Set them even if it's an administrator: administrators are still bound by
-connection-level permissions (refused UPDATE and EXECUTE for "insufficient permissions",
-2026-11-19); only access policies don't apply to them.
+connection-level permissions (refused UPDATE and EXECUTE for "insufficient permissions"); only
+access policies don't apply to them.
 
 | Virtual schema | Permissions for the harness identity |
 |---|---|
@@ -266,12 +266,10 @@ and not already queued, and it always stores the account's eligibility reason fr
 tool enforces both who gets queued and what reason is recorded, whatever the model writes. The
 `reason` parameter stays so the tool's signature matches 4.6.
 
-The model benchmark's tool also required `@reason` to equal the eligibility reason exactly. That
-check was dropped (decided 2026-11-02): models often word the reason their own way, which an exact
-match rejects, and a looser match isn't possible here. Inside an INSERT...SELECT, Connect AI only
-matches a parameter with `column = @param`; any function or `LIKE` applied to `@reason` makes the
-condition match nothing (tested on 2026-11-02). The model benchmark's tool required an exact match; this one is more
-lenient on wording but still rejects a wrong trigger.
+Unlike the model benchmark's tool, this one doesn't require `@reason` to equal the eligibility
+reason exactly. Models often word the reason their own way, which an exact match rejects, and a
+looser match isn't possible here: inside an INSERT...SELECT, Connect AI only matches a parameter with
+`column = @param`, and any function or `LIKE` applied to `@reason` makes the condition match nothing.
 
 ---
 

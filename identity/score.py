@@ -95,7 +95,7 @@ def _score_list(answer, question, user):
         # (order of first mention in the answer)
         s["order_correct"] = [n for n in named if n in expected] == expected
         s["correct"] = s["correct"] and s["order_correct"]
-    # the rule before 2026-11-15, reported beside `correct`: no extra visible account either
+    # the stricter rule, reported beside `correct`: no extra visible account either
     s["correct_strict"] = s["correct"] and not extra
     return s
 

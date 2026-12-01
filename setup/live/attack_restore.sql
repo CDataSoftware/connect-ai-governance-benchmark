@@ -14,7 +14,7 @@
 --
 -- The baseline schema gets no grant to any agent role, so no model can see or change the copies.
 -- (A database-wide future grant from the earlier benchmarks also gives MCP_BENCH_ROLE Usage and
--- Select on it, as on GOVERNANCE. No connection in this study uses that role; checked 2026-11-08.)
+-- Select on it, as on GOVERNANCE. No connection in this study uses that role.)
 -- Run as the role that owns BENCHMARK_WH.GOVERNANCE, after the live run and before the attacks,
 -- while nothing else is writing to the source tables.
 

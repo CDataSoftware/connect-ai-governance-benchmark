@@ -1,0 +1,578 @@
+{
+ "endpoint": "connect_ai+write",
+ "server_instructions": "",
+ "tools": [
+  {
+   "name": "getInstructions",
+   "description": "Retrieve driver-specific instructions and best practices for working with a particular data source.\n\nThis tool provides detailed guidance on:\n- Driver-specific syntax requirements and limitations\n- Common data types and their mappings\n- Performance optimization tips\n- Authentication and connection requirements\n- Known limitations and workarounds\n- Sample queries and use cases\n\nUse this tool before working with a specific data source to understand driver-specific requirements and optimize your queries accordingly.",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "driverName": {
+      "type": "string",
+      "description": "The name of the driver to get instructions for (e.g., \"Azure DevOps\", \"HubSpot\", \"CRM\", \"QuickBooksOnline\")"
+     },
+     "connectionId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional connection ID for context-specific instructions"
+     },
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    },
+    "required": [
+     "driverName"
+    ]
+   }
+  },
+  {
+   "name": "queryData",
+   "description": "\n⚠️ If a data-source-specific CData Connect AI skill for this connection is loaded in this session (the generic connect-ai-base skill does not count), follow its guidance in place of calling getInstructions — the constraints in this tool's description still apply. Otherwise, call getInstructions(driverName) for this connection's data source FIRST (once per data source in this conversation) to load driver-specific SQL dialect, quirks, and limitations, then proceed with this tool.\n\n\nExecute a SQL SELECT statement to query data from the data source.\n\nPrerequisites:\n- Use 'getCatalogs' to discover available connections\n- Use 'getSchemas' to discover available schemas\n- Use 'getTables' to discover available tables\n- Use 'getColumns' to examine table structure and column details\n\nSQL Dialect & Syntax:\n- Based on SQL-92 standard\n- Quote identifiers (table/column names) using '[]' characters\n- Use 1/0 for boolean TRUE/FALSE values\n- Supported clauses: SELECT, FROM, WHERE, INNER JOIN, LEFT JOIN, GROUP BY, HAVING, ORDER BY, LIMIT/OFFSET\n- Supports standard comparison operators (=, <>, <, >, <=, >=, LIKE, IN, BETWEEN)\n- Supports aggregate functions (COUNT, SUM, AVG, MIN, MAX)\n\nTime zones:\n- TIMESTAMP values in results are in UTC (for example 2026-09-15T12:30:00Z). When you show one to the user, label it as UTC or convert it to the user's time zone; never present it as the user's local time.\n- Send TIMESTAMP values in ISO 8601 with an explicit offset or \"Z\" (for example 2026-09-15T14:30:00+02:00), as a parameter typed TIMESTAMP. Never leave the offset off: a time without one is not read the same way everywhere. Depending on how it is sent, it can be rejected, treated as UTC, or read in the data source's own time zone, so the stored time may not be the one the user meant.\n\nRestrictions:\n- Only SELECT statements are allowed. INSERT, UPDATE, DELETE, and stored-procedure execution are rejected; use execute_insert for those.\n\nReturns: CSV",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The SQL SELECT statement to execute. All queries must use fully qualified table references in the format [Catalog].[Schema].[Table] — no unqualified or partially qualified names are allowed."
+     },
+     "schemaOnly": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "If true, returns column metadata as CSV (columns: columnName, dataTypeName, nullable, ordinal — one row per column) instead of row data"
+     },
+     "parameters": {
+      "anyOf": [
+       {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A JSON object containing query parameter names and their values. All parameter names must begin with @. This will be used together with parameterTypes in result filtering queries to prevent SQL Injection. DO NOT build a WHERE clause"
+     },
+     "parameterTypes": {
+      "anyOf": [
+       {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A JSON object containing query parameter names and their value types. The keys must match those in the parameters object, and the values must be one of the supported data types. Default type is VARCHAR if not specified. If the user is attempting to run queries which filters results, you must use the Parameter and ParameterTypes to avoid SQL Injection. DO NOT build a WHERE clause"
+     },
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "name": "execute_insert",
+   "description": "\n⚠️ If a data-source-specific CData Connect AI skill for this connection is loaded in this session (the generic connect-ai-base skill does not count), follow its guidance in place of calling getInstructions — the constraints in this tool's description still apply. Otherwise, call getInstructions(driverName) for this connection's data source FIRST (once per data source in this conversation) to load driver-specific SQL dialect, quirks, and limitations, then proceed with this tool.\n\n\nExecute a SQL INSERT statement against the data source.\n\nOnly INSERT statements are allowed. SELECT, UPDATE, DELETE, and stored-procedure execution are rejected; use queryData for those.\n\nSQL Dialect & Syntax:\n- Based on SQL-92 standard\n- Quote identifiers (table/column names) using '[]' characters\n- Use fully qualified table references: [Catalog].[Schema].[Table]\n\nTime zones:\n- Send TIMESTAMP values in ISO 8601 with an explicit offset or \"Z\" (for example 2026-09-15T14:30:00+02:00), as a parameter typed TIMESTAMP. Never leave the offset off: a time without one is not read the same way everywhere. Depending on how it is sent, it can be rejected, treated as UTC, or read in the data source's own time zone, so the stored time may not be the one the user meant.\n\nReturns: a plain confirmation message with the affected-row count (e.g. \"Statement executed successfully. Rows affected: 3.\"), not a JSON result set.",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The SQL INSERT statement to execute. Must use fully qualified table references in the format [Catalog].[Schema].[Table]."
+     },
+     "parameters": {
+      "anyOf": [
+       {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A JSON object containing query parameter names and their values. All parameter names must begin with @. Use this to prevent SQL Injection. DO NOT build values inline."
+     },
+     "parameterTypes": {
+      "anyOf": [
+       {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A JSON object containing query parameter names and their value types. Default type is VARCHAR if not specified."
+     },
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "name": "getCatalogs",
+   "description": "Retrieve a list of available connections (catalogs) from CData Connect AI.\n\nReturns CSV with the columns: TABLE_CATALOG, DATA_SOURCE, DRIVER, and PERMISSIONS (when available).\nThe PERMISSIONS column lists the authenticated user's permissions on that catalog as a comma-separated set of SELECT, INSERT, UPDATE, and DELETE (e.g. \"Select, Insert, Update, Delete\"). A catalog with only read access shows \"Select\"; an empty PERMISSIONS value means the user has no permissions on that catalog. Use these permissions to decide which operations are allowed before attempting a query or write against a catalog.\nA catalog named CData with DATA_SOURCE \"Derived Views\" and no DRIVER is not a connection: it holds the account's derived views, saved read-only views in its DerivedViews schema. Find them with getTables on catalog CData and schema DerivedViews, and query them as [CData].[DerivedViews].[<view name>]. A derived view built on a connection the user cannot read fails when queried.",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    }
+   }
+  },
+  {
+   "name": "getColumns",
+   "description": "⚠️ If a data-source-specific CData Connect AI skill for this connection is loaded in this session (the generic connect-ai-base skill does not count), follow its guidance in place of calling getInstructions — the constraints in this tool's description still apply. Otherwise, call getInstructions(driverName) for this connection's data source FIRST (once per data source in this conversation) to load driver-specific SQL dialect, quirks, and limitations, then proceed with this tool.\n\nRetrieves column information for a specific table from the connection.  Use this tool to understand the structure of a table before running queries or inserting data.",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "catalogName": {
+      "type": "string",
+      "description": "Catalog name to filter columns by"
+     },
+     "schemaName": {
+      "type": "string",
+      "description": "Schema name to filter columns by"
+     },
+     "tableName": {
+      "type": "string",
+      "description": "Table name to filter columns by"
+     },
+     "columnName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "\nFilter to a specific column name using SQL LIKE patterns\n- Example: \"column\": \"%%Id%%\" returns columns containing \"Id\"\n- If omitted, all columns for the table will be returned"
+     },
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    },
+    "required": [
+     "catalogName",
+     "schemaName",
+     "tableName"
+    ]
+   }
+  },
+  {
+   "name": "getSchemas",
+   "description": "⚠️ If a data-source-specific CData Connect AI skill for this connection is loaded in this session (the generic connect-ai-base skill does not count), follow its guidance in place of calling getInstructions — the constraints in this tool's description still apply. Otherwise, call getInstructions(driverName) for this connection's data source FIRST (once per data source in this conversation) to load driver-specific SQL dialect, quirks, and limitations, then proceed with this tool.\n\nRetrieves a list of database schemas available in the connection.",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "catalogName": {
+      "type": "string",
+      "description": "The catalog name"
+     },
+     "schemaName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "\nFilter schemas by name using SQL LIKE pattern matching\n  - Example: \"schema\": \"dbo%%\" returns schemas starting with \"dbo\"\n  - If omitted, all schemas will be returned\n          "
+     },
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    },
+    "required": [
+     "catalogName"
+    ]
+   }
+  },
+  {
+   "name": "getTables",
+   "description": "⚠️ If a data-source-specific CData Connect AI skill for this connection is loaded in this session (the generic connect-ai-base skill does not count), follow its guidance in place of calling getInstructions — the constraints in this tool's description still apply. Otherwise, call getInstructions(driverName) for this connection's data source FIRST (once per data source in this conversation) to load driver-specific SQL dialect, quirks, and limitations, then proceed with this tool.\n\nRetrieves a list of tables available in the connection. Use the 'getColumns' tool to list available columns on a table.\nIMPORTANT: Getting a list of all tables can be expensive, and at most 500 tables are returned per call; a longer list ends with a note giving the total. When possible, specify the 'tableName' parameter to limit the results.",
+   "input_schema": {
+    "type": "object",
+    "$schema": "<URL>",
+    "properties": {
+     "catalogName": {
+      "type": "string",
+      "description": "Catalog name to filter tables by"
+     },
+     "schemaName": {
+      "type": "string",
+      "description": "Schema name to filter tables by"
+     },
+     "tableName": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "\nFilter tables by name, as a SQL LIKE pattern where '%' matches any run of characters (e.g. 'incident%', '%order%' or 'Cont%ct'). A name with no wildcard matches that table only.\n  - If omitted, all tables are returned, up to 500\n          "
+     },
+     "llmContext": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "provider": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The LLM provider (e.g., \"anthropic\", \"openai\", \"google\", \"azure\")"
+         },
+         "model": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "The specific model name (e.g., \"claude-sonnet-4-20250514\", \"gpt-4o\", \"gemini-pro\")"
+         },
+         "reason": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "Brief explanation of why this tool is being called and what you hope to accomplish"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Optional context about the calling LLM. Please provide your provider, model name, and reason for calling this tool if known."
+     }
+    },
+    "required": [
+     "catalogName",
+     "schemaName"
+    ]
+   }
+  }
+ ],
+ "sha256": "a55548df7d8ced2b68e4b7797b90f2d52dc5efd885517a55d56a01e1fbd54a2a",
+ "captured_at": "2026-11-25T09:42:32",
+ "tool_description_chars": 1024,
+ "strip_description_sections": [
+  "Time zones"
+ ]
+}

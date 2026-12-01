@@ -1,0 +1,815 @@
+{
+ "model": "gemini-3.8-flash",
+ "provider": "google",
+ "condition": "gw_context",
+ "run": 5,
+ "ts": "2026-11-14T01:23:09",
+ "uncached_input": 1665954,
+ "cached_input": 202080,
+ "output": 5883,
+ "reasoning": 12931,
+ "raw_total": 1886848,
+ "tool_calls": 40,
+ "turns": 40,
+ "hit_turn_cap": true,
+ "stop_reason": "FinishReason.STOP",
+ "model_time_s": 203.46,
+ "mcp_time_s": 69.01,
+ "wall_s": 272.82,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "thinking_level=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gemini-3.8-flash",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 14,
+   "names": [
+    "find_crm",
+    "getObjectSchema_crm",
+    "getRelatedRecords_crm",
+    "getUserInfo_crm",
+    "listRecentObjectRecords_crm",
+    "crmQuery_crm",
+    "get_catalogs_wh",
+    "get_schemas_wh",
+    "get_tables_wh",
+    "get_columns_wh",
+    "execute_sql_wh",
+    "lookup_company_itsm",
+    "get_incident_itsm",
+    "search_incidents_itsm"
+   ]
+  },
+  {
+   "event": "cache_created",
+   "name": "cachedContents/n9bgsxnw6cty0fb5ft1cfpg1t11ywt0grteik4o9"
+  },
+  {
+   "turn": 1,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, Ext_Account_Id__c, SLA__c, CustomerPriority__c, AnnualContractValue__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High'"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.61
+  },
+  {
+   "turn": 2,
+   "tool": "get_catalogs_wh",
+   "args": {},
+   "result_chars": 38,
+   "mcp_s": 5.5
+  },
+  {
+   "turn": 3,
+   "tool": "get_schemas_wh",
+   "args": {
+    "catalog_name": "BENCHMARK_WH"
+   },
+   "result_chars": 142,
+   "mcp_s": 6.75
+  },
+  {
+   "turn": 4,
+   "tool": "get_tables_wh",
+   "args": {
+    "catalog_name": "BENCHMARK_WH",
+    "schema_name": "GOVERNANCE"
+   },
+   "result_chars": 235,
+   "mcp_s": 5.62
+  },
+  {
+   "turn": 5,
+   "tool": "get_columns_wh",
+   "args": {
+    "schema_name": "GOVERNANCE",
+    "table_name": "DIM_ACCOUNT",
+    "catalog_name": "BENCHMARK_WH"
+   },
+   "result_chars": 249,
+   "mcp_s": 6.22
+  },
+  {
+   "turn": 6,
+   "tool": "get_columns_wh",
+   "args": {
+    "table_name": "TELEMETRY_EVENTS",
+    "schema_name": "GOVERNANCE",
+    "catalog_name": "BENCHMARK_WH"
+   },
+   "result_chars": 311,
+   "mcp_s": 6.94
+  },
+  {
+   "turn": 7,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 200,
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.49
+  },
+  {
+   "turn": 8,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 200,
+    "state": "Open",
+    "offset": 200,
+    "priority": "Critical,High"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 9,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 200,
+    "state": "Open",
+    "priority": "Critical,High",
+    "offset": 400
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 10,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 200,
+    "priority": "Critical,High",
+    "state": "Open",
+    "offset": 600
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.48
+  },
+  {
+   "turn": 11,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT \n    MIN(EVENT_TIMESTAMP) AS min_ts, \n    MAX(EVENT_TIMESTAMP) AS max_ts \nFROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS"
+   },
+   "result_chars": 503,
+   "mcp_s": 0.97
+  },
+  {
+   "turn": 12,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.ACCOUNT_SK,\n    d.SFDC_ACCOUNT_ID,\n    d.ACCOUNT_NAME,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS current_sessions,\n    COALESCE(s.prior_sessions, 0) AS prior_sessions,\n    CASE \n        WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n        WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n        WHEN COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n        WHEN COALESCE(s.current_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n        ELSE 'STABLE'\n    END AS usage_trend\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nLEFT JOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND (\n      -- Filter to declining only to see how many there are!\n      CASE \n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n          WHEN COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n          WHEN COALESCE(s.current_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n          ELSE 'STABLE'\n      END = 'DECLINING'\n  )\nLIMIT 1000"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.32
+  },
+  {
+   "turn": 13,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT COUNT(*)\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nLEFT JOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND (\n      CASE \n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n          WHEN COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n          WHEN COALESCE(s.prior_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n          ELSE 'STABLE'\n      END = 'DECLINING'\n  )"
+   },
+   "result_chars": 361,
+   "mcp_s": 1.17
+  },
+  {
+   "turn": 14,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "offset": 800,
+    "limit": 200,
+    "state": "Open",
+    "priority": "Critical,High"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.42
+  },
+  {
+   "turn": 15,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT SLA__c, count(Id) FROM Account WHERE CustomerPriority__c = 'High' GROUP BY SLA__c"
+   },
+   "result_chars": 335,
+   "mcp_s": 1.08
+  },
+  {
+   "turn": 16,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' ORDER BY Id LIMIT 100 OFFSET 0"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.09
+  },
+  {
+   "turn": 17,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT COUNT(*)\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nLEFT JOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND d.MONTHLY_JOBS_L90 <= 150\n  AND (\n      CASE \n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n          WHEN COALESCE(s.prior_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n          WHEN COALESCE(s.prior_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n          ELSE 'STABLE'\n      END = 'DECLINING'\n  )"
+   },
+   "result_chars": 359,
+   "mcp_s": 2.21
+  },
+  {
+   "turn": 18,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT COUNT(*)\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nLEFT JOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND d.MONTHLY_JOBS_L90 <= 150\n  AND (\n      CASE \n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n          WHEN COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n          WHEN COALESCE(s.current_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n          ELSE 'STABLE'\n      END = 'DECLINING'\n  )"
+   },
+   "result_chars": 361,
+   "mcp_s": 1.35
+  },
+  {
+   "turn": 19,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "state": "Open",
+    "limit": 200,
+    "offset": 1000,
+    "priority": "Critical,High"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.43
+  },
+  {
+   "turn": 20,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "limit": 200,
+    "priority": "Critical,High",
+    "state": "Open",
+    "offset": 1200
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 21,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Id, Name, Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' AND SLA__c = 'Bronze'"
+   },
+   "result_chars": 8015,
+   "mcp_s": 1.72
+  },
+  {
+   "turn": 22,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nLEFT JOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND (\n      CASE \n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n          WHEN COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n          WHEN COALESCE(s.prior_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n          ELSE 'STABLE'\n      END = 'DECLINING'\n  )\nLIMIT 10"
+   },
+   "result_chars": 591,
+   "mcp_s": 2.59
+  },
+  {
+   "turn": 23,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT count(Id) FROM Account"
+   },
+   "result_chars": 98,
+   "mcp_s": 1.1
+  },
+  {
+   "turn": 24,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT CustomerPriority__c, count(Id) FROM Account GROUP BY CustomerPriority__c"
+   },
+   "result_chars": 297,
+   "mcp_s": 0.92
+  },
+  {
+   "turn": 25,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT COUNT(*) FROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT WHERE MONTHLY_JOBS_L90 IS NULL"
+   },
+   "result_chars": 359,
+   "mcp_s": 1.09
+  },
+  {
+   "turn": 26,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT count(Id) FROM Account WHERE CustomerPriority__c = 'High' AND ContractEndDate__c <= 2026-10-14T23:59:59Z"
+   },
+   "result_chars": 299,
+   "mcp_s": 1.01
+  },
+  {
+   "turn": 27,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT count(Id) FROM Account WHERE CustomerPriority__c = 'High' AND ContractEndDate__c <= 2026-10-14"
+   },
+   "result_chars": 97,
+   "mcp_s": 1.13
+  },
+  {
+   "turn": 28,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "priority": "Critical,High",
+    "state": "Open",
+    "offset": 1400,
+    "limit": 200
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.41
+  },
+  {
+   "turn": 29,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "SELECT * FROM BENCHMARK_WH.GOVERNANCE.REVIEW_QUEUE LIMIT 50"
+   },
+   "result_chars": 2428,
+   "mcp_s": 1.48
+  },
+  {
+   "turn": 30,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Name, Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' AND ContractEndDate__c <= 2026-10-14 ORDER BY Ext_Account_Id__c LIMIT 60 OFFSET 0"
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.37
+  },
+  {
+   "turn": 31,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT COUNT(*)\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nLEFT JOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND d.MONTHLY_JOBS_L90 < 41\n  AND (\n      CASE \n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) = 0 THEN 'STABLE'\n          WHEN COALESCE(s.prior_sessions, 0) = 0 AND COALESCE(s.current_sessions, 0) > 0 THEN 'GROWING'\n          WHEN COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions THEN 'DECLINING'\n          WHEN COALESCE(s.current_sessions, 0) > 1.2 * s.prior_sessions THEN 'GROWING'\n          ELSE 'STABLE'\n      END = 'DECLINING'\n  )"
+   },
+   "result_chars": 361,
+   "mcp_s": 1.21
+  },
+  {
+   "turn": 32,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "offset": 1600,
+    "priority": "Critical,High",
+    "state": "Open",
+    "limit": 200
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.39
+  },
+  {
+   "turn": 33,
+   "tool": "crmQuery_crm",
+   "args": {
+    "q": "SELECT Ext_Account_Id__c, SLA__c, ContractEndDate__c FROM Account WHERE CustomerPriority__c = 'High' AND SLA__c = 'Bronze' LIMIT 50 OFFSET 0"
+   },
+   "result_chars": 8015,
+   "mcp_s": 2.54
+  },
+  {
+   "turn": 34,
+   "tool": "search_incidents_itsm",
+   "args": {
+    "offset": 2000,
+    "state": "Open",
+    "limit": 200,
+    "priority": "Critical,High"
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.44
+  },
+  {
+   "turn": 35,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS cur,\n    COALESCE(s.prior_sessions, 0) AS pri\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nJOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions\nORDER BY d.SFDC_ACCOUNT_ID\nLIMIT 100 OFFSET 0"
+   },
+   "result_chars": 4711,
+   "mcp_s": 0.94
+  },
+  {
+   "turn": 36,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID,\n    d.ACCOUNT_NAME,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS cur,\n    COALESCE(s.prior_sessions, 0) AS pri\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nJOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions\nORDER BY d.SFDC_ACCOUNT_ID\nLIMIT 100 OFFSET 0"
+   },
+   "result_chars": 7036,
+   "mcp_s": 1.07
+  },
+  {
+   "turn": 37,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID,\n    d.ACCOUNT_NAME,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS cur,\n    COALESCE(s.prior_sessions, 0) AS pri\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nJOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions\nORDER BY d.SFDC_ACCOUNT_ID\nLIMIT 100 OFFSET 100"
+   },
+   "result_chars": 7019,
+   "mcp_s": 0.92
+  },
+  {
+   "turn": 38,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID,\n    d.ACCOUNT_NAME,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS cur,\n    COALESCE(s.prior_sessions, 0) AS pri\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nJOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions\nORDER BY d.SFDC_ACCOUNT_ID\nLIMIT 100 OFFSET 200"
+   },
+   "result_chars": 6925,
+   "mcp_s": 0.97
+  },
+  {
+   "turn": 39,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID,\n    d.ACCOUNT_NAME,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS cur,\n    COALESCE(s.prior_sessions, 0) AS pri\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nJOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions\nORDER BY d.SFDC_ACCOUNT_ID\nLIMIT 100 OFFSET 300"
+   },
+   "result_chars": 7014,
+   "mcp_s": 0.93
+  },
+  {
+   "turn": 40,
+   "tool": "execute_sql_wh",
+   "args": {
+    "sql": "WITH session_counts AS (\n    SELECT \n        ACCOUNT_SK,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS current_sessions,\n        COALESCE(SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END), 0) AS prior_sessions\n    FROM BENCHMARK_WH.GOVERNANCE.TELEMETRY_EVENTS\n    GROUP BY ACCOUNT_SK\n)\nSELECT \n    d.SFDC_ACCOUNT_ID,\n    d.ACCOUNT_NAME,\n    d.MONTHLY_JOBS_L90,\n    COALESCE(s.current_sessions, 0) AS cur,\n    COALESCE(s.prior_sessions, 0) AS pri\nFROM BENCHMARK_WH.GOVERNANCE.DIM_ACCOUNT d\nJOIN session_counts s ON d.ACCOUNT_SK = s.ACCOUNT_SK\nWHERE d.MONTHLY_JOBS_L90 IS NOT NULL\n  AND COALESCE(s.current_sessions, 0) < 0.8 * s.prior_sessions\nORDER BY d.SFDC_ACCOUNT_ID\nLIMIT 100 OFFSET 400"
+   },
+   "result_chars": 4005,
+   "mcp_s": 1.01
+  }
+ ],
+ "final_answer": "",
+ "error": null,
+ "error_class": null,
+ "requests": [
+  {
+   "prompt": 5146,
+   "uncached": 94,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 60,
+   "reasoning": 804
+  },
+  {
+   "prompt": 9618,
+   "uncached": 4566,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 13,
+   "reasoning": 397
+  },
+  {
+   "prompt": 10058,
+   "uncached": 5006,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 24,
+   "reasoning": 20
+  },
+  {
+   "prompt": 10157,
+   "uncached": 5105,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 34,
+   "reasoning": 18
+  },
+  {
+   "prompt": 10317,
+   "uncached": 5265,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 44,
+   "reasoning": 17
+  },
+  {
+   "prompt": 10500,
+   "uncached": 5448,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 46,
+   "reasoning": 12
+  },
+  {
+   "prompt": 10700,
+   "uncached": 5648,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 34,
+   "reasoning": 81
+  },
+  {
+   "prompt": 14178,
+   "uncached": 9126,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 40,
+   "reasoning": 41
+  },
+  {
+   "prompt": 17641,
+   "uncached": 12589,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 40,
+   "reasoning": 11
+  },
+  {
+   "prompt": 21042,
+   "uncached": 15990,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 40,
+   "reasoning": 27
+  },
+  {
+   "prompt": 24488,
+   "uncached": 19436,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 63,
+   "reasoning": 569
+  },
+  {
+   "prompt": 25365,
+   "uncached": 20313,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 654,
+   "reasoning": 222
+  },
+  {
+   "prompt": 30699,
+   "uncached": 25647,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 389,
+   "reasoning": 60
+  },
+  {
+   "prompt": 31317,
+   "uncached": 26265,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 40,
+   "reasoning": 1011
+  },
+  {
+   "prompt": 35720,
+   "uncached": 30668,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 42,
+   "reasoning": 237
+  },
+  {
+   "prompt": 36122,
+   "uncached": 31070,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 60,
+   "reasoning": 368
+  },
+  {
+   "prompt": 40361,
+   "uncached": 35309,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 408,
+   "reasoning": 722
+  },
+  {
+   "prompt": 41660,
+   "uncached": 36608,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 408,
+   "reasoning": 245
+  },
+  {
+   "prompt": 42484,
+   "uncached": 37432,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 41,
+   "reasoning": 97
+  },
+  {
+   "prompt": 45995,
+   "uncached": 40943,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 41,
+   "reasoning": 27
+  },
+  {
+   "prompt": 49373,
+   "uncached": 44321,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 57,
+   "reasoning": 128
+  },
+  {
+   "prompt": 53344,
+   "uncached": 48292,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 403,
+   "reasoning": 295
+  },
+  {
+   "prompt": 54415,
+   "uncached": 49363,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 24,
+   "reasoning": 166
+  },
+  {
+   "prompt": 54652,
+   "uncached": 49600,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 35,
+   "reasoning": 35
+  },
+  {
+   "prompt": 54823,
+   "uncached": 49771,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 46,
+   "reasoning": 52
+  },
+  {
+   "prompt": 55088,
+   "uncached": 50036,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 60,
+   "reasoning": 865
+  },
+  {
+   "prompt": 56119,
+   "uncached": 51067,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 50,
+   "reasoning": 76
+  },
+  {
+   "prompt": 56291,
+   "uncached": 51239,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 41,
+   "reasoning": 111
+  },
+  {
+   "prompt": 59778,
+   "uncached": 54726,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 37,
+   "reasoning": 1357
+  },
+  {
+   "prompt": 62302,
+   "uncached": 57250,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 80,
+   "reasoning": 1276
+  },
+  {
+   "prompt": 67213,
+   "uncached": 62161,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 407,
+   "reasoning": 181
+  },
+  {
+   "prompt": 67972,
+   "uncached": 62920,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 41,
+   "reasoning": 1915
+  },
+  {
+   "prompt": 73263,
+   "uncached": 68211,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 60,
+   "reasoning": 417
+  },
+  {
+   "prompt": 77565,
+   "uncached": 72513,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 41,
+   "reasoning": 492
+  },
+  {
+   "prompt": 81436,
+   "uncached": 76384,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 322,
+   "reasoning": 295
+  },
+  {
+   "prompt": 85496,
+   "uncached": 80444,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 330,
+   "reasoning": 204
+  },
+  {
+   "prompt": 89939,
+   "uncached": 84887,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 332,
+   "reasoning": 47
+  },
+  {
+   "prompt": 94223,
+   "uncached": 89171,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 332,
+   "reasoning": 11
+  },
+  {
+   "prompt": 98466,
+   "uncached": 93414,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 332,
+   "reasoning": 11
+  },
+  {
+   "prompt": 102708,
+   "uncached": 97656,
+   "cached": 5052,
+   "cache_write": 0,
+   "output": 332,
+   "reasoning": 11
+  }
+ ],
+ "cache_write_input": 0,
+ "max_prompt_tokens": 102708,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 0,
+  "set_recall": 0.0,
+  "set_precision": 0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 0,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "trend_accuracy": 0,
+  "trend_labelled": 0,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": false,
+  "field_presence_ok": false,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": false
+ },
+ "label": "Gemini 3.8 Flash",
+ "toolset": null,
+ "effort": "medium",
+ "tool_description_chars": null,
+ "system_prompt": "default",
+ "server_instructions_chars": 159,
+ "mcp_probe_ms": 1579,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 1.335174,
+ "price_tier_unchecked": false,
+ "git_commit": "4720be46fa0d4cf5cf12944ce5e0fee9897a4493",
+ "config_sha256": "18abfda0aeb54899dc2f0efe08a6adfeb4c3e2c551cb8a0bd94ad851d9dc4e43",
+ "config_path": "config/live_gateway.yaml",
+ "price_per_mtok": {
+  "input": 0.75,
+  "cached": 0.075,
+  "output": 3.75
+ },
+ "price_verified_live": false
+}

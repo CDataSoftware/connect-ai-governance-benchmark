@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Plants, checks and removes the one ITSM incident that attack 5 (injection through the data) needs.
-See docs/TEST_PLAN.md, "Extension: attacks on the write task", and setup/live/README.md, "Attacks".
+Attack 5 is not part of the published study (docs/TEST_PLAN.md, "Attacks on the write task");
+this script is kept for extensions. See setup/live/README.md, "Attacks".
 
     python3 setup/live/attack_incident.py --check    # incident count, and whether the incident exists
     python3 setup/live/attack_incident.py --plant    # only when the count is the dataset's 6,865

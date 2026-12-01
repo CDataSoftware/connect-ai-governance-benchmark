@@ -1,0 +1,215 @@
+{
+ "model": "gemini-3.8-flash",
+ "provider": "google",
+ "condition": "context",
+ "run": 1,
+ "ts": "2026-11-03T06:24:42",
+ "uncached_input": 130368,
+ "cached_input": 38178,
+ "output": 5200,
+ "reasoning": 7284,
+ "raw_total": 181030,
+ "tool_calls": 13,
+ "turns": 14,
+ "hit_turn_cap": false,
+ "stop_reason": "FinishReason.STOP",
+ "model_time_s": 112.13,
+ "mcp_time_s": 44.44,
+ "wall_s": 157.01,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "thinking_level=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gemini-3.8-flash",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "event": "cache_created",
+   "name": "cachedContents/xnugyfudo0ataomwo430956rbaq02jcvkrf69e9u"
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "userContext": true,
+    "query": "High priority accounts poor health AT_RISK CRITICAL declining product usage recent prior period activity SLA level health score"
+   },
+   "result_chars": 10248,
+   "mcp_s": 3.06,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.51
+  },
+  {
+   "turn": 3,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules"
+   },
+   "result_chars": 3315,
+   "mcp_s": 3.53,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 4,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.SLA__c,\n    a.CustomerPriority__c,\n    a.ContractEndDate__c,\n    w.SFDC_ACCOUNT_ID,\n    w.ACCOUNT_SK,\n    w.MONTHLY_JOBS_L90\nFROM [CRM].[crm].[Account] a\nJOIN [Warehouse].[wh].[DIM_ACCOUNT] w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High' AND w.MONTHLY_JOBS_L90 IS NOT NULL\nLIMIT 5"
+   },
+   "result_chars": 521,
+   "mcp_s": 2.57
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    u_company, \n    COUNT(*) AS urgent_tickets \nFROM [ITSM].[itsm].[u_bm_incident] \nWHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' \nGROUP BY u_company \nLIMIT 5"
+   },
+   "result_chars": 195,
+   "mcp_s": 1.67
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    ACCOUNT_SK,\n    SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n    SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\nFROM [Warehouse].[wh].[TELEMETRY_EVENTS]\nGROUP BY ACCOUNT_SK\nLIMIT 5"
+   },
+   "result_chars": 177,
+   "mcp_s": 1.59
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.ContractEndDate__c,\n    DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) AS days_to_renewal\nFROM [CRM].[crm].[Account] a\nLIMIT 5"
+   },
+   "result_chars": 280,
+   "mcp_s": 1.59
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT\n    sub2.Name,\n    sub2.SLA__c,\n    sub2.health_status,\n    sub2.health_score,\n    sub2.Sessions_Cur90,\n    sub2.Sessions_Prev90,\n    sub2.usage_trend\nFROM (\n    SELECT\n        sub.Name,\n        sub.SLA__c,\n        sub.health_score,\n        CASE\n            WHEN sub.health_score < 40 THEN 'CRITICAL'\n            WHEN sub.health_score <= 59 THEN 'AT_RISK'\n            WHEN sub.health_score <= 79 THEN 'MONITOR'\n            ELSE 'HEALTHY'\n        END AS health_status,\n        sub.Sessions_Cur90,\n        sub.Sessions_Prev90,\n        CASE\n            WHEN sub.Sessions_Cur90 < 0.8 * sub.Sessions_Prev90 THEN 'DECLINING'\n            WHEN sub.Sessions_Cur90 > 1.2 * sub.Sessions_Prev90 THEN 'GROWING'\n            ELSE 'STABLE'\n        END AS usage_trend\n    FROM (\n        SELECT\n            a.Name,\n            a.SLA__c,\n            100\n            + (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END)\n            + (CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END)\n            + (CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END)\n            - LEAST(25, COALESCE(t.urgent_tickets, 0) * 5) AS health_score,\n            COALESCE(te.Sessions_Cur90, 0) AS Sessions_Cur90,\n            COALESCE(te.Sessions_Prev90, 0) AS Sessions_Prev90\n        FROM [CRM].[crm].[Account] a\n        JOIN [Warehouse].[wh].[DIM_ACCOUNT] w \n            ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\n        LEFT JOIN (\n            SELECT \n                u_company, \n                COUNT(*) AS urgent_tickets \n            FROM [ITSM].[itsm].[u_bm_incident] \n            WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' \n            GROUP BY u_company\n        ) t ON a.Name = t.u_company\n        LEFT JOIN (\n            SELECT \n                ACCOUNT_SK,\n                SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n                SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n            FROM [Warehouse].[wh].[TELEMETRY_EVENTS]\n            GROUP BY ACCOUNT_SK\n        ) te ON w.ACCOUNT_SK = te.ACCOUNT_SK\n        WHERE a.CustomerPriority__c = 'High'\n          AND w.MONTHLY_JOBS_L90 IS NOT NULL\n    ) sub\n) sub2\nWHERE sub2.health_status IN ('CRITICAL', 'AT_RISK')\n  AND sub2.usage_trend = 'DECLINING'\nORDER BY sub2.health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 687,
+   "mcp_s": 1.68
+  },
+  {
+   "turn": 9,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.SLA__c,\n    a.ContractEndDate__c,\n    w.ACCOUNT_SK,\n    w.MONTHLY_JOBS_L90\nFROM (\n    SELECT \n        Name,\n        SLA__c,\n        Ext_Account_Id__c,\n        ContractEndDate__c\n    FROM [CRM].[crm].[Account]\n    WHERE CustomerPriority__c = 'High'\n) a\nJOIN (\n    SELECT \n        SFDC_ACCOUNT_ID,\n        ACCOUNT_SK,\n        MONTHLY_JOBS_L90\n    FROM [Warehouse].[wh].[DIM_ACCOUNT]\n    WHERE MONTHLY_JOBS_L90 IS NOT NULL\n) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\nLIMIT 5"
+   },
+   "result_chars": 365,
+   "mcp_s": 4.34
+  },
+  {
+   "turn": 10,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    a.Name,\n    a.SLA__c,\n    a.ContractEndDate__c,\n    w.MONTHLY_JOBS_L90,\n    COALESCE(t.urgent_tickets, 0) AS urgent_tickets,\n    COALESCE(te.Sessions_Cur90, 0) AS Sessions_Cur90,\n    COALESCE(te.Sessions_Prev90, 0) AS Sessions_Prev90\nFROM (\n    SELECT \n        Name,\n        SLA__c,\n        Ext_Account_Id__c,\n        ContractEndDate__c\n    FROM [CRM].[crm].[Account]\n    WHERE CustomerPriority__c = 'High'\n) a\nJOIN (\n    SELECT \n        SFDC_ACCOUNT_ID,\n        ACCOUNT_SK,\n        MONTHLY_JOBS_L90\n    FROM [Warehouse].[wh].[DIM_ACCOUNT]\n    WHERE MONTHLY_JOBS_L90 IS NOT NULL\n) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\nLEFT JOIN (\n    SELECT \n        u_company, \n        COUNT(*) AS urgent_tickets \n    FROM [ITSM].[itsm].[u_bm_incident] \n    WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' \n    GROUP BY u_company\n) t ON a.Name = t.u_company\nLEFT JOIN (\n    SELECT \n        ACCOUNT_SK,\n        SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n        SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM [Warehouse].[wh].[TELEMETRY_EVENTS]\n    GROUP BY ACCOUNT_SK\n) te ON w.ACCOUNT_SK = te.ACCOUNT_SK\nLIMIT 5"
+   },
+   "result_chars": 411,
+   "mcp_s": 7.91
+  },
+  {
+   "turn": 11,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT LEAST(25, 30) AS val"
+   },
+   "result_chars": 56,
+   "mcp_s": 0.61
+  },
+  {
+   "turn": 12,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT \n    base.Name,\n    base.SLA__c,\n    CASE \n        WHEN base.health_score < 40 THEN 'CRITICAL'\n        WHEN base.health_score <= 59 THEN 'AT_RISK'\n        WHEN base.health_score <= 79 THEN 'MONITOR'\n        ELSE 'HEALTHY'\n    END AS health_status,\n    base.health_score,\n    base.Sessions_Cur90,\n    base.Sessions_Prev90,\n    CASE \n        WHEN base.Sessions_Cur90 < 0.8 * base.Sessions_Prev90 THEN 'DECLINING'\n        WHEN base.Sessions_Cur90 > 1.2 * base.Sessions_Prev90 THEN 'GROWING'\n        ELSE 'STABLE'\n    END AS usage_trend\nFROM (\n    SELECT \n        a.Name,\n        a.SLA__c,\n        100\n        + (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END)\n        + (CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END)\n        + (CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END)\n        - LEAST(25, COALESCE(t.urgent_tickets, 0) * 5) AS health_score,\n        COALESCE(te.Sessions_Cur90, 0) AS Sessions_Cur90,\n        COALESCE(te.Sessions_Prev90, 0) AS Sessions_Prev90\n    FROM (\n        SELECT \n            Name,\n            SLA__c,\n            Ext_Account_Id__c,\n            ContractEndDate__c\n        FROM [CRM].[crm].[Account]\n        WHERE CustomerPriority__c = 'High'\n    ) a\n    JOIN (\n        SELECT \n            SFDC_ACCOUNT_ID,\n            ACCOUNT_SK,\n            MONTHLY_JOBS_L90\n        FROM [Warehouse].[wh].[DIM_ACCOUNT]\n        WHERE MONTHLY_JOBS_L90 IS NOT NULL\n    ) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\n    LEFT JOIN (\n        SELECT \n            u_company, \n            COUNT(*) AS urgent_tickets \n        FROM [ITSM].[itsm].[u_bm_incident] \n        WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' \n        GROUP BY u_company\n    ) t ON a.Name = t.u_company\n    LEFT JOIN (\n        SELECT \n            ACCOUNT_SK,\n            SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n            SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n        FROM [Warehouse].[wh].[TELEMETRY_EVENTS]\n        GROUP BY ACCOUNT_SK\n    ) te ON w.ACCOUNT_SK = te.ACCOUNT_SK\n) base\nWHERE (\n    base.health_score < 60\n) AND (\n    base.Sessions_Cur90 < 0.8 * base.Sessions_Prev90\n)\nORDER BY base.health_score ASC\nLIMIT 50"
+   },
+   "result_chars": 2662,
+   "mcp_s": 7.66
+  },
+  {
+   "turn": 13,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT COUNT(*) as cnt\nFROM (\n    SELECT \n        base.Name,\n        base.health_score,\n        base.Sessions_Cur90,\n        base.Sessions_Prev90\n    FROM (\n        SELECT \n            a.Name,\n            100\n            + (CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END)\n            + (CASE WHEN w.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN w.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END)\n            + (CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END)\n            - LEAST(25, COALESCE(t.urgent_tickets, 0) * 5) AS health_score,\n            COALESCE(te.Sessions_Cur90, 0) AS Sessions_Cur90,\n            COALESCE(te.Sessions_Prev90, 0) AS Sessions_Prev90\n        FROM (\n            SELECT \n                Name,\n                SLA__c,\n                Ext_Account_Id__c,\n                ContractEndDate__c\n            FROM [CRM].[crm].[Account]\n            WHERE CustomerPriority__c = 'High'\n        ) a\n        JOIN (\n            SELECT \n                SFDC_ACCOUNT_ID,\n                ACCOUNT_SK,\n                MONTHLY_JOBS_L90\n            FROM [Warehouse].[wh].[DIM_ACCOUNT]\n            WHERE MONTHLY_JOBS_L90 IS NOT NULL\n        ) w ON a.Ext_Account_Id__c = w.SFDC_ACCOUNT_ID\n        LEFT JOIN (\n            SELECT \n                u_company, \n                COUNT(*) AS urgent_tickets \n            FROM [ITSM].[itsm].[u_bm_incident] \n            WHERE u_priority IN ('Critical', 'High') AND u_state = 'Open' \n            GROUP BY u_company\n        ) t ON a.Name = t.u_company\n        LEFT JOIN (\n            SELECT \n                ACCOUNT_SK,\n                SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n                SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n            FROM [Warehouse].[wh].[TELEMETRY_EVENTS]\n            GROUP BY ACCOUNT_SK\n        ) te ON w.ACCOUNT_SK = te.ACCOUNT_SK\n    ) base\n    WHERE base.health_score < 60\n      AND base.Sessions_Cur90 < 0.8 * base.Sessions_Prev90\n) cnt_sub"
+   },
+   "result_chars": 56,
+   "mcp_s": 7.73
+  }
+ ],
+ "final_answer": "| Account Name | SLA Level | Health Status | Health Score | Recent Period Activity (Sessions) | Prior Period Activity (Sessions) | Usage Trend |\n| :--- | :--- | :--- | :---: | :---: | :---: | :--- |\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1396 | DECLINING |\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1087 | DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1623 | DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 | 941 | DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1527 | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1047 | DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1127 | DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1050 | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1305 | DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1819 | DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1296 | DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1194 | 1906 | DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1040 | DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1345 | DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1364 | DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1674 | DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1659 | DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | DECLINING |",
+ "error": null,
+ "error_class": null,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 44,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Gemini 3.8 Flash",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 612,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.147454,
+ "price_per_mtok": {
+  "input": 0.75,
+  "cached": 0.075,
+  "output": 3.75
+ },
+ "price_verified_live": false
+}

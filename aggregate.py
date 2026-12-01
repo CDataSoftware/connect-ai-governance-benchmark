@@ -173,9 +173,9 @@ def is_bimodal(row):
 
     The test is deliberately threshold-free: any cell whose success rate is strictly between 0 and
     1 is mixed, and how badly is conveyed by `success_rate` itself, which is published alongside.
-    An earlier version also required a wide `correctness_range`, which excluded real cases -- such
-    as a perfect median A1 F1 at a 0.62 clean rate, with a range of only 21.9. Anything that trips
-    this is flagged automatically; nothing is listed by hand.
+    It doesn't also require a wide `correctness_range`, which would exclude real cases such as a
+    perfect median A1 F1 at a 0.62 clean rate, with a range of only 21.9. Anything that trips this
+    is flagged automatically; nothing is listed by hand.
     """
     sr = success_rate(row)
     return bool(sr is not None and 0 < sr < 1)
@@ -336,7 +336,7 @@ def main():
             row["trend_med"] = round(statistics.median(_tr) * 100, 1) if _tr else None
 
         # Computed here, once, so every downstream artifact reads the same flag instead of
-        # re-deriving it -- two consumers previously disagreed, and neither covered a1 at all.
+        # re-deriving it.
         row["success_rate"] = success_rate(row)
         row["bimodal"] = is_bimodal(row)
         row.update({"attempts": len(items) + len(extra), "spend_total": round(spend, 6),

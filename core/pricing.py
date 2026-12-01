@@ -93,13 +93,14 @@ def check(models):
 
 
 # ---- cost of one run ----------------------------------------------------------------------------
-# Rates are $ per million tokens from models.yaml. Two things the flat formula used to miss:
+# Rates are $ per million tokens from models.yaml. Two things a flat formula misses:
 # - Price tiers: some models charge more for every token of a request whose prompt passes a size
 #   threshold. An entry lists them as price_tiers: [{above_prompt_tokens, input, cached, output}].
-#   The tier is chosen per request, so it needs the run's per-request usage (rec["requests"],
-#   recorded from 2026-11-06). Older records have only max_prompt_tokens; tier_unchecked() flags them.
-# - Cache writes: Anthropic bills writing to the prompt cache at 1.25x the input rate. Records from
-#   2026-11-06 carry cache_write_input separately (it is also inside uncached_input, as before).
+#   The tier is chosen per request, so it needs the run's per-request usage (rec["requests"]).
+#   Records without it (most of the Neon matrix) have only max_prompt_tokens; tier_unchecked()
+#   flags them.
+# - Cache writes: Anthropic bills writing to the prompt cache at 1.25x the input rate. Records that
+#   carry cache_write_input are priced with it (it is also inside uncached_input).
 
 CACHE_WRITE_MULT = {"anthropic": 1.25}
 

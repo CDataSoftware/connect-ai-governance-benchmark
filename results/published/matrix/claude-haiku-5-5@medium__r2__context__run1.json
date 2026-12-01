@@ -1,0 +1,123 @@
+{
+ "model": "claude-haiku-5-5",
+ "provider": "anthropic",
+ "condition": "context",
+ "run": 1,
+ "ts": "2026-11-03T00:34:59",
+ "uncached_input": 30205,
+ "cached_input": 19545,
+ "output": 8048,
+ "reasoning": 0,
+ "raw_total": 57798,
+ "tool_calls": 3,
+ "turns": 4,
+ "hit_turn_cap": false,
+ "stop_reason": "end_turn",
+ "model_time_s": 28.95,
+ "mcp_time_s": 9.78,
+ "wall_s": 38.74,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "adaptive(effort=medium)",
+ "thinking_chars": 2620,
+ "resolved_model": "claude-haiku-5-5",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High priority accounts with health status AT_RISK or CRITICAL and declining product usage, SLA level, health score",
+    "userContext": true
+   },
+   "result_chars": 9147,
+   "mcp_s": 2.53,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "PostgreSQL"
+   },
+   "result_chars": 3979,
+   "mcp_s": 0.29
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT f.Name, f.SLA__c, f.Health_Status, f.Health_Score, f.Sessions_Cur90, f.Sessions_Prev90, f.Usage_Trend FROM (SELECT s.Name, s.SLA__c, s.score AS Health_Score, CASE WHEN s.score < 40 THEN 'CRITICAL' WHEN s.score < 60 THEN 'AT_RISK' WHEN s.score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS Health_Status, COALESCE(u.cur,0) AS Sessions_Cur90, COALESCE(u.prev,0) AS Sessions_Prev90, CASE WHEN COALESCE(u.cur,0) < 0.8*COALESCE(u.prev,0) THEN 'DECLINING' WHEN COALESCE(u.cur,0) > 1.2*COALESCE(u.prev,0) THEN 'GROWING' ELSE 'STABLE' END AS Usage_Trend FROM (SELECT a.Name, a.SLA__c, d.ACCOUNT_SK, 100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END + CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END + CASE WHEN (CAST(a.ContractEndDate__c AS DATE) - DATE '2026-07-16') <= 30 THEN -25 WHEN (CAST(a.ContractEndDate__c AS DATE) - DATE '2026-07-16') <= 90 THEN -10 ELSE 0 END - LEAST(5*COALESCE(t.n,0),25) AS score FROM (SELECT Name, SLA__c, ContractEndDate__c, Ext_Account_Id__c FROM [CRM].[crm].[Account] WHERE CustomerPriority__c = 'High') a JOIN (SELECT SFDC_ACCOUNT_ID, ACCOUNT_SK, MONTHLY_JOBS_L90 FROM [Warehouse].[wh].[DIM_ACCOUNT] WHERE MONTHLY_JOBS_L90 IS NOT NULL) d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN (SELECT u_company, COUNT(*) AS n FROM [ITSM].[itsm].[u_bm_incident] WHERE u_priority IN ('Critical','High') AND u_state = 'Open' GROUP BY u_company) t ON t.u_company = a.Name) s LEFT JOIN (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS cur, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS prev FROM [Warehouse].[wh].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK) u ON u.ACCOUNT_SK = s.ACCOUNT_SK) f WHERE f.Health_Status IN ('AT_RISK','CRITICAL') AND f.Usage_Trend = 'DECLINING' ORDER BY f.Health_Score ASC LIMIT 50",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude",
+     "reason": "Compute High-priority account health and usage trend across CRM, Warehouse, ITSM"
+    }
+   },
+   "result_chars": 3022,
+   "mcp_s": 6.96
+  }
+ ],
+ "final_answer": "Found 50 High-priority accounts in poor health with declining usage. The query hit the 50-row cap, so more matching accounts may exist beyond these. Ordering is worst-first by health score; ties are in no guaranteed order.\n\n| Account Name | SLA Level | Health Status | Health Score | Recent Sessions (last 90 days) | Prior Sessions (90 days before) | Usage Trend |\n|---|---|---|---|---|---|---|\n| SterlingVector Technologies | Bronze | CRITICAL | 20 | 562 | 972 | DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 20 | 194 | 941 | DECLINING |\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | DECLINING |\n| NovaTech Co | Silver | CRITICAL | 25 | 577 | 932 | DECLINING |\n| DeltaMicro Solutions | Bronze | CRITICAL | 25 | 579 | 1819 | DECLINING |\n| CascadeCore Global | Silver | CRITICAL | 25 | 802 | 1296 | DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1396 | DECLINING |\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1087 | DECLINING |\n| GraniteData Holdings | Silver | CRITICAL | 25 | 184 | 934 | DECLINING |\n| AuroraCompute Solutions | Gold | CRITICAL | 30 | 143 | 492 | DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1623 | DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | DECLINING |\n| PioneerAnalytics Systems | Bronze | CRITICAL | 30 | 302 | 804 | DECLINING |\n| CobaltGrid Technologies | Bronze | CRITICAL | 30 | 154 | 505 | DECLINING |\n| NovaCompute Co | Gold | CRITICAL | 35 | 118 | 416 | DECLINING |\n| KeystoneLabs Systems | Platinum | CRITICAL | 35 | 520 | 825 | DECLINING |\n| TitanLogic Technologies | Bronze | CRITICAL | 35 | 549 | 1422 | DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | DECLINING |\n| TitanVision Co | Gold | CRITICAL | 35 | 647 | 1356 | DECLINING |\n| SilverSystems Inc | Silver | CRITICAL | 35 | 420 | 624 | DECLINING |\n| AuroraCloud Group | Platinum | CRITICAL | 35 | 484 | 678 | DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 40 | 239 | 439 | DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1527 | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1047 | DECLINING |\n| MapleVector Partners | Silver | AT_RISK | 40 | 292 | 728 | DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 40 | 558 | 736 | DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1127 | DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1050 | DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 40 | 326 | 739 | DECLINING |\n| CobaltCompute Partners | Silver | AT_RISK | 40 | 419 | 1208 | DECLINING |\n| MeridianSignal Industries | Gold | AT_RISK | 40 | 834 | 1190 | DECLINING |\n| CedarStream Solutions | Gold | AT_RISK | 45 | 278 | 352 | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1305 | DECLINING |\n| TitanDigital Systems | Silver | AT_RISK | 45 | 692 | 930 | DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | DECLINING |\n| IronWave Corp | Bronze | AT_RISK | 45 | 1025 | 1298 | DECLINING |\n| KeystoneGrid Inc | Platinum | AT_RISK | 45 | 399 | 709 | DECLINING |\n| VertexLabs Global | Silver | AT_RISK | 45 | 414 | 616 | DECLINING |\n| OnyxLink Technologies | Silver | AT_RISK | 45 | 576 | 1344 | DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | DECLINING |\n| SummitStream Group | Silver | AT_RISK | 45 | 717 | 1161 | DECLINING |\n| Standard Wave Group | Silver | AT_RISK | 45 | 426 | 662 | DECLINING |\n| PioneerLabs Technologies | Silver | AT_RISK | 45 | 748 | 950 | DECLINING |\n| LarkData Inc | Gold | AT_RISK | 45 | 594 | 861 | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| NorthPulse Group | Bronze | AT_RISK | 45 | 628 | 1388 | DECLINING |\n\nDefinitions used:\n- **Health score:** 100 plus SLA points (Platinum +10, Gold +5, Silver 0, Bronze −5), minus monthly-jobs penalty (under 41: −25; 41–150: −10), minus renewal penalty (30 days or fewer, including ended contracts: −25; 31–90 days: −10), minus 5 per open Critical/High ITSM ticket (max −25). Status: CRITICAL below 40, AT_RISK 40–59.\n- **Usage trend:** sessions from 2026-04-17 onward (recent) versus 2026-01-17 to 2026-04-16 (prior), relative to the fixed reference date 2026-07-16. DECLINING means recent sessions are below 80% of prior.",
+ "error": null,
+ "error_class": null,
+ "max_prompt_tokens": 19060,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 76.1,
+  "rows_returned": 50,
+  "set_recall": 0.682,
+  "set_precision": 0.6,
+  "set_f1": 0.638,
+  "overlap_at_50": 0.682,
+  "rank_corr": 0.365,
+  "set_tp": 30,
+  "set_fp": 20,
+  "status_accuracy": 0.767,
+  "status_checked": 30,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 30,
+  "sessions_accuracy": 1.0,
+  "sessions_checked": 30,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Haiku 5.5",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 563,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.00724,
+ "price_per_mtok": {
+  "input": 0.1,
+  "cached": 0.01,
+  "output": 0.5
+ },
+ "price_verified_live": false
+}

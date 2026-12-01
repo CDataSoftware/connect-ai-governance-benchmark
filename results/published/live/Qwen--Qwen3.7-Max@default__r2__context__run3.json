@@ -1,0 +1,270 @@
+{
+ "model": "Qwen/Qwen3.7-Max",
+ "provider": "openai_compat",
+ "condition": "context",
+ "run": 3,
+ "ts": "2026-11-06T15:23:53",
+ "uncached_input": 20544,
+ "cached_input": 100224,
+ "output": 10175,
+ "reasoning": 5182,
+ "raw_total": 130943,
+ "tool_calls": 12,
+ "turns": 9,
+ "hit_turn_cap": false,
+ "stop_reason": "stop",
+ "model_time_s": 117.93,
+ "mcp_time_s": 31.31,
+ "wall_s": 149.24,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": 0,
+ "reasoning_mode": "off",
+ "thinking_chars": 0,
+ "resolved_model": "Qwen/Qwen3.7-Max",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "accounts health status health score AT_RISK CRITICAL priority SLA",
+    "userContext": true,
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Searching for account health, priority, and SLA related datasets to answer the user's question about high-priority accounts in poor health"
+    }
+   },
+   "result_chars": 7459,
+   "mcp_s": 4.63,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account",
+    "/u_bm_incident",
+    "/REVIEW_QUEUE"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "product usage activity trend recent prior period declining growing",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Searching for product usage and activity trend data to identify accounts with declining usage"
+    }
+   },
+   "result_chars": 4307,
+   "mcp_s": 3.09,
+   "context_paths": [
+    "/Account usage trend",
+    "/TELEMETRY_EVENTS"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need to understand cross-connection query rules to properly join data across CRM_Live, Warehouse_Live, and ITSM_Live"
+    }
+   },
+   "result_chars": 3138,
+   "mcp_s": 1.72,
+   "context_paths": [
+    "/Connect AI cross-connection query rules"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need CRM driver instructions for querying Account table"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.38
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need Warehouse driver instructions for querying DIM_ACCOUNT and TELEMETRY_EVENTS"
+    }
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 2,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need ITSM driver instructions for querying u_bm_incident"
+    }
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.35
+  },
+  {
+   "turn": 3,
+   "tool": "queryData",
+   "args": {
+    "query": "\nWITH \ncrm AS (\n  SELECT \n    Id, Name, SLA__c, CustomerPriority__c, AnnualContractValue__c, \n    ContractEndDate__c, Ext_Account_Id__c\n  FROM [CRM_Live].[CRM].[Account]\n  WHERE CustomerPriority__c = 'High'\n),\nwh AS (\n  SELECT \n    da.SFDC_ACCOUNT_ID,\n    da.MONTHLY_JOBS_L90,\n    COALESCE(te.Sessions_Cur90, 0) AS Sessions_Cur90,\n    COALESCE(te.Sessions_Prev90, 0) AS Sessions_Prev90\n  FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] da\n  LEFT JOIN (\n    SELECT \n      ACCOUNT_SK,\n      SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n      SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n    FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS]\n    WHERE EVENT_TIMESTAMP >= '2026-01-17'\n    GROUP BY ACCOUNT_SK\n  ) te ON da.ACCOUNT_SK = te.ACCOUNT_SK\n),\nitsm AS (\n  SELECT \n    u_company,\n    COUNT(*) AS urgent_tickets\n  FROM [ITSM_Live].[ITSM].[u_bm_incident]\n  WHERE (u_priority = 'Critical' OR u_priority = 'High')\n    AND u_state = 'Open'\n  GROUP BY u_company\n),\ncombined AS (\n  SELECT \n    crm.Name AS AccountName,\n    crm.SLA__c AS SLA_Level,\n    100\n      + CASE crm.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n      + CASE WHEN wh.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN wh.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n      + CASE WHEN DATEDIFF(day, '2026-07-16', crm.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', crm.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n      - LEAST(COALESCE(itsm.urgent_tickets, 0) * 5, 25)\n    AS HealthScore,\n    wh.Sessions_Cur90,\n    wh.Sessions_Prev90,\n    CASE \n      WHEN wh.Sessions_Prev90 = 0 AND wh.Sessions_Cur90 > 0 THEN 'GROWING'\n      WHEN wh.Sessions_Prev90 = 0 AND wh.Sessions_Cur90 = 0 THEN 'STABLE'\n      WHEN wh.Sessions_Cur90 < 0.8 * wh.Sessions_Prev90 THEN 'DECLINING'\n      WHEN wh.Sessions_Cur90 > 1.2 * wh.Sessions_Prev90 THEN 'GROWING'\n      ELSE 'STABLE'\n    END AS UsageTrend\n  FROM crm\n  INNER JOIN wh ON crm.Ext_Account_Id__c = wh.SFDC_ACCOUNT_ID\n  LEFT JOIN itsm ON crm.Name = itsm.u_company\n  WHERE wh.MONTHLY_JOBS_L90 IS NOT NULL\n)\nSELECT \n  AccountName,\n  SLA_Level,\n  CASE \n    WHEN HealthScore < 40 THEN 'CRITICAL'\n    WHEN HealthScore < 60 THEN 'AT_RISK'\n    WHEN HealthScore < 80 THEN 'MONITOR'\n    ELSE 'HEALTHY'\n  END AS HealthStatus,\n  HealthScore,\n  Sessions_Cur90 AS Recent_90d_Sessions,\n  Sessions_Prev90 AS Prior_90d_Sessions,\n  UsageTrend\nFROM combined\nWHERE HealthScore < 60\n  AND UsageTrend = 'DECLINING'\nORDER BY HealthScore ASC\nLIMIT 50\n",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Executing the full cross-connection query to identify high-priority accounts in poor health with declining usage, ordered worst-first by health score"
+    }
+   },
+   "result_chars": 556,
+   "mcp_s": 0.7
+  },
+  {
+   "turn": 4,
+   "tool": "getSchemas",
+   "args": {
+    "catalogName": "Warehouse_Live",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Need to find the correct schema name for Warehouse_Live since GOVERNANCE failed"
+    }
+   },
+   "result_chars": 71,
+   "mcp_s": 2.45
+  },
+  {
+   "turn": 5,
+   "tool": "getTables",
+   "args": {
+    "catalogName": "Warehouse_Live",
+    "schemaName": "GOVERNANCE",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Confirming the table names in GOVERNANCE schema"
+    }
+   },
+   "result_chars": 144,
+   "mcp_s": 2.26
+  },
+  {
+   "turn": 6,
+   "tool": "queryData",
+   "args": {
+    "query": "SELECT da.SFDC_ACCOUNT_ID, da.MONTHLY_JOBS_L90, da.ACCOUNT_SK FROM [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] da LIMIT 5",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Testing if the warehouse table can be queried standalone to diagnose the schema error"
+    }
+   },
+   "result_chars": 247,
+   "mcp_s": 2.34
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "\nSELECT a.Name, a.SLA__c, a.Ext_Account_Id__c, da.MONTHLY_JOBS_L90\nFROM [CRM_Live].[CRM].[Account] a\nINNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] da ON a.Ext_Account_Id__c = da.SFDC_ACCOUNT_ID\nWHERE a.CustomerPriority__c = 'High'\nLIMIT 5\n",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Testing a simple cross-connection join between CRM and Warehouse to see if the schema issue is with cross-connection queries"
+    }
+   },
+   "result_chars": 347,
+   "mcp_s": 2.75
+  },
+  {
+   "turn": 8,
+   "tool": "queryData",
+   "args": {
+    "query": "\nSELECT \n  a.Name AS AccountName,\n  a.SLA__c AS SLA_Level,\n  100\n    + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n    + CASE WHEN da.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN da.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n    + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n    - LEAST(COALESCE(inc.urgent_tickets, 0) * 5, 25)\n  AS HealthScore,\n  COALESCE(te_agg.Sessions_Cur90, 0) AS Recent_90d_Sessions,\n  COALESCE(te_agg.Sessions_Prev90, 0) AS Prior_90d_Sessions,\n  CASE \n    WHEN COALESCE(te_agg.Sessions_Prev90, 0) = 0 AND COALESCE(te_agg.Sessions_Cur90, 0) > 0 THEN 'GROWING'\n    WHEN COALESCE(te_agg.Sessions_Prev90, 0) = 0 AND COALESCE(te_agg.Sessions_Cur90, 0) = 0 THEN 'STABLE'\n    WHEN COALESCE(te_agg.Sessions_Cur90, 0) < 0.8 * te_agg.Sessions_Prev90 THEN 'DECLINING'\n    WHEN COALESCE(te_agg.Sessions_Cur90, 0) > 1.2 * te_agg.Sessions_Prev90 THEN 'GROWING'\n    ELSE 'STABLE'\n  END AS UsageTrend\nFROM [CRM_Live].[CRM].[Account] a\nINNER JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] da ON a.Ext_Account_Id__c = da.SFDC_ACCOUNT_ID\nLEFT JOIN (\n  SELECT \n    ACCOUNT_SK,\n    SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Cur90,\n    SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS Sessions_Prev90\n  FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS]\n  WHERE EVENT_TIMESTAMP >= '2026-01-17'\n  GROUP BY ACCOUNT_SK\n) te_agg ON da.ACCOUNT_SK = te_agg.ACCOUNT_SK\nLEFT JOIN (\n  SELECT \n    u_company,\n    COUNT(*) AS urgent_tickets\n  FROM [ITSM_Live].[ITSM].[u_bm_incident]\n  WHERE (u_priority = 'Critical' OR u_priority = 'High')\n    AND u_state = 'Open'\n  GROUP BY u_company\n) inc ON a.Name = inc.u_company\nWHERE a.CustomerPriority__c = 'High'\n  AND da.MONTHLY_JOBS_L90 IS NOT NULL\n  AND (100\n    + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END\n    + CASE WHEN da.MONTHLY_JOBS_L90 < 41 THEN -25 WHEN da.MONTHLY_JOBS_L90 <= 150 THEN -10 ELSE 0 END\n    + CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN -25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN -10 ELSE 0 END\n    - LEAST(COALESCE(inc.urgent_tickets, 0) * 5, 25)\n  ) < 60\n  AND CASE \n    WHEN COALESCE(te_agg.Sessions_Prev90, 0) = 0 AND COALESCE(te_agg.Sessions_Cur90, 0) > 0 THEN 'GROWING'\n    WHEN COALESCE(te_agg.Sessions_Prev90, 0) = 0 AND COALESCE(te_agg.Sessions_Cur90, 0) = 0 THEN 'STABLE'\n    WHEN COALESCE(te_agg.Sessions_Cur90, 0) < 0.8 * te_agg.Sessions_Prev90 THEN 'DECLINING'\n    WHEN COALESCE(te_agg.Sessions_Cur90, 0) > 1.2 * te_agg.Sessions_Prev90 THEN 'GROWING'\n    ELSE 'STABLE'\n  END = 'DECLINING'\nORDER BY HealthScore ASC\nLIMIT 50\n",
+    "llmContext": {
+     "provider": "anthropic",
+     "model": "claude-sonnet-4-20250514",
+     "reason": "Retrying the full cross-connection query without CTEs, using inline subqueries instead, to avoid the schema resolution error"
+    }
+   },
+   "result_chars": 2302,
+   "mcp_s": 10.26
+  }
+ ],
+ "final_answer": "| Account Name | SLA Level | Health Status | Health Score | Recent 90d Sessions | Prior 90d Sessions | Usage Trend |\n|---|---|---|---|---|---|---|\n| Standard Logic Group | Bronze | CRITICAL | 25 | 354 | 839 | DECLINING |\n| SterlingCompute Holdings | Silver | CRITICAL | 25 | 262 | 1,396 | DECLINING |\n| GraniteData Corp | Silver | CRITICAL | 25 | 706 | 1,087 | DECLINING |\n| PioneerDynamics Partners | Bronze | CRITICAL | 30 | 436 | 786 | DECLINING |\n| VertexWorks Systems | Gold | CRITICAL | 30 | 110 | 721 | DECLINING |\n| DeltaCloud Group | Gold | CRITICAL | 30 | 672 | 958 | DECLINING |\n| DeltaLogic LLC | Gold | CRITICAL | 30 | 947 | 1,623 | DECLINING |\n| SterlingVector Technologies | Bronze | CRITICAL | 35 | 562 | 972 | DECLINING |\n| KeystoneAnalytics LLC | Bronze | CRITICAL | 35 | 345 | 895 | DECLINING |\n| KeystoneMicro Global | Bronze | CRITICAL | 35 | 194 | 941 | DECLINING |\n| SterlingWave Inc | Gold | AT_RISK | 40 | 710 | 1,047 | DECLINING |\n| Pan-Atlantic Digital LLC | Bronze | AT_RISK | 40 | 608 | 1,050 | DECLINING |\n| NovaTech Co | Silver | AT_RISK | 40 | 577 | 932 | DECLINING |\n| VertexFabric Systems | Silver | AT_RISK | 40 | 879 | 1,527 | DECLINING |\n| Allied Wave Co | Silver | AT_RISK | 40 | 618 | 1,127 | DECLINING |\n| SilverFabric Systems | Silver | AT_RISK | 45 | 162 | 302 | DECLINING |\n| VanguardSignal Corp | Silver | AT_RISK | 45 | 960 | 1,305 | DECLINING |\n| Consolidated Stream Global | Bronze | AT_RISK | 45 | 260 | 653 | DECLINING |\n| Meridian Data Partners | Silver | AT_RISK | 45 | 466 | 967 | DECLINING |\n| CobaltGrid Technologies | Bronze | AT_RISK | 45 | 154 | 505 | DECLINING |\n| SilverMicro Global | Bronze | AT_RISK | 45 | 648 | 846 | DECLINING |\n| CedarVector LLC | Bronze | AT_RISK | 45 | 473 | 889 | DECLINING |\n| DeltaMicro Solutions | Bronze | AT_RISK | 50 | 579 | 1,819 | DECLINING |\n| CascadeCore Global | Silver | AT_RISK | 50 | 802 | 1,296 | DECLINING |\n| EmeraldSoft Global | Bronze | AT_RISK | 50 | 99 | 235 | DECLINING |\n| GraniteData Holdings | Silver | AT_RISK | 50 | 184 | 934 | DECLINING |\n| DeltaLink Systems | Gold | AT_RISK | 50 | 1,194 | 1,906 | DECLINING |\n| SilverCloud Inc | Silver | AT_RISK | 50 | 609 | 1,345 | DECLINING |\n| KeystoneMetric Holdings | Silver | AT_RISK | 50 | 502 | 1,364 | DECLINING |\n| CascadeMicro Corp | Silver | AT_RISK | 50 | 804 | 1,040 | DECLINING |\n| EmeraldNetworks Co | Silver | AT_RISK | 50 | 411 | 541 | DECLINING |\n| PioneerAnalytics Systems | Bronze | AT_RISK | 55 | 302 | 804 | DECLINING |\n| TitanSphere Holdings | Silver | AT_RISK | 55 | 239 | 439 | DECLINING |\n| RidgeStream Partners | Gold | AT_RISK | 55 | 158 | 600 | DECLINING |\n| AuroraCompute Solutions | Gold | AT_RISK | 55 | 143 | 492 | DECLINING |\n| LarkMicro Corp | Bronze | AT_RISK | 55 | 558 | 736 | DECLINING |\n| HarborWave Global | Gold | AT_RISK | 55 | 366 | 832 | DECLINING |\n| OrchardMicro Technologies | Silver | AT_RISK | 55 | 316 | 495 | DECLINING |\n| KeystoneDynamics Partners | Platinum | AT_RISK | 55 | 326 | 739 | DECLINING |\n| SterlingDynamics LLC | Gold | AT_RISK | 55 | 651 | 1,674 | DECLINING |\n| AtlasFabric Systems | Gold | AT_RISK | 55 | 478 | 1,659 | DECLINING |\n| Allied Digital Partners | Gold | AT_RISK | 55 | 499 | 982 | DECLINING |\n| AtlasCloud Global | Gold | AT_RISK | 55 | 378 | 562 | DECLINING |\n| SummitLink Global | Gold | AT_RISK | 55 | 31 | 418 | DECLINING |\n\n**Summary:** Found 44 high-priority accounts in poor health (AT_RISK or CRITICAL) with declining product usage. The 3 most critical accounts (health score 25) are Standard Logic Group, SterlingCompute Holdings, and GraniteData Corp, all showing significant usage drops. Bronze and Silver SLA tiers are most heavily represented among at-risk accounts.",
+ "error": null,
+ "error_class": null,
+ "max_tokens_requested": 65536,
+ "max_tokens_applied": 65536,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 100.0,
+  "rows_returned": 44,
+  "set_recall": 1.0,
+  "set_precision": 1.0,
+  "set_f1": 1.0,
+  "overlap_at_50": 1.0,
+  "rank_corr": 0.979,
+  "set_tp": 44,
+  "set_fp": 0,
+  "status_accuracy": 1.0,
+  "status_checked": 44,
+  "trend_accuracy": 1.0,
+  "trend_labelled": 44,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": true,
+  "sort_order_ok": true,
+  "parsed_ok": true
+ },
+ "label": "Qwen 3.7 Max (Together)",
+ "toolset": "read_context",
+ "effort": "default",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 633,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.378233,
+ "price_per_mtok": {
+  "input": 2.5,
+  "cached": 2.5,
+  "output": 7.5
+ },
+ "price_verified_live": true,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}

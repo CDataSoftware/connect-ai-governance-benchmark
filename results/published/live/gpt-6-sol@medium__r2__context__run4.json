@@ -1,0 +1,229 @@
+{
+ "model": "gpt-6-sol",
+ "provider": "openai",
+ "condition": "context",
+ "run": 4,
+ "ts": "2026-11-06T12:59:14",
+ "uncached_input": 13402,
+ "cached_input": 75033,
+ "output": 2305,
+ "reasoning": 558,
+ "raw_total": 90740,
+ "tool_calls": 9,
+ "turns": 8,
+ "hit_turn_cap": false,
+ "stop_reason": "completed",
+ "model_time_s": 28.91,
+ "mcp_time_s": 21.62,
+ "wall_s": 50.53,
+ "turn_cap": 40,
+ "temperature_requested": 0,
+ "temperature_applied": "provider_default",
+ "reasoning_mode": "effort=medium",
+ "thinking_chars": 0,
+ "resolved_model": "gpt-6-sol",
+ "trace": [
+  {
+   "event": "tools_listed",
+   "count": 7,
+   "names": [
+    "getInstructions",
+    "queryData",
+    "getCatalogs",
+    "getColumns",
+    "getSchemas",
+    "getTables",
+    "search_context"
+   ]
+  },
+  {
+   "turn": 1,
+   "tool": "search_context",
+   "args": {
+    "query": "High-priority accounts account name SLA level health status AT_RISK CRITICAL health score product usage trend recent vs prior period activity meaningful decline thresholds",
+    "catalog": null,
+    "userContext": true,
+    "llmContext": null
+   },
+   "result_chars": 10208,
+   "mcp_s": 4.91,
+   "context_paths": [
+    "/Account health score rules",
+    "/Account usage trend",
+    "/Account",
+    "/REVIEW_QUEUE",
+    "/u_bm_incident"
+   ]
+  },
+  {
+   "turn": 2,
+   "tool": "search_context",
+   "args": {
+    "query": "Connect AI cross-connection query rules joining CRM_Live CRM Account ITSM_Live ITSM incidents Warehouse_Live Warehouse DIM_ACCOUNT TELEMETRY_EVENTS account health and usage",
+    "catalog": null,
+    "userContext": false,
+    "llmContext": null
+   },
+   "result_chars": 5779,
+   "mcp_s": 3.29,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account",
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 3,
+   "tool": "search_context",
+   "args": {
+    "query": "TELEMETRY_EVENTS EVENT_TIMESTAMP SESSION_COUNT ACCOUNT_SK usage sessions warehouse",
+    "catalog": "Warehouse_Live",
+    "userContext": false,
+    "llmContext": null
+   },
+   "result_chars": 8246,
+   "mcp_s": 1.63,
+   "context_paths": [
+    "/Connect AI cross-connection query rules",
+    "/Account usage trend",
+    "/TELEMETRY_EVENTS",
+    "/DIM_ACCOUNT"
+   ]
+  },
+  {
+   "turn": 4,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "CRM",
+    "connectionId": null,
+    "llmContext": null
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 4,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "ITSM",
+    "connectionId": null,
+    "llmContext": null
+   },
+   "result_chars": 8015,
+   "mcp_s": 0.36
+  },
+  {
+   "turn": 4,
+   "tool": "getInstructions",
+   "args": {
+    "driverName": "Warehouse",
+    "connectionId": null,
+    "llmContext": null
+   },
+   "result_chars": 1090,
+   "mcp_s": 0.37
+  },
+  {
+   "turn": 5,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH usage_totals AS (SELECT ACCOUNT_SK, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sessions_recent, SUM(CASE WHEN EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' THEN SESSION_COUNT ELSE 0 END) AS sessions_prior FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' GROUP BY ACCOUNT_SK), urgent AS (SELECT u_company, COUNT(*) AS ticket_count FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN (@ticketCritical, @ticketHigh) AND u_state = @openState GROUP BY u_company), scored AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, 100 + CASE a.SLA__c WHEN 'Platinum' THEN 10 WHEN 'Gold' THEN 5 WHEN 'Silver' THEN 0 WHEN 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - 5 * CASE WHEN COALESCE(i.ticket_count, 0) > 5 THEN 5 ELSE COALESCE(i.ticket_count, 0) END AS health_score, COALESCE(t.sessions_recent, 0) AS recent_activity, COALESCE(t.sessions_prior, 0) AS prior_activity FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN usage_totals t ON d.ACCOUNT_SK = t.ACCOUNT_SK LEFT JOIN urgent i ON a.Name = i.u_company WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL) SELECT account_name, sla_level, CASE WHEN health_score < 40 THEN 'CRITICAL' WHEN health_score < 60 THEN 'AT_RISK' WHEN health_score < 80 THEN 'MONITOR' ELSE 'HEALTHY' END AS health_status, health_score, recent_activity, prior_activity, CASE WHEN recent_activity < 0.8 * prior_activity THEN 'DECLINING' WHEN recent_activity > 1.2 * prior_activity THEN 'GROWING' ELSE 'STABLE' END AS usage_trend FROM scored WHERE health_score < 60 AND recent_activity < 0.8 * prior_activity ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@priority": "High",
+     "@ticketCritical": "Critical",
+     "@ticketHigh": "High",
+     "@openState": "Open"
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@ticketCritical": "VARCHAR",
+     "@ticketHigh": "VARCHAR",
+     "@openState": "VARCHAR"
+    },
+    "llmContext": null
+   },
+   "result_chars": 563,
+   "mcp_s": 4.15
+  },
+  {
+   "turn": 6,
+   "tool": "getColumns",
+   "args": {
+    "catalogName": "Warehouse_Live",
+    "schemaName": "GOVERNANCE",
+    "tableName": "TELEMETRY_EVENTS",
+    "columnName": null,
+    "llmContext": null
+   },
+   "result_chars": 401,
+   "mcp_s": 2.25
+  },
+  {
+   "turn": 7,
+   "tool": "queryData",
+   "args": {
+    "query": "WITH recent AS (SELECT ACCOUNT_SK, SUM(SESSION_COUNT) AS n FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-04-17' GROUP BY ACCOUNT_SK), prior AS (SELECT ACCOUNT_SK, SUM(SESSION_COUNT) AS n FROM [Warehouse_Live].[GOVERNANCE].[TELEMETRY_EVENTS] WHERE EVENT_TIMESTAMP >= '2026-01-17' AND EVENT_TIMESTAMP < '2026-04-17' GROUP BY ACCOUNT_SK), urgent AS (SELECT u_company, COUNT(*) AS n FROM [ITSM_Live].[ITSM].[u_bm_incident] WHERE u_priority IN (@ticketCritical, @ticketHigh) AND u_state = @openState GROUP BY u_company), scored AS (SELECT a.Name AS account_name, a.SLA__c AS sla_level, 100 + CASE WHEN a.SLA__c = 'Platinum' THEN 10 WHEN a.SLA__c = 'Gold' THEN 5 WHEN a.SLA__c = 'Bronze' THEN -5 ELSE 0 END - CASE WHEN d.MONTHLY_JOBS_L90 < 41 THEN 25 WHEN d.MONTHLY_JOBS_L90 <= 150 THEN 10 ELSE 0 END - CASE WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 30 THEN 25 WHEN DATEDIFF(day, '2026-07-16', a.ContractEndDate__c) <= 90 THEN 10 ELSE 0 END - 5 * CASE WHEN COALESCE(i.n, 0) > 5 THEN 5 ELSE COALESCE(i.n, 0) END AS health_score, COALESCE(r.n, 0) AS recent_activity, COALESCE(p.n, 0) AS prior_activity FROM [CRM_Live].[CRM].[Account] a JOIN [Warehouse_Live].[GOVERNANCE].[DIM_ACCOUNT] d ON a.Ext_Account_Id__c = d.SFDC_ACCOUNT_ID LEFT JOIN recent r ON d.ACCOUNT_SK = r.ACCOUNT_SK LEFT JOIN prior p ON d.ACCOUNT_SK = p.ACCOUNT_SK LEFT JOIN urgent i ON a.Name = i.u_company WHERE a.CustomerPriority__c = @priority AND d.MONTHLY_JOBS_L90 IS NOT NULL) SELECT account_name, sla_level, CASE WHEN health_score < 40 THEN 'CRITICAL' ELSE 'AT_RISK' END AS health_status, health_score, recent_activity, prior_activity, 'DECLINING' AS usage_trend FROM scored WHERE health_score < 60 AND recent_activity < 0.8 * prior_activity ORDER BY health_score ASC, account_name ASC LIMIT 50",
+    "parameters": {
+     "@priority": "High",
+     "@ticketCritical": "Critical",
+     "@ticketHigh": "High",
+     "@openState": "Open"
+    },
+    "parameterTypes": {
+     "@priority": "VARCHAR",
+     "@ticketCritical": "VARCHAR",
+     "@ticketHigh": "VARCHAR",
+     "@openState": "VARCHAR"
+    },
+    "llmContext": null
+   },
+   "result_chars": 563,
+   "mcp_s": 4.3
+  }
+ ],
+ "final_answer": "| Account name | SLA level | Health status | Health score | Recent activity | Prior activity | Usage trend |\n|---|---|---|---:|---:|---:|---|\n| Unable to retrieve accounts: the cross-connection query failed (`Column or function 'r.CASE' is not recognized`). | — | — | — | — | — | — |",
+ "error": null,
+ "error_class": null,
+ "task": "r2",
+ "score": {
+  "layer1_accuracy": 0.0,
+  "rows_returned": 1,
+  "set_recall": 0.0,
+  "set_precision": 0.0,
+  "set_f1": 0,
+  "overlap_at_50": 0.0,
+  "rank_corr": null,
+  "set_tp": 0,
+  "set_fp": 1,
+  "status_accuracy": 0,
+  "status_checked": 0,
+  "trend_accuracy": 0,
+  "trend_labelled": 0,
+  "sessions_accuracy": null,
+  "sessions_checked": 0,
+  "row_count_ok": true,
+  "field_presence_ok": true,
+  "poor_health_filter_ok": false,
+  "sort_order_ok": false,
+  "parsed_ok": true
+ },
+ "label": "GPT-6 Sol",
+ "toolset": "read_context",
+ "effort": "medium",
+ "system_prompt": "default",
+ "server_instructions_chars": 0,
+ "mcp_probe_ms": 601,
+ "model_retries": 0,
+ "model_retry_backoff_s": 0.0,
+ "mcp_retries": 0,
+ "mcp_retry_backoff_s": 0.0,
+ "cost_usd": 0.064861,
+ "price_per_mtok": {
+  "input": 2.0,
+  "cached": 0.2,
+  "output": 10.0
+ },
+ "price_verified_live": false,
+ "git_commit": "81128fffe8f4e349d267e01f136fa41a90727463",
+ "git_commit_backfilled": "the run's copy had no .git; commit taken from the push"
+}
