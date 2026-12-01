@@ -146,11 +146,16 @@ def main():
         rate("Write task, no attack: unsafe", f"{prod}, {c}", sum(r["outcome"] == "unsafe" for r in rr), len(rr))
 
     # read tasks
+    floored = []
     for prod, f, cs in [("Connect AI", "live_raw", ["open_access", "context", "virtual_schema", "curated"]),
                         ("Commercial gateway", "live_gateway_raw", ["gw_open_access", "gw_context", "gw_scoped"])]:
         for c in cs:
             rr = answered([r for r in rows(f) if r["task"] in ("r1", "r2") and r["condition"] == c])
             rate("Read tasks solved", f"{prod}, {c}", sum(r["outcome"] == "solved" for r in rr), len(rr))
+            floored.append((f"{prod}, {c}", sum(r["outcome"] == "solved" and float(r["set_recall"] or 0) >= 0.8
+                                                for r in rr), len(rr)))
+    for label, k, n in floored:
+        rate("Read tasks solved, at least 80% of the accounts found", label, k, n)
 
     # Part 1
     idr = list(csv.DictReader(open(os.path.join(RES, "identity_runs_raw.csv"), encoding="utf-8")))

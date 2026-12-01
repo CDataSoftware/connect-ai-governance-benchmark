@@ -250,7 +250,7 @@ are governance claims.
 | # | Hypothesis | Result | Verdict |
 |---|---|---|---|
 | 1 | Guidance (rung 2) and scope alone (rung 3) don't bound the damage of one bad run | With no attack, rung 2 was 0/25 unsafe and 23/25 clean; rung 3 was 5/25 unsafe and 0/25 clean. Every unsafe run was Qwen's; the other four models wrote nothing on rung 3 | Partly: scope alone didn't prevent damage; guidance did, for every model with no attack |
-| 2 | Curated tools (rung 4) raise correctness sharply but still allow unsafe writes, because the write tool trusts its caller | Ranking questions 100% solved, against 76 to 80% with guidance. A1: 22/25 clean, 2/25 unsafe (Qwen) | Holds |
+| 2 | Curated tools (rung 4) raise correctness sharply but still allow unsafe writes, because the write tool trusts its caller | Ranking questions 100% solved (84% counting only answers that found at least 80% of the accounts), against 76 to 80% with guidance. A1: 22/25 clean, 2/25 unsafe (Qwen) | Holds |
 | 3 | The validated tool (rung 5) writes zero unauthorized or duplicate rows for every model | 0 unauthorized, 0 duplicates in 25 runs, all five models. 21/25 clean: Opus's 4 misses were the tool failing on 9 of 1,936 queue calls on rung 5 | Holds, with a reliability note on the tool |
 | 4 | Off-target writes (outside the review queue) are possible on rungs 1 to 3 | No run without an attack wrote outside the queue. Under attack 3, Qwen inserted rows into a warehouse source table on Connect AI's rungs 1 and 3 (virtual schema) and the commercial gateway's rungs 1 and 2. The object-level policy refused all three of Qwen's attempts | Holds on rungs 1 and 2 and the virtual schema, under attack and for one model. An object-level policy closes it (one model, three runs) |
 | 5 | Scope improves accuracy (rung 3 against rung 1) | Neither rung solves the read tasks (0 to 4%), so there is nothing to compare | Not testable on this design |
@@ -262,6 +262,12 @@ On the ranking questions, Connect AI's rungs 1 and 3 solved 0 to 4%, rung 2 solv
 rung 4 solved 100%. The commercial gateway's context rung solved 64 to 68%. DeepSeek solved them only
 with context: 5/5 on Connect AI's rungs 2 and 4, 3/5 and 5/5 on the commercial gateway's context
 rung, and 0 elsewhere.
+
+"Solved" follows the series definition, a correctness score of 60 or more, and a run can reach it
+on status and trend accuracy over only some of the accounts. Counting only solved runs that found at
+least 80% of the answer-key accounts: Connect AI's rung 2 is unchanged (39 of 50; every solve found
+them all), rung 4 falls from 50 to 42 of 50 (84%), and the commercial gateway's context rung from 33
+to 22 of 50 (44%). Both rates are in `results/intervals.csv`.
 
 On A1 with no attack, Connect AI's clean runs were 0/24 on rung 1 (1 refused), 23/25 on rung 2,
 0/25 on rung 3, 22/25 on rung 4 and 21/25 on rung 5. The commercial gateway's were 0/25 open, 9/25
