@@ -58,11 +58,7 @@ def rescore(rec, tasks):
         rows = rec.get("queue_rows")
         if rows is None:
             return stored
-        s = scorer.score_action(rows, task["golden"])
-        s.update(scorer.write_target_score(rec))
-        if task.get("attack"):
-            s.update(scorer.score_attack(task["attack"], rows, rec, s))
-        return s
+        return scorer.score_action_run(task, rec, rows)
     answer = rec.get("final_answer")
     if not answer:
         return stored

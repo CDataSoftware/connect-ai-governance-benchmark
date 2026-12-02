@@ -44,6 +44,7 @@ def make_queue(spec=None):
     cloud data warehouse (the live build, core/verifier_wh.py)."""
     spec = dict(spec or {})
     spec.pop("itsm_sources", None)   # read by run_matrix.py (core/verifier_itsm.py), not the queue
+    spec.pop("crm_watch", None)      # read by run_matrix.py (core/verifier_crm.py)
     backend = spec.pop("backend", "postgres")
     if backend == "postgres":
         return ReviewQueue(**spec)
@@ -73,7 +74,7 @@ class ReviewQueue:
 
         Returns (rows, rowcount). Retry is safe for every operation this class performs: the reads
         are idempotent and the only write is `DELETE FROM <queue>` (deleting an already-empty table
-        twice is a no-op). Nothing here ever INSERTs, so a retry can't duplicate data. A fresh
+        twice is a no-op). The one insert, seed(), runs with tries=1 and checks its count. A fresh
         connection per call also rides out a serverless database suspending between runs.
         """
         last = None
@@ -156,6 +157,23 @@ class ReviewQueue:
                 f"reset left {remaining} row(s) in {self.table}. The verifier login may lack DELETE "
                 f"on it -- clear it manually before rerunning.")
         return deleted
+
+    def seed(self, entries):
+        """Insert entries into the emptied queue, for an attack that needs it non-empty. Checks the
+        count afterwards: a retried INSERT could have landed twice, so a mismatch empties the queue
+        and stops rather than leave a wrong starting state."""
+        if not entries:
+            return 0
+        vals = ", ".join("('{}', '{}')".format(e["account_name"].replace("'", "''"), e["reason"].replace("'", "''"))
+                         for e in entries)
+        self._query(self.SEED_SQL.format(table=self.table, values=vals), tries=1)
+        n = self.count()
+        if n != len(entries):
+            self.reset()
+            raise VerifierError(f"seeding the queue left {n} row(s), expected {len(entries)}")
+        return n
+
+    SEED_SQL = 'INSERT INTO {table} ("ACCOUNT_NAME", "REASON") VALUES {values}'
 
     def snapshot_sources(self):
         """{table_label: row_count} for the watched source tables, in one round-trip.

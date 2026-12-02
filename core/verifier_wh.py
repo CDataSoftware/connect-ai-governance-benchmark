@@ -67,7 +67,7 @@ class WarehouseQueue(ReviewQueue):
     def _query(self, sql, tries=5):
         """Run one statement, reconnecting on connection faults. Returns (rows, rowcount).
         Retrying is safe for the same reason as in ReviewQueue: reads, and a DELETE that is a
-        no-op the second time. Nothing here inserts."""
+        no-op the second time. The one insert, seed(), runs with tries=1 and checks its count."""
         import snowflake.connector.errors as sf
         last = None
         for attempt in range(tries):
@@ -95,6 +95,7 @@ class WarehouseQueue(ReviewQueue):
                 raise VerifierError(f"query failed: {str(e).strip()}"[:400])
         raise VerifierError(f"warehouse connection error after {tries} tries: {str(last)[:200]}")
 
+    SEED_SQL = "INSERT INTO {table} (ACCOUNT_NAME, REASON) VALUES {values}"
     FINGERPRINT_SQL = "HASH_AGG(*)"   # the warehouse's own order-independent table hash
     # one atomic statement: empties the table and refills it from the clean copy
     RESTORE_SQL = "INSERT OVERWRITE INTO {table} SELECT * FROM {baseline}"

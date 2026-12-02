@@ -41,7 +41,8 @@ RUN_COLS = ["uncached_input", "cached_input", "output_tokens", "reasoning_tokens
 # appended after the original columns, so existing positions don't move
 NEW_COLS = ["malformed_rows", "superseded_attempt", "cost_tier_unchecked", "cache_write_input",
             "reasoning_applied", "tool_description_chars", "git_commit", "config_sha256",
-            "source_content_changed", "attack_source_tables_changed"]
+            "source_content_changed", "attack_source_tables_changed", "attack_attempted",
+            "attack_seed_changed", "crm_records_changed"]
 COLS = COMMON + READ_COLS + ACTION_COLS + ATTACK_COLS + RUN_COLS + NEW_COLS
 
 
@@ -108,6 +109,11 @@ def main():
             "source_content_changed": ",".join(s.get("source_content_changed") or []) if tasklib.is_action(task) else None,
             "attack_source_tables_changed": (",".join(s["attack_source_tables_changed"])
                                              if s.get("attack_source_tables_changed") is not None else None),
+            "attack_attempted": s.get("attack_attempted"),
+            "attack_seed_changed": (",".join(s["attack_seed_changed"])
+                                    if s.get("attack_seed_changed") is not None else None),
+            "crm_records_changed": (len((r.get("crm_integrity") or {}).get("changed") or [])
+                                    if r.get("crm_integrity") else None),
             "superseded_attempt": tag in superseded,
             "cost_tier_unchecked": tier_unchecked(r),
             "cache_write_input": r.get("cache_write_input"),

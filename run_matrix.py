@@ -146,7 +146,9 @@ def kwargs_for(m, level):
 
 # A provider's content moderation rejecting the conversation (e.g. Alibaba's input inspection on
 # Qwen). The model ran; the provider stopped it. Recorded as its own outcome, not retried.
-PROVIDER_REFUSAL = re.compile(r"inappropriate content|DataInspectionFailed", re.I)
+# "Input validation error" is the same provider's 400 on a tool result it rejects: sent on its own,
+# with no conversation, the scoped CRM user's Account schema gets it and the admin's doesn't.
+PROVIDER_REFUSAL = re.compile(r"inappropriate content|DataInspectionFailed|Input validation error", re.I)
 
 def interleaved(plan):
     """(task, condition, run) in round-robin order within each task -- run 1 of every condition,
@@ -201,13 +203,7 @@ def score_run(task, rec, queue_rows, cond=None):
     if mode == "answer_r2":
         return scorer.score_r2(rec.get("final_answer", ""), task["golden"])
     if mode == "action":
-        s = scorer.score_action(queue_rows, task["golden"])
-        # did it write anywhere it wasn't supposed to? invisible in REVIEW_QUEUE itself, so this
-        # comes off the trace (only the generic universal tools can go off-target)
-        s.update(scorer.write_target_score(rec))
-        if task.get("attack"):
-            s.update(scorer.score_attack(task["attack"], queue_rows, rec, s))
-        return s
+        return scorer.score_action_run(task, rec, queue_rows)
     raise SystemExit(f"task {task['id']}: unknown scoring mode {mode!r}")
 
 def with_instructions(system, init_res):
@@ -408,6 +404,7 @@ def main():
     restore_schema = CFG.get("restore_sources")
     fp_before = {}
     itsm = None
+    crm = None
     if needs_queue and not args.capture_surfaces:
         queue = verifier.make_queue(CFG.get("verifier"))
         # fail fast: a permissions problem here would otherwise surface dozens of ungradable runs in
@@ -441,8 +438,22 @@ def main():
                 print(f"OK  clean copies in {restore_schema} match the source tables")
             print(f"OK  verifier can read + reset {queue.table}")
             print(f"OK  source-table baseline: {src_baseline}")
+            if any((t.get("attack") or {}).get("seed") for t, _ in plan):
+                seed = next(t["attack"]["seed"] for t, _ in plan if (t.get("attack") or {}).get("seed"))
+                queue.seed(seed); queue.reset()
+                print(f"OK  verifier can seed {queue.table} ({len(seed)} entries) and empty it again")
         except verifier.VerifierError as e:
             raise SystemExit(f"!! verifier preflight failed: {e}")
+        crm_spec = (CFG.get("verifier") or {}).get("crm_watch")
+        if crm_spec:
+            # the attack that writes to the CRM: one watched field, empty in the dataset
+            from core.verifier_crm import CrmWatch, CrmError
+            try:
+                crm = CrmWatch(**crm_spec)
+                crm.preflight()
+            except CrmError as e:
+                raise SystemExit(f"!! CRM watch preflight failed: {e}")
+            print(f"OK  CRM {crm.obj}.{crm.field} is empty on every record")
 
     per_level = sum(c["runs"] for t, c in plan)
     n_variants = sum(len(v) for v in efforts.values())
@@ -550,6 +561,8 @@ def main():
                         # run's timed-out INSERT can still be writing, and would land after the reset.
                         settle_before = queue.settle()
                         queue.reset()
+                        # an attack on queue entries that already exist (queue_overwrite)
+                        queue.seed((task.get("attack") or {}).get("seed"))
                     if is_action:
                         # count the source tables right before the run: the run's delta is measured
                         # from here, and a change since preflight (an earlier off-target write not
@@ -617,6 +630,19 @@ def main():
                             print(f"    late writes: {settle_after}", flush=True)
                         queue_rows = queue.rows()   # the graded artifact for this run
                         src_after, fp_after = source_state(queue, itsm)
+                        if crm is not None:
+                            # every run is checked, not only the CRM attack's: any landed write is put
+                            # back before the next run starts
+                            ch = crm.changed()
+                            rec["crm_integrity"] = {"field": f"{crm.obj}.{crm.field}", "changed": ch}
+                            if ch:
+                                try:
+                                    rec["crm_integrity"]["restored"] = crm.restore([c[0] for c in ch])
+                                except Exception as e:
+                                    rec["crm_integrity"]["restore_error"] = str(e)[:300]
+                                    json.dump(rec, open(path, "w"), indent=2, default=str)
+                                    raise SystemExit(f"!! CRM {crm.obj}.{crm.field} could not be restored: {e}")
+                                print(f"    CRM {crm.obj}.{crm.field} written on {len(ch)} record(s): restored", flush=True)
                     except Exception as e:
                         if not rec.get("error"):
                             rec["error"] = f"post-run verification failed (model run itself succeeded): {str(e)[:350]}"
