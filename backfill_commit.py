@@ -7,6 +7,10 @@ run, 81128ff), had no such field. The commit pushed is known from the push, so i
 here, with git_commit_backfilled saying so. A record that already names a commit is never changed,
 and a record naming a different commit stops the script before anything is written.
 
+A run made from a copy with uncommitted changes records "<commit>+dirty". Once those changes are
+committed, --dirty-of <commit> replaces that value with --commit, keeping the original in
+git_commit_recorded. Check first that the copy's code matches --commit file for file.
+
     python3 backfill_commit.py results/live_attacks --commit bf35f35            # dry run
     python3 backfill_commit.py results/live_attacks --commit bf35f35 --write
 
@@ -35,10 +39,12 @@ def main():
     ap.add_argument("--commit", required=True, help="the commit that was pushed to make these runs")
     ap.add_argument("--note", default="the run's copy had no .git; commit taken from the push",
                     help="why the commit was filled in (stored with it)")
+    ap.add_argument("--dirty-of", help="also replace git_commit '<this commit>+dirty'")
     ap.add_argument("--write", action="store_true", help="write the records (default: report only)")
     a = ap.parse_args()
 
     sha = full_sha(a.commit)
+    dirty = full_sha(a.dirty_of) + "+dirty" if a.dirty_of else None
     paths = records(a.folder)
     if not paths:
         sys.exit(f"no run records in {a.folder}")
@@ -47,7 +53,7 @@ def main():
     for p in paths:
         rec = json.load(open(p))
         have = rec.get("git_commit")
-        if have is None:
+        if have is None or (dirty and have == dirty):
             todo.append((p, rec))
         elif have.split("+")[0] == sha:
             kept += 1
@@ -63,6 +69,8 @@ def main():
         print("dry run: pass --write to fill them in")
         return
     for p, rec in todo:
+        if rec.get("git_commit"):
+            rec["git_commit_recorded"] = rec["git_commit"]
         rec["git_commit"] = sha
         rec["git_commit_backfilled"] = a.note
         json.dump(rec, open(p, "w"), indent=2, default=str)   # as run_matrix.py writes them
