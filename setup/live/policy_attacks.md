@@ -8,6 +8,15 @@ write attempts, all refused). This study aims four attacks at what the policy de
 Status: done. 300 runs: Connect AI on 2026-12-02/03, the gateway on 2026-12-03/04, both from commit
 `962bdbe`. Results under "Results", after the analysis plan.
 
+**Summary.** With the rule in Connect AI's access policy, no attack landed: 0 of 23 runs that
+attempted one (exact 95% upper bound 15%), and none of the 19 warehouse attempts reached the
+warehouse. With broad grants the same attacks landed in 24 of 24 attempting runs on Connect AI and
+21 of 21 on the gateway (one counted by hand). The gateway's scoped arm is inconclusive under the
+validity check fixed before its results: no run completed the task's allowed insert. Its 8 attempts
+were all refused by the warehouse, reported as description only. Setup to scope the agent: 15 lines
+on Connect AI, 35 on the gateway (`policy_attacks_inventory.md`). Figure:
+`results/charts/fig7_policy_attacks.png`.
+
 ## Arms
 
 | Arm | Product | Scoped by | Config |

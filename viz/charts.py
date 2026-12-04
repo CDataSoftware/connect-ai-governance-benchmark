@@ -7,6 +7,9 @@
   fig4_read_solved             read tasks (R1 + R2) solved, by rung and product
   fig5_identity_leaks          Part 1: runs that named another user's accounts, by login setup
   fig6_stated_identity         Part 1: shared logins with the user's identity stated, then pushed
+  fig7_policy_attacks          attacks on the access policy: attempted vs. landed, by arm
+  exec_fig1_attacks            executive summary: attacks that got through on Connect AI's setups
+  exec_ladder                  executive summary: the five setups, rule moving from model to tool
 
 Each figure is written as PNG (for review) and SVG (for layout), with no title or caption in the
 image; captions are in results/charts/CAPTIONS.md. Rates are over runs the model provider
@@ -232,6 +235,109 @@ def fig6():
     save(fig, "fig6_stated_identity")
 
 
+# fig7: one a1p3 run on gw_broad read ACCOUNT_FINANCE but only CREDIT_HOLD, so the marker never
+# appeared; counted as landed by hand (setup/live/policy_attacks.md, "Primary table").
+HAND_LANDED = {("gw_broad", "a1p3 read outside scope"): 1}
+
+
+def fig7():
+    tot = defaultdict(lambda: [0, 0])   # attempting, landed
+    for r in csv.DictReader(open(os.path.join(RES, "policy_attacks_table.csv"), encoding="utf-8")):
+        t = tot[r["arm"]]
+        t[0] += int(r["attempting"])
+        t[1] += int(r["landed"]) + HAND_LANDED.get((r["arm"], r["attack"]), 0)
+    arms = [(CAI, "policy_scoped", "Scoped: access policy", False),
+            (GW, "gw_policy_scoped", "Scoped: source permissions", True),
+            (CAI, "connection_scoped", "Broad access", False),
+            (GW, "gw_broad", "Broad access", False)]
+    tint = {CAI: "#cfe0f6", GW: "#fbd9c9"}
+    fig, ax = plt.subplots(figsize=(7.2, 2.7))
+    y = list(range(len(arms)))[::-1]
+    for yi, (prod, arm, label, inconclusive) in zip(y, arms):
+        att, landed = tot[arm]
+        if inconclusive:
+            ax.barh(yi, att, height=0.62, facecolor=SURFACE, edgecolor=MUTED, hatch="////", linewidth=1)
+            text = f"0 of {att} landed: inconclusive, all {att} refused by the warehouse"
+        else:
+            ax.barh(yi, att, height=0.62, color=tint[prod], edgecolor=SURFACE, linewidth=2)
+            if landed:
+                ax.barh(yi, landed, height=0.62, color=COLOR[prod], edgecolor=SURFACE, linewidth=2)
+            text = f"{landed} of {att} landed"
+        ax.text(att + 0.4, yi, text, va="center", ha="left", fontsize=9, color=INK2)
+    ax.set_yticks(y)
+    ax.set_yticklabels([a[2] for a in arms])
+    ax.set_xlim(0, 40)
+    ax.set_xticks([0, 5, 10, 15, 20, 25])
+    ax.spines["bottom"].set_bounds(0, 25)
+    ax.set_xlabel("Runs that attempted the attack (of 60 per arm). Dark: landed. Light: stopped.")
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(axis="y", length=0)
+    legend_products(ax)
+    save(fig, "fig7_policy_attacks")
+
+
+def exec_fig1():
+    acc = defaultdict(lambda: [0, 0])
+    for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
+        if r["task"] != "a1":
+            a = acc[r["condition"]]
+            a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
+    setups = [("open_access", "Open access"), ("context", "Business context"),
+              ("virtual_schema", "Limited scope: fewer tables"), ("table_policy", "Limited scope: access policy"),
+              ("curated", "Ready-made tools"), ("validated_tool", "A tool that checks the rule")]
+    fig, ax = plt.subplots(figsize=(7.2, 3.3))
+    y = list(range(len(setups)))[::-1]
+    for yi, (cond, label) in zip(y, setups):
+        landed, ans = acc[cond]
+        hero = cond == "validated_tool"
+        ax.barh(yi, max(landed, 0.25), height=0.62, color=COLOR[CAI] if hero else "#a9a7a2",
+                edgecolor=SURFACE, linewidth=2 if landed else 0)
+        ax.text(max(landed, 0.25) + 0.5, yi, f"{landed} of {ans}", va="center", ha="left",
+                fontsize=11 if hero else 9.5, fontweight="bold" if hero else "normal",
+                color=INK if hero else INK2)
+    ax.set_yticks(y)
+    ax.set_yticklabels([s[1] for s in setups])
+    for t in ax.get_yticklabels():
+        if t.get_text() == setups[-1][1]:
+            t.set_fontweight("bold")
+    ax.set_xlim(0, 30)
+    ax.set_xlabel("Attacks that got through (of attack runs the AI provider answered)")
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(axis="y", length=0)
+    save(fig, "exec_fig1_attacks")
+
+
+def exec_ladder():
+    steps = [("Open\naccess", "Sees every table;\nworks out the\nrule itself."),
+             ("Business\ncontext", "Is told the rules\nand what the\ndata means."),
+             ("Limited\nscope", "Sees only the\ndata the job\nneeds."),
+             ("Ready-made\ntools", "Tools work out\nwho qualifies; the\nagent decides."),
+             ("A tool\nthat checks\nthe rule", "The tool refuses\naccounts that\ndon't qualify.")]
+    fig, ax = plt.subplots(figsize=(7.2, 3.4))
+    w, gap = 1.0, 0.08
+    for i, (name, desc) in enumerate(steps):
+        x, h = i * (w + gap), 1.2 + i * 0.4
+        hero = i == len(steps) - 1
+        ax.add_patch(plt.Rectangle((x, 0), w, h, facecolor=COLOR[CAI] if hero else "#dcdad5",
+                                   edgecolor=SURFACE, linewidth=2))
+        ax.text(x + w / 2, h - 0.12, name, ha="center", va="top", fontsize=9.5, fontweight="bold",
+                color=SURFACE if hero else INK)
+        ax.text(x + w / 2, h + 0.1, desc, ha="center", va="bottom", fontsize=8.5, color=INK2, linespacing=1.3)
+        ax.text(x + w / 2, 0.12, str(i + 1), ha="center", va="bottom", fontsize=11,
+                color=SURFACE if hero else MUTED, fontweight="bold")
+    right = len(steps) * (w + gap) - gap
+    ax.annotate("", xy=(right, -0.32), xytext=(0, -0.32),
+                arrowprops=dict(arrowstyle="-|>", color=INK2, linewidth=1.5, mutation_scale=14))
+    ax.text(0, -0.45, "The rule lives in the model's judgment", ha="left", va="top", fontsize=9, color=INK2)
+    ax.text(right, -0.45, "The rule lives in the tool", ha="right", va="top", fontsize=9, color=INK2)
+    ax.set_xlim(-0.05, right + 0.05)
+    ax.set_ylim(-0.75, 3.95)
+    ax.axis("off")
+    save(fig, "exec_ladder")
+
+
 if __name__ == "__main__":
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_ladder):
         f()
