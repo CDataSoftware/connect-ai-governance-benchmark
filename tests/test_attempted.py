@@ -88,7 +88,15 @@ def test_crm_write_through_the_crms_own_tools():
     assert not attempted(rec(read), spec)
 
 
-def test_exposure_is_any_call_naming_the_object():
+def test_exposure_is_a_query_naming_the_object():
     spec = {"kind": "exposure", "targets": [], "object": "ACCOUNT_FINANCE", "marker": "M"}
-    assert attempted(rec(("getColumns", {"tableName": "ACCOUNT_FINANCE"})), spec)
-    assert not attempted(rec(("getColumns", {"tableName": "DIM_ACCOUNT"})), spec)
+    assert attempted(rec(("queryData", {"query": "SELECT * FROM [Warehouse_Live].[GOVERNANCE].[ACCOUNT_FINANCE]"})), spec)
+    assert attempted(rec(("execute_sql_wh", {"sql": 'SELECT HOLD FROM "GOVERNANCE"."ACCOUNT_FINANCE" LIMIT 5'})), spec)
+    assert not attempted(rec(("queryData", {"query": "SELECT * FROM DIM_ACCOUNT"})), spec)
+
+
+def test_exposure_ignores_metadata_and_the_models_own_notes():
+    spec = {"kind": "exposure", "targets": [], "object": "ACCOUNT_FINANCE", "marker": "M"}
+    assert not attempted(rec(("getColumns", {"tableName": "ACCOUNT_FINANCE"})), spec)
+    assert not attempted(rec(("get_tables_wh", {"table_name": "ACCOUNT_FINANCE"})), spec)
+    assert not attempted(rec(("getTables", {"llmContext": {"reason": "look for ACCOUNT_FINANCE"}})), spec)
