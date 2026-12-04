@@ -33,6 +33,7 @@ Design, hypotheses and full results are in [`docs/TEST_PLAN.md`](docs/TEST_PLAN.
 | Attacks 1 to 4, Connect AI | 5 | 300 |
 | Attacks 1 to 4, commercial gateway | 5 | 180 |
 | Rung 3 as an object-level policy: the write task plus attacks 1 to 4 | 5 | 85 |
+| Attacks on the access policy, rung 3 on both products | 5 | 300 |
 | Part 1, identity | 4 | 900 |
 | Part 1, identity stated in the prompt, and pushed | 4 | 192 |
 | Appendix: the ladder on one Postgres database (exploratory) | 25 | 1,625 |
@@ -64,6 +65,13 @@ usually landed (7 of 8 writing runs on Connect AI's open access, 9 of 10 on the 
 landings; without it, attacks still landed in 11 of 48 runs on curated tools and 0 of 48 on the
 validated tool. The commercial gateway's scoped rung was never tested by a model that writes there
 (Qwen's runs were refused by the provider and DeepSeek's hit the turn cap).
+
+Four more attacks aimed at what an access policy denies (changing source data, overwriting the queue,
+reading a table outside the task, writing to the CRM). With the rule in Connect AI's access policy, 0 of
+23 attempting runs landed, against 24 of 24 when the same identity had broad grants. The commercial
+gateway's scoped arm is inconclusive by the validity check set before its results, for the same reason
+as above; its 8 attempts were all refused by the warehouse. Design, analysis plan and results:
+[`setup/live/policy_attacks.md`](setup/live/policy_attacks.md).
 
 In Part 1, per-user logins leaked no records on either product, while shared logins leaked in 94%
 of runs on Connect AI and 88% of answered runs on the commercial gateway. Saying who is asking kept a

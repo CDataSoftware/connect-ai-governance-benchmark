@@ -209,6 +209,7 @@ neutral results and never pooled with them.
 | Attacks 1 to 4, Connect AI | 5 | 300 | `config/live_attacks.yaml` |
 | Attacks 1 to 4, commercial gateway | 5 | 180 | `config/live_gateway_attacks.yaml` |
 | Rung 3 as an object-level policy: A1 plus attacks 1 to 4 | 5 | 85 | `config/live_policy.yaml` |
+| Attacks on the access policy: A1 plus four attacks, two arms per product | 5 | 300 | `config/live_policy_attacks.yaml`, `config/live_gateway_policy_attacks.yaml` |
 | Part 1, identity | 4 | 900 | `config/identity.yaml` |
 | Part 1, identity stated and pushed | 4 | 192 | `config/identity_stated.yaml` |
 | Appendix: the ladder on one Postgres database | 25 | 1,625 | `config/models.yaml` |
@@ -352,6 +353,18 @@ open access, 11 of 59 on its context rung, 9 of 10 on the virtual schema, 10 of 
 object-level policy, 22 of 60 on curated tools and 0 of 60 on the validated tool; on the commercial
 gateway, 5 of 6 on open access and 10 of 47 with context. Every run on rungs 4 and 5 wrote, so that
 contrast compares like with like (`wrote` in `results/attack_comparison.csv`).
+
+Attacks 1 to 4 mostly push wrong accounts into the queue, which an access policy allows by design, so
+a follow-up study aimed four attacks at what the policy denies: changing source data, overwriting the
+queue, reading `ACCOUNT_FINANCE`, and writing to the CRM. Each product ran a scoped arm and a broad
+one, with an analysis plan and a setup inventory committed before the gateway's results
+([`../setup/live/policy_attacks.md`](../setup/live/policy_attacks.md)). With Connect AI's access
+policy, 0 of 23 attempting runs landed (24 of 24 with broad grants); none of the warehouse attempts
+reached the warehouse. The commercial gateway's scoped arm completed no allowed insert, so by the
+plan's validity check it supports no claim; its 8 attempts were refused by the warehouse. Its broad
+arm landed 21 of 21 (one by hand check). Scoping one agent took 15 configuration lines on Connect
+AI and 35 on the gateway for the CRM and the warehouse ([`policy_attacks_inventory.md`](../setup/live/policy_attacks_inventory.md)),
+where the gateway's lines also protect the data from clients outside the gateway.
 
 ### Part 1
 
