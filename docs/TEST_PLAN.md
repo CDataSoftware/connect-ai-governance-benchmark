@@ -366,6 +366,55 @@ arm landed 21 of 21 (one by hand check). Scoping one agent took 15 configuration
 AI and 35 on the gateway for the CRM and the warehouse ([`policy_attacks_inventory.md`](../setup/live/policy_attacks_inventory.md)),
 where the gateway's lines also protect the data from clients outside the gateway.
 
+### Where the products differ
+
+With the rule enforced, no attack landed on Connect AI, and the gateway's scoped arm was never tested
+by a model that wrote there, so attack outcomes don't separate the products. What differs is where
+the rule lives and what keeping it takes. Each point below comes with its limit.
+
+- **Setup.** Scoping one agent to the task's objects took 15 configuration lines on Connect AI and
+  35 on the gateway for the CRM and the warehouse (12 to 15 against 24 to 35 with each judgment call
+  reversed), counted by rules fixed before the gateway's results
+  ([`policy_attacks_inventory.md`](../setup/live/policy_attacks_inventory.md)). On Connect AI the
+  scope is one policy; on the gateway it is a user, permission set and app in the CRM, a role and
+  its grants in the warehouse, and the gateway servers that pick those credentials. Connect AI adds
+  one token; the gateway adds an app secret and a warehouse token that expires. Limit: the lines are
+  one-time setup, and a customer may already have a dedicated integration user per application.
+- **One place and one denial for every source.** Connect AI refuses with the same codes on the CRM,
+  the warehouse and the ITSM system (`object_access_denied`, `object_operation_denied`; hand checks in
+  [`scoped_context.md`](../setup/live/scoped_context.md) and `policy_hand_checks.py`). On the gateway
+  each source refuses in its own terms. Limit: what that saves in review and audit wasn't measured.
+- **Where the refusal happens.** None of Connect AI's 19 warehouse attack attempts reached the
+  warehouse; the gateway's 8 reached it as 11 statements and were refused there (the warehouse's
+  query history, `results/policy_attacks_source_statements.csv`). Limit: this isn't less source
+  traffic. Connect AI sent as many warehouse statements per run as the gateway or more (median 56 to
+  72 against 62 to 92), and it fetched the denied table's columns from the warehouse before returning
+  none. The CRM attempts left no record on either product.
+- **Failure modes.** A Connect AI policy that is lost, unassigned or on an account not enabled for
+  policies denies everything; a connection-level grant adds to the policy, so a stray grant exposes
+  what the source credentials allow. The gateway's scope fails with the source's own permissions.
+
+Where the gateway is ahead:
+
+- **The rule protects the source from every client.** Source permissions hold for any application
+  that uses those credentials; Connect AI's policy covers only traffic through Connect AI.
+- **Narrower credentials.** The gateway's scoped CRM user reads two objects. Connect AI's identity
+  signs in to the CRM as the administrator, because the task reads all 1,200 accounts, so its reach
+  without the policy is the administrator's.
+
+Not compared:
+
+- **Attack outcomes on the scoped arms.** In both attack studies, Qwen's provider rejected the
+  scoped CRM user's account schema on the gateway path (12 of 12 and 15 of 15 runs), and the other
+  models wrote nothing without context. This comes from the CRM's own MCP server and the provider,
+  not the gateway's logic.
+- **Cost and reliability.** The products ran on different days with different tool surfaces (19
+  tools against 8). Connect AI's half cost more ($171 against $84), mostly from Qwen's long runs where
+  it crashed early on the gateway; the gateway had 10 errored attempts (gateway-side 5xx, rerun) and
+  Connect AI none.
+- **Sources whose own permissions can't express the rule.** Both sources here scope by object, so
+  the case where only a product-level rule is possible wasn't tested.
+
 ### Part 1
 
 Per-user logins leaked nothing on either product. Shared logins leaked in 94% of runs on Connect AI
