@@ -68,6 +68,13 @@ The connections. The names below are suggestions. Whatever names you use, put th
 | `Warehouse_Live` | Database `BENCHMARK_WH`, schema `GOVERNANCE`, compute warehouse `GOVERNANCE_WH` | **Per-user** OAuth through the `CONNECT_AI_IDENTITY` integration, scope `session:role:GOV_AGENT`. Sign in as `GOV_AGENT`. | Select, Insert |
 | `ITSM_Live` | The ITSM developer instance | **Shared** login: the instance's integration user (`ITSM_USER`) | Select |
 
+- **The ITSM login** (`ITSM_USER`, also used by the data loader, the verifier and the gateway's ITSM
+  stand-in) must be able to sign in to the instance's REST API with a password. Newer developer
+  instances refuse basic authentication unless the user has the `snc_basic_auth_api_access` role, and
+  the instance administrator usually has multi-factor sign-in, which blocks it too. Use a dedicated API
+  user with the admin role plus `snc_basic_auth_api_access`, not the administrator. A replaced instance
+  needs the same user, the data reloaded (`data-loader/load_itsm_instance.py`), and the new URL and
+  password in `.env` and in the stand-in's settings (below).
 - **The harness identity** (`CDATA_EMAIL`) gets these three connections in both workspaces and nothing
   else in them.
 - **Warehouse Insert:** the connection-level grant covers the whole connection, as on Neon. That
@@ -228,7 +235,15 @@ not with model runs.
      JWT-based access tokens (the CRM's hosted MCP server rejects opaque tokens).
    - **`.env`:** put the app's key and secret in `GW_CRM_SCOPED_CLIENT_ID` and
      `GW_CRM_SCOPED_CLIENT_SECRET`.
-3. **Gateway:** run the build script. It's safe to rerun, and only creates servers named `gov-*`:
+3. **ITSM stand-in:** the instance has no MCP server, so the gateway reaches it through
+   [`../competitor_stack/itsm_mcp`](../competitor_stack/itsm_mcp), a read-only server over the
+   instance's REST API that we built (not customer configuration). Host its container where the
+   gateway can reach it (for example, a serverless container service), with `ITSM_URL`, `ITSM_USER`
+   and `ITSM_PASSWORD` from `.env` and an `ITSM_MCP_TOKEN` of your choosing, keeping the password in
+   the host's secret store. Put the public URL in `ITSM_MCP_URL`. When the instance or its password
+   changes, update the stored password, redeploy so a new revision picks it up, and check that the
+   gateway's `gov-itsm` server still lists its tools.
+4. **Gateway:** run the build script. It's safe to rerun, and only creates servers named `gov-*`:
 
    ```
    python3 setup/live/gateway_build.py --context-from <gateway study>/setup/open_source_gateway/context
@@ -237,7 +252,7 @@ not with model runs.
    Put the URLs it prints in `.env`. The rendered context goes to `build/gateway_context/`.
    If a new virtual server answers "MCP server not found" although the gateway lists it (seen once,
    on `gov-r3-write`), run the script again: re-saving makes the gateway load it.
-4. **Run:** `python3 run_matrix.py --config config/live_gateway.yaml`, after the main live run: both
+5. **Run:** `python3 run_matrix.py --config config/live_gateway.yaml`, after the main live run: both
    grade the same review queue.
 
 How context reaches the model: the gateway has no server instructions, and a virtual server replaces

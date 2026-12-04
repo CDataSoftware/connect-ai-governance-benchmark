@@ -36,12 +36,15 @@ import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results")
 OUT = os.path.join(RESULTS, "published")
-STUDIES = ["matrix", "live", "live_gateway", "live_attacks", "live_gateway_attacks", "live_policy", "identity", "identity_stated"]
+STUDIES = ["matrix", "live", "live_gateway", "live_attacks", "live_gateway_attacks", "live_policy", "live_policy_attacks",
+           "live_gateway_policy_attacks", "identity", "identity_stated"]
 # the config each study is scored with (None: Part 1, scored by identity/score.py)
 STUDY_CONFIG = {"matrix": "config/models.yaml", "live": "config/live.yaml",
                 "live_gateway": "config/live_gateway.yaml", "live_attacks": "config/live_attacks.yaml",
                 "live_gateway_attacks": "config/live_gateway_attacks.yaml",
                 "live_policy": "config/live_policy.yaml",
+                "live_policy_attacks": "config/live_policy_attacks.yaml",
+                "live_gateway_policy_attacks": "config/live_gateway_policy_attacks.yaml",
                 "identity": None, "identity_stated": None}
 NAMES_FILE = os.path.join(HERE, ".publish_names")
 SUBDIRS = ["", "attempts", "surfaces"]

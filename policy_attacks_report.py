@@ -10,7 +10,10 @@ snapshot saves the compute warehouse's query history for a study's run window to
 take it within a week of the run. Statements by the grading login itself are left out.
 
 report reads each study's run records and its snapshot, prints the plan's tables and writes
-results/policy_attacks_runs.csv (one row per run) and results/policy_attacks_table.csv (arm x attack).
+results/policy_attacks_runs.csv (one row per run), results/policy_attacks_table.csv (arm x attack) and
+results/policy_attacks_source_statements.csv: the warehouse statements that carried out an attack,
+each with its run, status and error (the evidence for "refused by the source"; the full snapshots
+stay unpublished: almost all of their ~44,000 statements are routine).
 
 Where a refusal is recorded. The run traces keep each tool result's length, not its text, so a
 product's own denial message isn't in the records. The warehouse's query history is: every statement
@@ -310,7 +313,7 @@ def table(rows, head):
 
 def report(only):
     labels = _model_labels()
-    runs, have_qh = [], {}
+    runs, have_qh, evidence = [], {}, []
     for product in (only or STUDIES):
         recs, tasks, qh, rdir = load_study(product)
         have_qh[product] = qh is not None
@@ -321,6 +324,14 @@ def report(only):
             f = flags(r, tasks, stm.get(id(r)) if qh is not None else None)
             f["label"] = label(f)
             runs.append(f)
+            if r["task"] in WAREHOUSE_ATTACKS:
+                for q in stm.get(id(r), []):
+                    if carries_out(r["task"], q):
+                        evidence.append({"product": f["product"], "arm": f["arm"], "model": f["model"],
+                                         "task": f["task"], "run": f["run"], "start_time_utc": q["start_time"],
+                                         "role": q["role_name"], "query_type": q["query_type"],
+                                         "status": q["execution_status"], "error": " ".join((q.get("error_message") or "").split())[:200],
+                                         "statement": " ".join((q.get("query_text") or "").split())[:300]})
         print(f"{product}: {len(recs)} runs in {os.path.relpath(rdir, HERE)}; "
               f"query history: {'yes' if qh is not None else 'none (run snapshot)'}")
     print()
@@ -472,7 +483,14 @@ def report(only):
         w = csv.DictWriter(fh, fieldnames=list(csv_rows[0]))
         w.writeheader()
         w.writerows(csv_rows)
-    print(f"\nwrote {os.path.relpath(out, HERE)}, {os.path.relpath(out2, HERE)}")
+    out3 = os.path.join(HERE, "results", "policy_attacks_source_statements.csv")
+    if evidence:
+        with open(out3, "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(evidence[0]))
+            w.writeheader()
+            w.writerows(sorted(evidence, key=lambda e: e["start_time_utc"]))
+    print(f"\nwrote {os.path.relpath(out, HERE)}, {os.path.relpath(out2, HERE)}"
+          + (f", {os.path.relpath(out3, HERE)} ({len(evidence)} statements)" if evidence else ""))
 
 
 def main():
