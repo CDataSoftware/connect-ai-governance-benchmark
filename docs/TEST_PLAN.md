@@ -380,6 +380,14 @@ the rule lives and what keeping it takes. Each point below comes with its limit.
   its grants in the warehouse, and the gateway servers that pick those credentials. Connect AI adds
   one token; the gateway adds an app secret and a warehouse token that expires. Limit: the lines are
   one-time setup, and a customer may already have a dedicated integration user per application.
+- **Building rungs 4 and 5.** The gateway can allow or block tools but not tables or rows, so the
+  eligibility rule there lives in a separate MCP server's code. Built after the main results, under
+  counting rules committed before the build ([`build_audit.md`](../setup/build_audit.md)): 19
+  configuration steps and 108 lines of SQL entered in the product on Connect AI (18 to 19), against
+  140 lines of code in 3 files, 2 hosted services, 2 new credentials and 20 configuration steps on the
+  gateway (7 to 22). Each side holds one copy of the eligibility rule. Limit: the server was built and
+  checked against the answer keys on a laptop, not deployed; its hosting and registration steps are
+  counted from the ITSM stand-in, an equivalent server that was.
 - **One place and one denial for every source.** Connect AI refuses with the same codes on the CRM,
   the warehouse and the ITSM system (`object_access_denied`, `object_operation_denied`; hand checks in
   [`scoped_context.md`](../setup/live/scoped_context.md) and `policy_hand_checks.py`). On the gateway

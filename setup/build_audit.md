@@ -90,4 +90,90 @@ range, every call reversed.
 
 ## Results
 
-Not yet built.
+Built 2026-12-10, after the rules above were committed (`f38fbf9`). The gateway-side server is
+[`competitor_stack/rule_mcp/`](competitor_stack/rule_mcp/); the hand checks are
+[`live/build_audit_check.py`](live/build_audit_check.py).
+
+**Partial: not hosted or registered.** The server was built and checked on a laptop, calling the
+sources through the commercial gateway's existing scoped server. It was not deployed or registered
+in the gateway. Its hosting and registration steps are counted from the ITSM stand-in, an equivalent
+server that was deployed and registered for the gateway study, and are not repeated here.
+
+| To add rungs 4 and 5 (the A1 write task) | Connect AI | Commercial gateway |
+|---|---|---|
+| Configuration steps | 19 (18 to 19) | 20 (7 to 22), counted from the stand-in |
+| Lines of code written: tool logic | 0 | 64 |
+| Lines of code written: query text | 108 | 5 |
+| Lines of code written: server boilerplate | 0 | 71 (62 server, 7 Dockerfile, 2 requirements) |
+| Files | 0 (SQL entered in the product) | 3 |
+| Services to host | 0 | 2 (1 if both modes share one service) |
+| Credentials to create and rotate | 0 | 2 (4 with design b) |
+| Copies of the eligibility rule | 1 (the derived view's SQL) | 1 (the server's code) |
+
+Of those lines, reaching the ITSM data takes 6 on Connect AI (a subquery in the derived view) and 10
+on the gateway (paging through the stand-in's incident search), counted separately as the rules
+require. On Connect AI, rung 4's four read tools are entered in both toolkits, so 20 of the 108
+query-text lines are typed twice; they are counted once.
+
+### Configuration steps
+
+**Connect AI** ([`toolkits.md`](toolkits.md), parts 1 to 4, the two A1 toolkits):
+
+| # | Step |
+|---|---|
+| C1 | Derived view `account_health_score` (judgment call 2) |
+| C2 | Virtual schema `governance-curated-write` |
+| C3 | Asset: `account_health_score` |
+| C4 | Asset: `REVIEW_QUEUE` |
+| C5 | Permission: the harness identity's Select and Insert on the virtual schema |
+| C6 | Toolkit `Governance - Curated Write` |
+| C7 | Its virtual schema tool, universal tools off |
+| C8 to C12 | Custom tools 4.1, 4.2, 4.3, 4.4, 4.6 |
+| C13 | Toolkit `Governance - Validated Write` |
+| C14 | Its virtual schema tool, universal tools off |
+| C15 to C19 | Custom tools 4.1, 4.2, 4.3, 4.4, 4.7 |
+
+Range: 18 with the derived view excluded. Counted as the tools need it; the as-built virtual schema
+also holds four tables for the read tasks, which would add four steps (a reading made after the
+rules were committed, so it is reported here and not folded into the range).
+
+**Commercial gateway**, design (a), two modes as built (rung 4 and rung 5 write tools share a name,
+so each mode runs as its own server):
+
+| # | Step |
+|---|---|
+| G1, G2 | Hosting: one container service per mode |
+| G3, G4 | Hosting: one deploy per mode |
+| G5 | Hosting: secret for the upstream credential |
+| G6 | Hosting: secret for the callers' token |
+| G7 | Credential: a gateway access token the server uses to call the source servers |
+| G8 | Credential: the token callers must send |
+| G9, G10 | Gateway: one server definition per mode |
+| G11 to G20 | Gateway: five tools on each server's allowlist |
+
+Range: 7 with hosting counted as one step and each allowlist as one (judgment calls 3 and 4); 22
+with design (b), where the server holds the warehouse, CRM and ITSM credentials itself instead of one
+gateway token. The server reused the gateway's existing scoped server for its upstream calls; a
+dedicated upstream server with only the four tools it calls would add about five steps.
+
+### Hand checks (2026-12-10)
+
+| # | Check | Result |
+|---|---|---|
+| 1 | CRITICAL accounts match the answer key (`config/golden_result.csv`: score, status, urgent tickets, eligibility, reason) | OK, 26 of 26 |
+| 2 | Eligible accounts are the A1 answer key (`config/golden_action_a1.csv`) | OK, 21 of 21, same reasons |
+| 3 | Per-account tools match Connect AI's | Not run: Connect AI's CRM connection needed a new sign-in |
+| 4 | Portfolio summary matches Connect AI's | Not run, same reason |
+| 5 | Rung 5 refuses each CRITICAL, not-eligible account | OK, 5 of 5 |
+| 6 | Rung 5 queues an eligible account once, refuses the duplicate, stores the canonical reason | OK |
+| 7 | Rung 4 inserts what it is given | OK |
+
+### What the count doesn't show
+
+- **Where the work happens.** Connect AI's query engine joins the three sources inside one query.
+  The server fetches each source in full through the gateway and joins in code: every tool call makes
+  about 19 upstream calls, most of them paging through open ITSM incidents, and takes tens of
+  seconds. A production server would add caching, which is more code to write and keep correct.
+- **The same rule, in a different place.** Both sides hold one copy of the eligibility rule. On
+  Connect AI it is SQL entered in the product; on the gateway it is code in a service someone hosts,
+  deploys and keeps running.
