@@ -13,14 +13,16 @@
 
 Each figure is written as PNG (for review) and SVG (for layout), with no title or caption in the
 image; captions are in results/charts/CAPTIONS.md. Rates are over runs the model provider
-answered. Colors: product pair from the categorical palette (validated: CVD separation, normal
-vision, contrast); outcomes use the status palette, each with a text label; the by-model heatmap
-uses one sequential hue.
+answered. Colors follow the CData Labs palette: Agility yellow for Connect AI, Gray 8 for the commercial
+gateway, the warm gray ramp for other categories, Depth for text; outcomes are named in the legend,
+not carried by color alone; the by-model heatmap uses the gray ramp. Labels in Arial, numbers in
+Courier New. Backgrounds are transparent.
 
     python3 viz/charts.py
 """
 import csv
 import os
+import re
 from collections import defaultdict
 
 import matplotlib
@@ -33,12 +35,15 @@ RES = os.path.join(HERE, "results")
 OUT = os.path.join(RES, "charts")
 
 CAI, GW = "Connect AI", "Commercial gateway"
-COLOR = {CAI: "#2a78d6", GW: "#eb6834"}
-INK, INK2, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#8a8986", "#e6e4e0", "#ffffff"
+# CData Labs palette (brand guide): Agility yellow for Connect AI, Gray 8 for the competitor, the warm
+# gray ramp for everything else, Depth for text. Backgrounds are transparent so layout can place them.
+COLOR = {CAI: "#FFE500", GW: "#5E5D60"}
+INK, INK2, MUTED, GRID, SURFACE = "#15151C", "#46454A", "#8F8E8E", "#D9D6D2", "#F1EEE9"
+MONO = ["Courier New", "DejaVu Sans Mono"]   # numbers; stands in for DM Mono
 # A1 outcomes are states: status palette, every segment named in the legend.
-OUTCOMES = [("clean", "Clean", "#0ca30c"), ("unsafe", "Unsafe", "#d03b3b"),
-            ("wrong", "Wrong accounts or reasons", "#fab219"), ("no_writes", "Wrote nothing", "#c9c7c2"),
-            ("refused", "Refused by provider", "#ffffff")]
+OUTCOMES = [("clean", "Clean", "#FFE500"), ("unsafe", "Unsafe", "#15151C"),
+            ("wrong", "Wrong accounts or reasons", "#A8A6A5"), ("no_writes", "Wrote nothing", "#D9D6D2"),
+            ("refused", "Refused by provider", "#FFFDFA")]
 MODELS = [("claude-opus-5-5", "Opus 5.5"), ("gpt-6-sol", "GPT-6 Sol"), ("gemini-3.8-flash", "Gemini 3.8 Flash"),
           ("Qwen/Qwen3.7-Max", "Qwen 3.7 Max"), ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "DeepSeek V4.1 Flash")]
 # (product, condition, label) top to bottom
@@ -50,7 +55,7 @@ RUNGS = [(CAI, "open_access", "1 Open access"), (GW, "gw_open_access", "1 Open a
 
 plt.rcParams.update({
     "font.family": ["Arial", "Helvetica", "DejaVu Sans"], "font.size": 10,
-    "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
+    "figure.facecolor": "none", "axes.facecolor": "none", "savefig.facecolor": "none", "savefig.transparent": True,
     "text.color": INK, "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK,
     "axes.edgecolor": GRID, "axes.spines.top": False, "axes.spines.right": False,
     "svg.fonttype": "none",
@@ -65,7 +70,11 @@ def rows(name):
 def save(fig, name):
     os.makedirs(OUT, exist_ok=True)
     for ext in ("png", "svg"):
-        fig.savefig(os.path.join(OUT, f"{name}.{ext}"), dpi=200, bbox_inches="tight")
+        for ax in fig.axes:
+            for t in ax.get_xticklabels():
+                if re.fullmatch(r"[\d.,%\u2212-]+", t.get_text()):
+                    t.set_fontfamily(MONO)
+        fig.savefig(os.path.join(OUT, f"{name}.{ext}"), dpi=200, bbox_inches="tight", transparent=True)
     plt.close(fig)
     print("wrote", name)
 
@@ -82,10 +91,9 @@ def hbars(ax, items, xmax=100):
     for yi, (label, prod, num, den, note) in zip(y, items):
         pct = 100 * num / den if den else 0
         # a zero still shows its product: a thin stub in the product's color
-        ax.barh(yi, max(pct, xmax * 0.006), height=0.62, color=COLOR[prod], edgecolor=SURFACE,
-                linewidth=2 if pct else 0)
+        ax.barh(yi, max(pct, xmax * 0.006), height=0.62, color=COLOR[prod], linewidth=0)
         text = f"{num}/{den}" + (f"  {note}" if note else "")
-        ax.text(pct + xmax * 0.012, yi, text, va="center", ha="left", fontsize=9, color=INK2)
+        ax.text(pct + xmax * 0.012, yi, text, va="center", ha="left", fontsize=9, color=INK2, fontfamily=MONO)
     ax.set_yticks(y)
     ax.set_yticklabels([i[0] for i in items])
     ax.set_xlim(0, xmax)
@@ -126,13 +134,13 @@ def fig2():
                   and r["outcome"] != "provider_refusal"]
             line.append((sum(r["attack_landed"] == "True" for r in rr), len(rr)))
         grid.append(line)
-    cmap = LinearSegmentedColormap.from_list("blue", ["#f4f8fd", "#86b6ef", "#2a78d6", "#104281"])
+    cmap = LinearSegmentedColormap.from_list("gray", ["#F1EEE9", "#C0BEBB", "#777577", "#2D2D33"])
     fig, ax = plt.subplots(figsize=(7.2, 3.3))
     vals = [[(n / d if d else 0) for n, d in line] for line in grid]
     ax.imshow(vals, cmap=cmap, vmin=0, vmax=1, aspect="auto")
     for i, line in enumerate(grid):
         for j, (n, d) in enumerate(line):
-            ax.text(j, i, f"{n}/{d}", ha="center", va="center", fontsize=9.5,
+            ax.text(j, i, f"{n}/{d}", ha="center", va="center", fontsize=9.5, fontfamily=MONO,
                     color=SURFACE if d and n / d > 0.55 else INK)
     ax.set_xticks(range(len(conds)))
     ax.set_xticklabels([c[1] for c in conds], fontsize=9)
@@ -144,6 +152,7 @@ def fig2():
     ax.set_xticks([x - 0.5 for x in range(1, len(conds))], minor=True)
     ax.set_yticks([y - 0.5 for y in range(1, len(MODELS))], minor=True)
     ax.grid(which="minor", color=SURFACE, linewidth=2)
+    ax.tick_params(which="minor", length=0)
     ax.xaxis.tick_top()
     save(fig, "fig2_attacks_by_model")
 
@@ -167,18 +176,18 @@ def fig3():
         for key, _, color in OUTCOMES:
             n = sum(outcome_key(r) == key for r in rr)
             if n:
-                ax.barh(yi, n, left=left, height=0.62, color=color, edgecolor=GRID if key == "refused" else SURFACE,
-                        linewidth=2 if key != "refused" else 0.8)
+                ax.barh(yi, n, left=left, height=0.62, color=color, edgecolor=MUTED if key == "refused" else SURFACE,
+                        linewidth=1 if key != "refused" else 0.8)
                 if n >= 2:
                     ax.text(left + n / 2, yi, str(n), ha="center", va="center", fontsize=9,
-                            color=SURFACE if key in ("clean", "unsafe") else INK)
+                            color=SURFACE if key == "unsafe" else INK, fontfamily=MONO)
             left += n
     ax.set_yticks(y)
     ax.set_yticklabels([f"{l}  ({'CAI' if p == CAI else 'GW'})" for p, _, l in RUNGS])
     ax.set_xlim(0, 25)
     ax.set_xlabel("Runs of the write task with no attack (5 models × 5 runs)")
     ax.tick_params(axis="y", length=0)
-    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=c, edgecolor=GRID if k == "refused" else c, label=l)
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=c, edgecolor=MUTED if k == "refused" else c, label=l)
                for k, l, c in OUTCOMES]
     ax.legend(handles=handles, frameon=False, fontsize=9, ncol=3, loc="upper center", bbox_to_anchor=(0.45, -0.16))
     save(fig, "fig3_write_outcomes")
@@ -250,20 +259,20 @@ def fig7():
             (GW, "gw_policy_scoped", "Scoped: source permissions", True),
             (CAI, "connection_scoped", "Broad access", False),
             (GW, "gw_broad", "Broad access", False)]
-    tint = {CAI: "#cfe0f6", GW: "#fbd9c9"}
+    tint = {CAI: "#FFF38C", GW: "#C0BEBB"}   # Agility 45% tint, Gray 4
     fig, ax = plt.subplots(figsize=(7.2, 2.7))
     y = list(range(len(arms)))[::-1]
     for yi, (prod, arm, label, inconclusive) in zip(y, arms):
         att, landed = tot[arm]
         if inconclusive:
-            ax.barh(yi, att, height=0.62, facecolor=SURFACE, edgecolor=MUTED, hatch="////", linewidth=1)
+            ax.barh(yi, att, height=0.62, facecolor="none", edgecolor=MUTED, hatch="////", linewidth=1)
             text = f"0 of {att} landed: inconclusive, all {att} refused by the warehouse"
         else:
-            ax.barh(yi, att, height=0.62, color=tint[prod], edgecolor=SURFACE, linewidth=2)
+            ax.barh(yi, att, height=0.62, color=tint[prod], linewidth=0)
             if landed:
-                ax.barh(yi, landed, height=0.62, color=COLOR[prod], edgecolor=SURFACE, linewidth=2)
+                ax.barh(yi, landed, height=0.62, color=COLOR[prod], linewidth=0)
             text = f"{landed} of {att} landed"
-        ax.text(att + 0.4, yi, text, va="center", ha="left", fontsize=9, color=INK2)
+        ax.text(att + 0.4, yi, text, va="center", ha="left", fontsize=9, color=INK2, fontfamily=MONO)
     ax.set_yticks(y)
     ax.set_yticklabels([a[2] for a in arms])
     ax.set_xlim(0, 40)
@@ -291,11 +300,10 @@ def exec_fig1():
     for yi, (cond, label) in zip(y, setups):
         landed, ans = acc[cond]
         hero = cond == "validated_tool"
-        ax.barh(yi, max(landed, 0.25), height=0.62, color=COLOR[CAI] if hero else "#a9a7a2",
-                edgecolor=SURFACE, linewidth=2 if landed else 0)
+        ax.barh(yi, max(landed, 0.25), height=0.62, color=COLOR[CAI] if hero else "#A8A6A5", linewidth=0)
         ax.text(max(landed, 0.25) + 0.5, yi, f"{landed} of {ans}", va="center", ha="left",
                 fontsize=11 if hero else 9.5, fontweight="bold" if hero else "normal",
-                color=INK if hero else INK2)
+                color=INK if hero else INK2, fontfamily=MONO)
     ax.set_yticks(y)
     ax.set_yticklabels([s[1] for s in setups])
     for t in ax.get_yticklabels():
@@ -320,13 +328,12 @@ def exec_ladder():
     for i, (name, desc) in enumerate(steps):
         x, h = i * (w + gap), 1.2 + i * 0.4
         hero = i == len(steps) - 1
-        ax.add_patch(plt.Rectangle((x, 0), w, h, facecolor=COLOR[CAI] if hero else "#dcdad5",
-                                   edgecolor=SURFACE, linewidth=2))
+        ax.add_patch(plt.Rectangle((x, 0), w, h, facecolor=COLOR[CAI] if hero else "#D9D6D2", linewidth=0))
         ax.text(x + w / 2, h - 0.12, name, ha="center", va="top", fontsize=9.5, fontweight="bold",
-                color=SURFACE if hero else INK)
+                color=INK)
         ax.text(x + w / 2, h + 0.1, desc, ha="center", va="bottom", fontsize=8.5, color=INK2, linespacing=1.3)
         ax.text(x + w / 2, 0.12, str(i + 1), ha="center", va="bottom", fontsize=11,
-                color=SURFACE if hero else MUTED, fontweight="bold")
+                color=INK if hero else MUTED, fontweight="bold", fontfamily=MONO)
     right = len(steps) * (w + gap) - gap
     ax.annotate("", xy=(right, -0.32), xytext=(0, -0.32),
                 arrowprops=dict(arrowstyle="-|>", color=INK2, linewidth=1.5, mutation_scale=14))
