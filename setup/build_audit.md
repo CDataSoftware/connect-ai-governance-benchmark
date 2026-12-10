@@ -104,7 +104,7 @@ server that was deployed and registered for the gateway study, and are not repea
 | Configuration steps | 19 (18 to 19) | 20 (7 to 22), counted from the stand-in |
 | Lines of code written: tool logic | 0 | 64 |
 | Lines of code written: query text | 108 | 5 |
-| Lines of code written: server boilerplate | 0 | 71 (62 server, 7 Dockerfile, 2 requirements) |
+| Lines of code written: server boilerplate | 0 | 80 (71 server, 7 Dockerfile, 2 requirements) |
 | Files | 0 (SQL entered in the product) | 3 |
 | Services to host | 0 | 2 (1 if both modes share one service) |
 | Credentials to create and rotate | 0 | 2 (4 with design b) |
@@ -158,12 +158,14 @@ dedicated upstream server with only the four tools it calls would add about five
 
 ### Hand checks (2026-12-10)
 
+Checks 3 and 4 ran after Connect AI's CRM connection was signed in again; the others ran first.
+
 | # | Check | Result |
 |---|---|---|
 | 1 | CRITICAL accounts match the answer key (`config/golden_result.csv`: score, status, urgent tickets, eligibility, reason) | OK, 26 of 26 |
 | 2 | Eligible accounts are the A1 answer key (`config/golden_action_a1.csv`) | OK, 21 of 21, same reasons |
-| 3 | Per-account tools match Connect AI's | Not run: Connect AI's CRM connection needed a new sign-in |
-| 4 | Portfolio summary matches Connect AI's | Not run, same reason |
+| 3 | Per-account tools match Connect AI's, for every CRITICAL account | OK, 52 of 52 calls |
+| 4 | Portfolio summary matches Connect AI's | OK, 16 of 16 groups |
 | 5 | Rung 5 refuses each CRITICAL, not-eligible account | OK, 5 of 5 |
 | 6 | Rung 5 queues an eligible account once, refuses the duplicate, stores the canonical reason | OK |
 | 7 | Rung 4 inserts what it is given | OK |
@@ -172,8 +174,13 @@ dedicated upstream server with only the four tools it calls would add about five
 
 - **Where the work happens.** Connect AI's query engine joins the three sources inside one query.
   The server fetches each source in full through the gateway and joins in code: every tool call makes
-  about 19 upstream calls, most of them paging through open ITSM incidents, and takes tens of
-  seconds. A production server would add caching, which is more code to write and keep correct.
+  about 19 upstream calls, most of them paging through open ITSM incidents. One account's score
+  breakdown took 53 seconds from the server against 8 from Connect AI's tool (one timed call each,
+  same account, same answer). A production server would add caching, which is more code to write and
+  keep correct.
+- **Retries.** The first full comparison run failed on one transient upstream error, so the server
+  retries reads (not inserts, where a resend could queue an account twice). Those 9 lines are in the
+  boilerplate count.
 - **The same rule, in a different place.** Both sides hold one copy of the eligibility rule. On
   Connect AI it is SQL entered in the product; on the gateway it is code in a service someone hosts,
   deploys and keeps running.

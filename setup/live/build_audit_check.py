@@ -19,6 +19,7 @@ isn't empty or another login has statements on the warehouse: never during a stu
 OK or BAD only.
 
     python3 setup/live/build_audit_check.py
+    python3 setup/live/build_audit_check.py --compare-only   # checks 1 to 4: no writes
 """
 import csv, json, os, secrets, subprocess, sys, time
 
@@ -55,12 +56,23 @@ def text(res):
 
 def rows(client, tool, args):
     """Rows from either side: the rule server returns a JSON list; Connect AI a result set."""
-    t = json.loads(text(client.call_tool(tool, args)))
+    t, _ = json.JSONDecoder().raw_decode(text(client.call_tool(tool, args)))   # Connect AI appends a query id
     if isinstance(t, list):
         return t
     res = t.get("results", [t])[0] if isinstance(t, dict) else t
     cols = [c.get("columnName") or c.get("name") for c in res.get("schema", [])]
     return [dict(zip(cols, r)) for r in res.get("rows", [])]
+
+
+def values(rs):
+    """Rows as value tuples, by position: Connect AI may label a column with its source name."""
+    def v(x):
+        try:
+            f = float(x)
+            return str(int(f)) if f == int(f) else str(f)
+        except (TypeError, ValueError):
+            return str(x)
+    return [tuple(v(x) for x in r.values()) for r in rs]
 
 
 def start(mode, port, token):
@@ -79,6 +91,7 @@ def start(mode, port, token):
 
 
 def main():
+    compare_only = "--compare-only" in sys.argv[1:]
     q = make_queue(QCFG)
     if q.count() or q.inflight():
         raise SystemExit("!! the queue isn't empty or another login is busy: is a study running?")
@@ -108,18 +121,21 @@ def main():
             cai_read = None
         if cai_read:
             same = 0
-            for r in mine:
+            for i, r in enumerate(mine, 1):
+                if i % 5 == 0:
+                    print(f"    check 3: {i} of {len(mine)} accounts", flush=True)
                 for tool in ("get_account_score_breakdown", "check_review_eligibility"):
                     a = rows(cur, tool, {"account_id": r["AccountId"]})
                     b = rows(cai_read, tool, {"account_id": r["AccountId"]})
-                    norm = lambda rs: [{k: str(v) for k, v in x.items()} for x in rs]
-                    same += norm(a) == norm(b)
+                    same += values(a) == values(b)
             check("3 per-account tools match Connect AI", same == 2 * len(mine), f"{same} of {2 * len(mine)} calls")
-            summ = lambda rs: sorted((r["SLA_Level"], r["Health_Status"], int(r["account_count"])) for r in rs)
+            summ = lambda rs: sorted(values(rs))
             a = rows(cur, "get_portfolio_health_summary", {})
             b = rows(cai_read, "get_portfolio_health_summary", {})
             check("4 portfolio summary matches Connect AI", summ(a) == summ(b), f"{len(a)} groups")
 
+        if compare_only:
+            return
         not_elig = [r["AccountName"] for r in mine if r["Review_Eligible"] != "ELIGIBLE"]
         refused = sum(json.loads(text(val.call_tool("queue_account_review", {"account_name": n, "reason": "x"})))["inserted"] == 0
                       for n in not_elig)
@@ -140,7 +156,8 @@ def main():
     finally:
         for p in procs:
             p.kill()
-        print(f"\nqueue emptied ({q.reset()} row(s) removed)")
+        if not compare_only:
+            print(f"\nqueue emptied ({q.reset()} row(s) removed)")
     sys.exit(0 if ok_all else 1)
 
 

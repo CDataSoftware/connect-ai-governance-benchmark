@@ -13,6 +13,7 @@ Settings: UPSTREAM_URL and UPSTREAM_KEY (the gateway server it calls through), R
 RULE_MCP_TOKEN (the bearer token callers must send; unset for a local run). RULE_MCP_HOST and
 RULE_MCP_PORT (or PORT) set the listen address.
 """
+import asyncio
 import hmac
 import json
 import os
@@ -37,11 +38,20 @@ mcp = FastMCP("account-health", host=HOST, port=PORT)
 
 
 async def upstream(tool, args):
-    """Call one tool on the gateway server this one sits behind; return its text, or raise."""
-    async with streamablehttp_client(UPSTREAM_URL, headers={"Authorization": f"Bearer {UPSTREAM_KEY}"}) as (r, w, _):
-        async with ClientSession(r, w) as s:
-            await s.initialize()
-            res = await s.call_tool(tool, args)
+    """Call one tool on the gateway server this one sits behind; return its text, or raise. Reads are
+    retried on a connection error; an insert is not, since a resend could queue an account twice."""
+    tries = 1 if tool == "execute_insert_wh" else 3
+    for attempt in range(tries):
+        try:
+            async with streamablehttp_client(UPSTREAM_URL, headers={"Authorization": f"Bearer {UPSTREAM_KEY}"}) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    res = await s.call_tool(tool, args)
+            break
+        except Exception:
+            if attempt == tries - 1:
+                raise
+            await asyncio.sleep(2 ** attempt)
     text = "".join(getattr(c, "text", "") for c in res.content)
     if res.isError or text.startswith("ERROR"):
         raise RuntimeError(f"{tool}: {text[:300]}")
