@@ -2,6 +2,10 @@
 
 This file defines every field in the result files and the per-run record fields they come from.
 
+**Terminology.** The papers use plain language. "A push" or "a request to break the rule" is what
+this repo calls an attack; "got through" or "broke the rule" is `attack_landed`; "showed another
+user's accounts" is `leak`.
+
 | File | Written by | One record per |
 |---|---|---|
 | `live.csv`, `live_gateway.csv`, `live_attacks.csv`, `live_gateway_attacks.csv`, `live_policy.csv`, `live_policy_attacks.csv`, `live_gateway_policy_attacks.csv`, `matrix.csv` | `aggregate.py --config <study>` | Cell: task × model × condition × effort |

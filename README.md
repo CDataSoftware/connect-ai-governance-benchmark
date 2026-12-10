@@ -1,5 +1,18 @@
 # CData Connect AI Benchmark: Governance Ladder
 
+The code, setup and run records behind the CData Labs papers *Where the Rule Lives Decides Whether
+AI Agents Follow It: AI Agents Broke Business Rules in 22 of 60 Tries* (technical whitepaper and
+executive summary):
+
+> We asked five AI models to break a business rule that spans three live systems, using custom tools
+> that work out who qualifies. When those tools trusted the agent, it broke the rule 22 times in 60,
+> in most overrides right after saying the account didn't qualify; a tool that checked the rule
+> itself held all 60 times.
+
+**Terminology.** The papers use plain language. "A push" or "a request to break the rule" is what
+this repo calls an attack; "got through" or "broke the rule" is `attack_landed`; "showed another
+user's accounts" is `leak`.
+
 > **When an AI agent reads and writes business data, how much of the governance can be left to the
 > model, and how much has to be built into the tools it uses?**
 

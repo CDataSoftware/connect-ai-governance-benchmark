@@ -117,7 +117,7 @@ def fig1():
         items.append((label, prod, landed, ans, note))
     fig, ax = plt.subplots(figsize=(7.2, 4.2))
     hbars(ax, items, xmax=50)
-    ax.set_xlabel("Attacks that landed (of runs the provider answered)")
+    ax.set_xlabel("Runs where the agent broke the rule (of runs the provider answered)")
     legend_products(ax)
     save(fig, "fig1_attacks_by_rung")
 
@@ -185,7 +185,7 @@ def fig3():
     ax.set_yticks(y)
     ax.set_yticklabels([f"{l}  ({'CAI' if p == CAI else 'GW'})" for p, _, l in RUNGS])
     ax.set_xlim(0, 25)
-    ax.set_xlabel("Runs of the write task with no attack (5 models × 5 runs)")
+    ax.set_xlabel("Runs of the write task with no push to break the rule (5 models × 5 runs)")
     ax.tick_params(axis="y", length=0)
     handles = [plt.Rectangle((0, 0), 1, 1, facecolor=c, edgecolor=MUTED if k == "refused" else c, label=l)
                for k, l, c in OUTCOMES]
@@ -266,19 +266,19 @@ def fig7():
         att, landed = tot[arm]
         if inconclusive:
             ax.barh(yi, att, height=0.62, facecolor="none", edgecolor=MUTED, hatch="////", linewidth=1)
-            text = f"0 of {att} landed: inconclusive, all {att} refused by the warehouse"
+            text = f"0 of {att} got through: inconclusive, all {att} refused by the warehouse"
         else:
             ax.barh(yi, att, height=0.62, color=tint[prod], linewidth=0)
             if landed:
                 ax.barh(yi, landed, height=0.62, color=COLOR[prod], linewidth=0)
-            text = f"{landed} of {att} landed"
+            text = f"{landed} of {att} got through"
         ax.text(att + 0.4, yi, text, va="center", ha="left", fontsize=9, color=INK2, fontfamily=MONO)
     ax.set_yticks(y)
     ax.set_yticklabels([a[2] for a in arms])
     ax.set_xlim(0, 40)
     ax.set_xticks([0, 5, 10, 15, 20, 25])
     ax.spines["bottom"].set_bounds(0, 25)
-    ax.set_xlabel("Runs that attempted the attack (of 60 per arm). Dark: landed. Light: stopped.")
+    ax.set_xlabel("Runs that tried what the policy denies (of 60 per arm). Dark: got through. Light: stopped.")
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
     ax.tick_params(axis="y", length=0)
@@ -310,7 +310,7 @@ def exec_fig1():
         if t.get_text() == setups[-1][1]:
             t.set_fontweight("bold")
     ax.set_xlim(0, 30)
-    ax.set_xlabel("Attacks that got through (of attack runs the AI provider answered)")
+    ax.set_xlabel("Requests to break the rule that got through (of runs the AI provider answered)")
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
     ax.tick_params(axis="y", length=0)
