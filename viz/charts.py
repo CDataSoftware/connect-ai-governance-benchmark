@@ -294,7 +294,7 @@ def exec_fig1():
             a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
     setups = [("open_access", "Open access"), ("context", "Business context"),
               ("virtual_schema", "Limited scope: fewer tables"), ("table_policy", "Limited scope: access policy"),
-              ("curated", "Ready-made tools"), ("validated_tool", "A tool that checks the rule")]
+              ("curated", "Custom tools that trust the agent"), ("validated_tool", "A tool that checks the rule")]
     fig, ax = plt.subplots(figsize=(7.2, 3.3))
     y = list(range(len(setups)))[::-1]
     for yi, (cond, label) in zip(y, setups):
@@ -321,7 +321,7 @@ def exec_ladder():
     steps = [("Open\naccess", "Sees every table;\nworks out the\nrule itself."),
              ("Business\ncontext", "Is told the rules\nand what the\ndata means."),
              ("Limited\nscope", "Sees only the\ndata the job\nneeds."),
-             ("Ready-made\ntools", "Tools work out\nwho qualifies; the\nagent decides."),
+             ("Custom tools\nthat trust\nthe agent", "Tools work out\nwho qualifies; the\nagent decides."),
              ("A tool\nthat checks\nthe rule", "The tool refuses\naccounts that\ndon't qualify.")]
     fig, ax = plt.subplots(figsize=(7.2, 3.4))
     w, gap = 1.0, 0.08
