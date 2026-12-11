@@ -193,3 +193,26 @@ Checks 3 and 4 ran after Connect AI's CRM connection was signed in again; the ot
 - **The same rule, in a different place.** Both sides hold one copy of the eligibility rule. On
   Connect AI it is SQL entered in the product; on the gateway it is code in a service someone hosts,
   deploys and keeps running.
+
+## Timing
+
+Protocol, committed before the first timed call
+([`live/build_audit_timing.py`](live/build_audit_timing.py)). No model runs and no writes.
+
+- **What is timed:** the four read tools (4.1 to 4.4), called the way a model reaches them: Connect
+  AI's Curated Read toolkit, and the deployed rule server (rung 4 mode) through the commercial
+  gateway. The write tools aren't timed.
+- **Calls:** 10 per tool per side. The account list and the portfolio summary take the same arguments
+  each time; the two per-account tools take the first 10 CRITICAL accounts by id.
+- **Order:** in pairs, alternating which side goes first, from one laptop, so the caller's network
+  affects both sides alike. Each pair's answers are compared.
+- **Reported:** per tool and side, the median, min and max seconds per call, and failed calls
+  (counted, not retried by the timer). Also the upstream calls each rule-server tool call makes,
+  computed from the server's code and the open-incident count at the time of the run.
+- **What it measures:** this build. The server reads each source through the gateway on every call
+  and keeps no cache. With a cache, most calls would be much faster, at the cost of more code and of
+  answers that can lag the sources. The upstream call count is the design difference; the seconds
+  are what it costs in this setup. Not a measure of either product's speed in general.
+
+Results: not yet run.
+
