@@ -51,8 +51,11 @@ groups:
 - **Server boilerplate:** MCP protocol handling, auth, clients for the upstream servers, packaging
   (a Dockerfile, a requirements file).
 
-Tool descriptions and parameter descriptions copied from Connect AI's tools are the same text on
-both sides; they are excluded from line counts on both.
+Tool descriptions are excluded from line counts on both sides. The rule server matches Connect AI's
+tools in names, parameters and computed answers (hand checks 1 to 7), but not in the text the model
+reads: its descriptions are shorter one-line versions, and it returns plain JSON (a refusal is
+`{"inserted": 0}`). No model ran against it, so a model's behaviour on it is expected to be similar,
+not shown to be identical.
 
 **Also recorded:** files written; services that have to be hosted and kept running; credentials to
 create and rotate; and the number of copies of the eligibility rule after the build (on Connect AI,
