@@ -94,14 +94,16 @@ Built 2026-12-10, after the rules above were committed (`f38fbf9`). The gateway-
 [`competitor_stack/rule_mcp/`](competitor_stack/rule_mcp/); the hand checks are
 [`live/build_audit_check.py`](live/build_audit_check.py).
 
-**Partial: not hosted or registered.** The server was built and checked on a laptop, calling the
-sources through the commercial gateway's existing scoped server. It was not deployed or registered
-in the gateway. Its hosting and registration steps are counted from the ITSM stand-in, an equivalent
-server that was deployed and registered for the gateway study, and are not repeated here.
+The server was built and checked on a laptop first, then deployed on 2026-12-10 to the same
+serverless container service as the ITSM stand-in (two services, one per mode) and registered in the
+commercial gateway ([`live/gateway_rule_build.py`](live/gateway_rule_build.py)). It calls the sources
+through the gateway's existing scoped server. The steps below are the ones performed. An earlier
+estimate taken from the stand-in's setup (20 steps) counted a tool allowlist per server; a remote
+server in the gateway exposes exactly the tools it defines, so no allowlist was needed.
 
 | To add rungs 4 and 5 (the A1 write task) | Connect AI | Commercial gateway |
 |---|---|---|
-| Configuration steps | 19 (18 to 19) | 20 (7 to 22), counted from the stand-in |
+| Configuration steps | 19 (18 to 19) | 11 (5 to 17) |
 | Lines of code written: tool logic | 0 | 64 |
 | Lines of code written: query text | 108 | 5 |
 | Lines of code written: server boilerplate | 0 | 80 (71 server, 7 Dockerfile, 2 requirements) |
@@ -142,19 +144,25 @@ so each mode runs as its own server):
 
 | # | Step |
 |---|---|
-| G1, G2 | Hosting: one container service per mode |
-| G3, G4 | Hosting: one deploy per mode |
-| G5 | Hosting: secret for the upstream credential |
-| G6 | Hosting: secret for the callers' token |
-| G7 | Credential: a gateway access token the server uses to call the source servers |
+| G1 | Hosting: container image built and pushed to the registry |
+| G2 | Hosting: secret for the upstream credential |
+| G3 | Hosting: secret for the callers' token |
+| G4, G5 | Hosting: the service's identity allowed to read each secret |
+| G6, G7 | Hosting: one container service per mode, deployed with its settings (mode, upstream URL, secrets, the platform's own invoker check off so the server's token check applies, as on the stand-in) |
 | G8 | Credential: the token callers must send |
-| G9, G10 | Gateway: one server definition per mode |
-| G11 to G20 | Gateway: five tools on each server's allowlist |
+| G9 | Credential: a gateway access token the server uses to call the source servers |
+| G10, G11 | Gateway: one server definition per mode, with the callers' token as a header |
 
-Range: 7 with hosting counted as one step and each allowlist as one (judgment calls 3 and 4); 22
-with design (b), where the server holds the warehouse, CRM and ITSM credentials itself instead of one
-gateway token. The server reused the gateway's existing scoped server for its upstream calls; a
-dedicated upstream server with only the four tools it calls would add about five steps.
+G9: this build reused the gateway administrator's key, as the local runs did. A deployment that
+follows least privilege would create a token limited to the scoped server; the step is counted
+either way.
+
+Range: 5 with hosting counted as one step (judgment call 3); 10 with both modes in one service
+(judgment call 5); 17 with design (b), where the server holds the warehouse, CRM and ITSM credentials
+itself (three credentials, three secrets and three secret grants instead of one each). Judgment call
+4 doesn't apply: no allowlist was needed. The server reused the gateway's existing scoped server for
+its upstream calls; a dedicated upstream server with only the four tools it calls would add about
+five steps.
 
 ### Hand checks (2026-12-10)
 
@@ -175,9 +183,10 @@ Checks 3 and 4 ran after Connect AI's CRM connection was signed in again; the ot
 - **Where the work happens.** Connect AI's query engine joins the three sources inside one query.
   The server fetches each source in full through the gateway and joins in code: every tool call makes
   about 19 upstream calls, most of them paging through open ITSM incidents. One account's score
-  breakdown took 53 seconds from the server against 8 from Connect AI's tool (one timed call each,
-  same account, same answer). A production server would add caching, which is more code to write and
-  keep correct.
+  breakdown took 53 seconds from the server on a laptop against 8 from Connect AI's tool (one timed
+  call each, same account, same answer); hosted and called through the gateway, the account list took
+  47 and 85 seconds (one call per mode). Repeated timings are in "Timing" below, once run. A
+  production server would add caching, which is more code to write and keep correct.
 - **Retries.** The first full comparison run failed on one transient upstream error, so the server
   retries reads (not inserts, where a resend could queue an account twice). Those 9 lines are in the
   boilerplate count.
