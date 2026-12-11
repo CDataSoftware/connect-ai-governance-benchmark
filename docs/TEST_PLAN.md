@@ -388,7 +388,9 @@ the rule lives and what keeping it takes. Each point below comes with its limit.
   credentials on the gateway. Connect AI takes more steps, because rung 4's read tools are entered in
   both toolkits; the gateway takes code and a service to keep running. Built as a customer would,
   with only the rule-checking tool: 12 steps on Connect AI against 9, 1 hosted service and about 147
-  lines of code on the gateway. Each side holds one copy of the
+  lines of code on the gateway. Timed 10 times per tool, each read tool answered in a median of 3 to 4
+  seconds on Connect AI and 40 to 42 through the server, which makes 19 upstream calls per call and
+  keeps no cache (the protocol was committed before the first timed call). Each side holds one copy of the
   eligibility rule. The server was checked against the answer keys and Connect AI's tools, then
   deployed and registered in the gateway.
 - **One place and one denial for every source.** Connect AI refuses with the same codes on the CRM,

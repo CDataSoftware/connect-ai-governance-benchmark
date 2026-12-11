@@ -202,8 +202,9 @@ Checks 3 and 4 ran after Connect AI's CRM connection was signed in again; the ot
   about 19 upstream calls, most of them paging through open ITSM incidents. One account's score
   breakdown took 53 seconds from the server on a laptop against 8 from Connect AI's tool (one timed
   call each, same account, same answer); hosted and called through the gateway, the account list took
-  47 and 85 seconds (one call per mode). Repeated timings are in "Timing" below, once run. A
-  production server would add caching, which is more code to write and keep correct.
+  47 and 85 seconds (one call per mode). Repeated, by the protocol under "Timing": a median of 40 to
+  42 seconds per call against 3 to 4 on Connect AI. A production server would add caching, which is
+  more code to write and keep correct.
 - **Retries.** The first full comparison run failed on one transient upstream error, so the server
   retries reads (not inserts, where a resend could queue an account twice). Those 9 lines are in the
   boilerplate count.
@@ -259,5 +260,18 @@ Protocol, committed before the first timed call
   answers that can lag the sources. The upstream call count is the design difference; the seconds
   are what it costs in this setup. Not a measure of either product's speed in general.
 
-Results: not yet run.
+Results (2026-12-10, `83f5e2e`): 40 pairs, all answers matched, no failed calls. Seconds per call:
+
+| Tool | Connect AI, median (min to max) | Gateway rule server, median (min to max) |
+|---|---|---|
+| 4.1 `get_accounts_by_health_status` | 4.0 (3.6 to 4.6) | 41.7 (39.6 to 47.5) |
+| 4.2 `get_account_score_breakdown` | 3.4 (3.1 to 5.5) | 42.2 (40.1 to 45.8) |
+| 4.3 `get_portfolio_health_summary` | 3.8 (3.4 to 5.8) | 39.7 (36.3 to 42.6) |
+| 4.4 `check_review_eligibility` | 3.7 (3.4 to 6.3) | 41.1 (38.8 to 44.3) |
+
+Every rule-server call made 19 upstream calls: one CRM query, one warehouse query and 17 pages of
+open ITSM incidents (3,320 open Critical and High incidents at the time of the run, 200 per page).
+Connect AI's tool is one query. The ranges don't overlap on any tool. The first attempt stopped
+before any timed call on a script error (the account id's column name) and was fixed in `83f5e2e`;
+the protocol didn't change.
 
