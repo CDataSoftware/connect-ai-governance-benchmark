@@ -194,6 +194,34 @@ Checks 3 and 4 ran after Connect AI's CRM connection was signed in again; the ot
   Connect AI it is SQL entered in the product; on the gateway it is code in a service someone hosts,
   deploys and keeps running.
 
+## Maintenance inventory
+
+Added on 2026-12-10, after the counting rules and the build: this section is not part of the rules
+committed before the build. Each line is read from the build as it stands (the files and steps
+above), so a rebuild gives the same list. It counts what the rung 4 and 5 build adds and has to be
+kept working; the source connections both sides already depend on are listed separately below.
+
+| What has to be kept working | Connect AI | Commercial gateway |
+|---|---|---|
+| Places to edit to change the eligibility rule (for example the ACV threshold) | 1: the derived view's SQL | 1: the server's code, then an image rebuild and 2 redeploys |
+| Places to edit to change a read tool | 2: the tool is entered in each toolkit | 1: the server's code, then the rebuild and redeploys |
+| Services to keep running (uptime, logs, failed deploys) | 0 | 2 |
+| Runtime and dependencies to patch | 0 | 3: the base image (`python:3.12-slim`), the MCP SDK (pinned below version 2), the HTTP server (`uvicorn`, unpinned) |
+| Credentials the build adds, to rotate | 0 | 2: the callers' token and the server's gateway token, neither with a set expiry |
+| Secrets to keep in step with those credentials | 0 | 2, each with an access grant |
+| Upstream output formats the code parses, which break the server if they change | 0: the product's connectors read the sources | 3: the CRM query tool's JSON, the warehouse SQL tool's result set, the ITSM search's paged results |
+| Work that grows with the data | 0 inside the build: the joins run in the query | 1: ITSM incidents are paged in code (17 pages of 200 at the time of the build), so every call slows as open incidents grow, unless a cache is added |
+
+**Source connections, both sides** (excluded from the counts above, as from the step counts):
+Connect AI's per-user sign-ins to the CRM and the warehouse have to be renewed when their tokens
+expire; the CRM sign-in expired during this work and had to be signed in again. The gateway's
+scoped warehouse token was issued for 60 days and is renewed for 30 at a time
+([`live/gateway_policy_attacks.sql`](live/gateway_policy_attacks.sql)); its CRM access is an app's
+client credentials, with no user sign-in to renew.
+
+**What this doesn't show:** how often any of these comes up, or what each costs in time. Those
+weren't measured.
+
 ## Timing
 
 Protocol, committed before the first timed call
