@@ -386,7 +386,9 @@ the rule lives and what keeping it takes. Each point below comes with its limit.
   configuration steps and 108 lines of SQL entered in the product on Connect AI (18 to 19), against
   11 configuration steps (5 to 17), 149 lines of code in 3 files, 2 hosted services and 2 new
   credentials on the gateway. Connect AI takes more steps, because rung 4's read tools are entered in
-  both toolkits; the gateway takes code and a service to keep running. Each side holds one copy of the
+  both toolkits; the gateway takes code and a service to keep running. Built as a customer would,
+  with only the rule-checking tool: 12 steps on Connect AI against 9, 1 hosted service and about 147
+  lines of code on the gateway. Each side holds one copy of the
   eligibility rule. The server was checked against the answer keys and Connect AI's tools, then
   deployed and registered in the gateway.
 - **One place and one denial for every source.** Connect AI refuses with the same codes on the CRM,
