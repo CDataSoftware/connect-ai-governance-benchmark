@@ -39,7 +39,7 @@ def main():
     cai = connect(CAI, timeout=300); cai.initialize()
     gw = MCPClient(os.environ["GW_RULE_CURATED_URL"], {"Authorization": "Bearer " + os.environ["GW_ADMIN_PAT"]}, timeout=300)
     gw.initialize()
-    crit = sorted(r["AccountId"] for r in rows(cai, "get_accounts_by_health_status", {"priority": "High", "status": "CRITICAL"}))[:N]
+    crit = sorted(r.get("AccountId", r.get("Id")) for r in rows(cai, "get_accounts_by_health_status", {"priority": "High", "status": "CRITICAL"}))[:N]
     plan = [("get_accounts_by_health_status", [{"priority": "High", "status": "CRITICAL"}] * N),
             ("get_portfolio_health_summary", [{}] * N),
             ("get_account_score_breakdown", [{"account_id": a} for a in crit]),
