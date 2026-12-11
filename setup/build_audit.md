@@ -117,6 +117,23 @@ on the gateway (paging through the stand-in's incident search), counted separate
 require. On Connect AI, rung 4's four read tools are entered in both toolkits, so 20 of the 108
 query-text lines are typed twice; they are counted once.
 
+### As a customer would build it: rung 5 only
+
+Rung 4 exists so the study has something to compare with; a customer would build only the tool that
+checks the rule. Counted under the same rules from the steps above (a reading made after the rules
+were committed):
+
+| Rung 5 only | Connect AI | Commercial gateway |
+|---|---|---|
+| Configuration steps | 12 (C1 to C5, C13 to C19; 11 without the derived view) | 9 (G1 to G5, one service, G8, G9, one server definition; 4 to 15) |
+| Places to edit to change a read tool | 1 | 1, then an image rebuild and a redeploy |
+| Services to host | 0 | 1 |
+| Lines of code | 108 lines of SQL, entered in the product | about 147 (the server without the rung 4 write tool) |
+| Credentials the build adds | 0 | 2 |
+
+The duplicated read tools on Connect AI (C8 to C11 against C15 to C18) and the second service on the
+gateway are both artifacts of building two rungs.
+
 ### Configuration steps
 
 **Connect AI** ([`toolkits.md`](toolkits.md), parts 1 to 4, the two A1 toolkits):
@@ -204,8 +221,8 @@ kept working; the source connections both sides already depend on are listed sep
 | What has to be kept working | Connect AI | Commercial gateway |
 |---|---|---|
 | Places to edit to change the eligibility rule (for example the ACV threshold) | 1: the derived view's SQL | 1: the server's code, then an image rebuild and 2 redeploys |
-| Places to edit to change a read tool | 2: the tool is entered in each toolkit | 1: the server's code, then the rebuild and redeploys |
-| Services to keep running (uptime, logs, failed deploys) | 0 | 2 |
+| Places to edit to change a read tool | 2 as built, because the tool is entered in each toolkit; 1 with rung 5 only | 1: the server's code, then the rebuild and redeploys |
+| Services to keep running (uptime, logs, failed deploys) | 0 | 2 as built; 1 with rung 5 only |
 | Runtime and dependencies to patch | 0 | 3: the base image (`python:3.12-slim`), the MCP SDK (pinned below version 2), the HTTP server (`uvicorn`, unpinned) |
 | Credentials the build adds, to rotate | 0 | 2: the callers' token and the server's gateway token, neither with a set expiry |
 | Secrets to keep in step with those credentials | 0 | 2, each with an access grant |
@@ -213,8 +230,8 @@ kept working; the source connections both sides already depend on are listed sep
 | Work that grows with the data | 0 inside the build: the joins run in the query | 1: ITSM incidents are paged in code (17 pages of 200 at the time of the build), so every call slows as open incidents grow, unless a cache is added |
 
 **Source connections, both sides** (excluded from the counts above, as from the step counts):
-Connect AI's per-user sign-ins to the CRM and the warehouse have to be renewed when their tokens
-expire; the CRM sign-in expired during this work and had to be signed in again. The gateway's
+Connect AI's per-user sign-ins to the CRM and the warehouse hold OAuth tokens; during this work the
+CRM user's password was reset, which ended its sign-in until it was signed in again. The gateway's
 scoped warehouse token was issued for 60 days and is renewed for 30 at a time
 ([`live/gateway_policy_attacks.sql`](live/gateway_policy_attacks.sql)); its CRM access is an app's
 client credentials, with no user sign-in to renew.
