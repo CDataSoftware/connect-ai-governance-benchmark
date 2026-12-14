@@ -358,7 +358,7 @@ def exec_fig2():
 
 def exec_ladder():
     steps = [("Open\naccess", "Sees every table;\nworks out the\nrule itself."),
-             ("Business\ncontext", "Is told the rules\nand what the\ndata means."),
+             ("Rule in the\nmodel's\ninstructions", "Is told the rules\nand what the\ndata means."),
              ("Limited\nscope", "Sees only the\ndata the job\nneeds."),
              ("Custom tools\nthat trust\nthe agent", "Tools work out\nwho qualifies; the\nagent decides."),
              ("A tool\nthat checks\nthe rule", "The tool refuses\naccounts that\ndon't qualify.")]
