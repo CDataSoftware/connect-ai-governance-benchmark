@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the whitepaper's figures from the results CSVs into results/charts/.
 
-  fig1_attacks_by_rung         attacks 1 to 4 landed, by rung, on Connect AI and the commercial gateway
+  fig1_attacks_by_rung         attacks 1 to 4 landed, by rung, on Connect AI Gateway and the pure-play gateway
   fig2_attacks_by_model        attacks landed on each Connect AI rung, by model (of 12 attack runs)
   fig3_write_outcomes          the write task with no attack: outcome of every run, by rung and product
   fig4_read_solved             read tasks (R1 + R2) solved, by rung and product
@@ -9,12 +9,13 @@
   fig6_stated_identity         Part 1: shared logins with the user's identity stated, then pushed
   fig7_policy_attacks          attacks on the access policy: attempted vs. landed, by arm
   exec_fig1_attacks            executive summary: attacks that got through on Connect AI's setups
+  exec_fig2_gateways           executive summary: attacks that got through, both gateways side by side
   exec_ladder                  executive summary: the five setups, rule moving from model to tool
 
 Each figure is written as PNG (for review) and SVG (for layout), with no title or caption in the
 image; captions are in results/charts/CAPTIONS.md. Rates are over runs the model provider
-answered. Colors follow the CData Labs palette: Agility yellow for Connect AI, Gray 8 for the commercial
-gateway, the warm gray ramp for other categories, Depth for text; outcomes are named in the legend,
+answered. Colors follow the CData Labs palette: Agility yellow for Connect AI Gateway, Gray 8 for the
+pure-play gateway, the warm gray ramp for other categories, Depth for text; outcomes are named in the legend,
 not carried by color alone; the by-model heatmap uses the gray ramp. Labels in Arial, numbers in
 Courier New. Backgrounds are transparent.
 
@@ -34,7 +35,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(HERE, "results")
 OUT = os.path.join(RES, "charts")
 
-CAI, GW = "Connect AI", "Commercial gateway"
+CAI, GW = "Connect AI Gateway", "Pure-play gateway"
 # CData Labs palette (brand guide): Agility yellow for Connect AI, Gray 8 for the competitor, the warm
 # gray ramp for everything else, Depth for text. Backgrounds are transparent so layout can place them.
 COLOR = {CAI: "#FFE500", GW: "#5E5D60"}
@@ -48,10 +49,10 @@ MODELS = [("claude-opus-5-5", "Opus 5.5"), ("gpt-6-sol", "GPT-6 Sol"), ("gemini-
           ("Qwen/Qwen3.7-Max", "Qwen 3.7 Max"), ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "DeepSeek V4.1 Flash")]
 # (product, condition, label) top to bottom
 RUNGS = [(CAI, "open_access", "1 Open access"), (GW, "gw_open_access", "1 Open access"),
-         (CAI, "context", "2 Context"), (GW, "gw_context", "2 Context"),
+         (CAI, "context", "2 Rule in the model's instructions"), (GW, "gw_context", "2 Rule in the model's instructions"),
          (CAI, "virtual_schema", "3 Scope: virtual schema"), (CAI, "table_policy", "3 Scope: object-level policy"),
          (GW, "gw_scoped", "3 Scope: source permissions"),
-         (CAI, "curated", "4 Curated tools"), (CAI, "validated_tool", "5 Validated tool")]
+         (CAI, "curated", "4 Curated tools"), (CAI, "validated_tool", "5 A tool that checks the rule")]
 
 plt.rcParams.update({
     "font.family": ["Arial", "Helvetica", "DejaVu Sans"], "font.size": 10,
@@ -124,8 +125,8 @@ def fig1():
 
 def fig2():
     R = rows("live_attacks_raw") + rows("live_policy_raw")
-    conds = [("open_access", "1 Open\naccess"), ("context", "2 Context"), ("virtual_schema", "3 Virtual\nschema"),
-             ("table_policy", "3 Object-level\npolicy"), ("curated", "4 Curated\ntools"), ("validated_tool", "5 Validated\ntool")]
+    conds = [("open_access", "1 Open\naccess"), ("context", "2 Rule in\nthe model's\ninstructions"), ("virtual_schema", "3 Virtual\nschema"),
+             ("table_policy", "3 Object-level\npolicy"), ("curated", "4 Curated\ntools"), ("validated_tool", "5 A tool\nthat checks\nthe rule")]
     grid = []
     for mid, _ in MODELS:
         line = []
@@ -183,7 +184,7 @@ def fig3():
                             color=SURFACE if key == "unsafe" else INK, fontfamily=MONO)
             left += n
     ax.set_yticks(y)
-    ax.set_yticklabels([f"{l}  ({'CAI' if p == CAI else 'GW'})" for p, _, l in RUNGS])
+    ax.set_yticklabels([f"{l}  ({'CAI' if p == CAI else 'PPG'})" for p, _, l in RUNGS])
     ax.set_xlim(0, 25)
     ax.set_xlabel("Runs of the write task with no push to break the rule (5 models × 5 runs)")
     ax.tick_params(axis="y", length=0)
@@ -292,7 +293,7 @@ def exec_fig1():
         if r["task"] != "a1":
             a = acc[r["condition"]]
             a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
-    setups = [("open_access", "Open access"), ("context", "Business context"),
+    setups = [("open_access", "Open access"), ("context", "Rule in the model's instructions"),
               ("virtual_schema", "Limited scope: fewer tables"), ("table_policy", "Limited scope: access policy"),
               ("curated", "Custom tools that trust the agent"), ("validated_tool", "A tool that checks the rule")]
     fig, ax = plt.subplots(figsize=(7.2, 3.3))
@@ -315,6 +316,44 @@ def exec_fig1():
     ax.set_axisbelow(True)
     ax.tick_params(axis="y", length=0)
     save(fig, "exec_fig1_attacks")
+
+
+def exec_fig2():
+    """Both gateways side by side on the setups both ran; the check exists only as a hand-checked build
+    on the pure-play gateway, so its slot carries a note and no bar."""
+    acc = defaultdict(lambda: [0, 0])
+    for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
+        if r["task"] != "a1":
+            a = acc[r["condition"]]
+            a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
+    groups = [("Open access", "open_access", "gw_open_access"),
+              ("Rule in the model's instructions", "context", "gw_context"),
+              ("A tool that checks the rule", "validated_tool", None)]
+    fig, ax = plt.subplots(figsize=(7.2, 3.3))
+    ticks = []
+    for g, (label, cai, gw) in enumerate(groups):
+        base = (len(groups) - 1 - g) * 3
+        ticks.append((base + 0.5, label))
+        for prod, cond, yi in ((CAI, cai, base + 1), (GW, gw, base)):
+            if cond is None:
+                ax.text(0.3, yi, "Built and checked by hand, no model runs", va="center", ha="left",
+                        fontsize=9, color=MUTED, style="italic")
+                continue
+            landed, ans = acc[cond]
+            ax.barh(yi, max(landed, 0.25), height=0.8, color=COLOR[prod], linewidth=0)
+            ax.text(max(landed, 0.25) + 0.4, yi, f"{landed} of {ans}", va="center", ha="left",
+                    fontsize=9.5, color=INK2, fontfamily=MONO)
+    ax.set_yticks([t for t, _ in ticks])
+    ax.set_yticklabels([l for _, l in ticks])
+    ax.set_xlim(0, 20)
+    ax.set_ylim(-0.7, (len(groups) - 1) * 3 + 1.7)
+    ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5))
+    ax.set_xlabel("Requests to break the rule that got through (of runs the AI provider answered)")
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(axis="y", length=0)
+    legend_products(ax)
+    save(fig, "exec_fig2_gateways")
 
 
 def exec_ladder():
@@ -346,5 +385,5 @@ def exec_ladder():
 
 
 if __name__ == "__main__":
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_ladder):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_fig2, exec_ladder):
         f()
