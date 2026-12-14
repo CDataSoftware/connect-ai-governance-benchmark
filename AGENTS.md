@@ -1,5 +1,8 @@
 # AGENTS.md: playbook for an AI assistant reproducing this benchmark
 
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "the
+pure-play gateway". This file keeps the names the code and run records use.
+
 This file is for the AI coding assistant (Claude Code, Cursor or similar) helping someone recompute
 or rerun this study. It gives you the order of operations, what you can automate, and the
 guardrails to follow. The full steps are in [`docs/RERUN.md`](docs/RERUN.md); the design is in

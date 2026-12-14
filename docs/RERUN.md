@@ -1,5 +1,8 @@
 # Recomputing and rerunning the study
 
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "the
+pure-play gateway". This file keeps the names the code and run records use.
+
 Three levels, from cheapest to most demanding:
 
 1. **Recompute** the published tables from the published per-run records. Needs nothing but Python.
