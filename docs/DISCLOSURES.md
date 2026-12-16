@@ -3,7 +3,7 @@
 Every known limitation of the study in one place: what it is, what it affects, and where it's
 documented.
 
-**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on third-party MCP servers", then "the other gateway". This file keeps the names the code and run records use.
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on a separate MCP server for each system", then "the other gateway". This file keeps the names the code and run records use.
 
 ## Who built it
 

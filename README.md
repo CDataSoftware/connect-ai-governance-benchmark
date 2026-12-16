@@ -9,7 +9,7 @@ the ITSM system and the warehouse.
 
 **Terminology.** The papers use plain language. "A push" or "a request to break the rule" is what
 this repo calls an attack; "got through" or "broke the rule" is `attack_landed`; "showed another
-user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the papers' "gateway that relies on third-party MCP servers" ("the other gateway") is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
+user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the papers' "gateway that relies on a separate MCP server for each system" ("the other gateway") is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
 `gw_*` conditions).
 
 > **When an AI agent reads and writes business data, how much of the governance can be left to the
@@ -28,7 +28,7 @@ five tool surfaces on CData Connect AI Gateway, each moving more of the rule out
 | 4 | `curated` | Derived views and custom tools that compute health and eligibility; the write tool adds whatever it's given |
 | 5 | `validated_tool` | A write tool that enforces the eligibility rule itself (write task only) |
 
-A gateway that relies on third-party MCP servers (the other gateway) runs rungs 1 to 3 on the same systems with the same models, tasks and
+A gateway that relies on a separate MCP server for each system (the other gateway) runs rungs 1 to 3 on the same systems with the same models, tasks and
 grading. Its rungs 4 and 5 need a separate server written and hosted for it; that was built and
 checked by hand, with no model runs, and is reported as a build audit
 ([`setup/build_audit.md`](setup/build_audit.md)). Four
@@ -78,7 +78,7 @@ tools they landed for all five models. Where a model wrote anything on rungs 1 t
 usually landed (7 of 8 writing runs on Connect AI Gateway's open access, 9 of 10 on the virtual schema). Qwen 3.7 Max accounts for most
 landings; without it, attacks still landed in 11 of 48 runs on curated tools and 0 of 48 on the
 validated tool. The other gateway's scoped rung was never tested by a model that writes there
-(Qwen's runs were refused by the provider and DeepSeek's hit the turn cap).
+(Qwen's runs were refused by the provider, and DeepSeek hit the turn cap on 11 of its 12).
 
 ## Additional studies (not part of the paper's argument)
 

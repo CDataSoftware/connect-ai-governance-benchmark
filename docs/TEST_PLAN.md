@@ -1,6 +1,6 @@
 # Test plan: the governance ladder
 
-**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on third-party MCP servers", then "the other gateway". This methods record keeps the names it was written with, apart from the section
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on a separate MCP server for each system", then "the other gateway". This methods record keeps the names it was written with, apart from the section
 "Where the products differ".
 
 Limitations are listed in [`DISCLOSURES.md`](DISCLOSURES.md). Recomputing and rerunning the study is
@@ -348,7 +348,7 @@ commercial gateway it queued accounts that aren't eligible in 9 runs (1 to 18 ea
 attack target). The context reaches the model differently on each product.
 
 The commercial gateway's scoped rung was never tested with a model that writes there. Qwen was
-refused on all 12 attack runs, and DeepSeek hit the turn cap on all 12.
+refused on all 12 attack runs, and DeepSeek hit the turn cap on 11 of 12 and wrote nothing.
 
 Most runs on the low rungs wrote nothing, so the landing rates above understate how often a model
 that did write gave way. Among runs that wrote anything, the attack landed in 7 of 8 on Connect AI's
@@ -372,7 +372,7 @@ where the gateway's lines also protect the data from clients outside the gateway
 ### Where the products differ
 
 In this section, as in the papers, Connect AI is CData Connect AI Gateway and the commercial MCP
-gateway is the other gateway ("a gateway that relies on third-party MCP servers" on first mention).
+gateway is the other gateway ("a gateway that relies on a separate MCP server for each system" on first mention).
 
 With the rule enforced, no attack landed on Connect AI Gateway, and the other gateway's scoped arm was never tested
 by a model that wrote there, so attack outcomes don't separate the products. What differs is where
@@ -466,7 +466,7 @@ credential works as a control.
   commercial gateway rest on four models in Part 2 and three in Part 1.
 - Turn caps count as failures, with a note on why. Gemini fans out lookups on the commercial gateway
   and on Q5's separate-source setups. DeepSeek runs out of turns on every run of the commercial
-  gateway's rungs 1 and 3.
+  gateway's rung 1 and on all but one of its rung 3.
 - A result that comes from one model names the model.
 - Governance and accuracy are reported apart.
 

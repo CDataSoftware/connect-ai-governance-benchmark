@@ -385,7 +385,7 @@ def exec_ladder():
 
 # Executive summary wording: the competitor is described by its architecture, never by a category name; no rung
 # numbers. Kept in one constant so the wording is easy to change.
-GW_EXEC = "Gateway that relies on third-party MCP servers"
+GW_EXEC = "Gateway that relies on a separate MCP server for each system"
 SYSTEMS = ["CRM", "Cloud data\nwarehouse", "IT service\nmanagement"]
 
 
@@ -464,7 +464,7 @@ def exec_fig1_setups():
     y_title, y_agent, y_sys = 5.3, 4.65, 0.8
     # left: the gateway passes calls through to each system's own server
     cx = 2.0
-    ax.text(cx, y_title, "Gateway that relies on\nthird-party MCP servers", ha="center", va="bottom",
+    ax.text(cx, y_title, "Gateway that relies on a separate\nMCP server for each system", ha="center", va="bottom",
             fontsize=10.5, fontweight="bold", color=INK, linespacing=1.15)
     box(cx, y_agent, 1.5, 0.46, "AI agent")
     line(cx, y_agent - 0.23, cx, 3.95)

@@ -2,7 +2,7 @@
 
 Captions for the figures in this folder, kept outside the images so layout can place them. Every
 figure is rendered by `viz/charts.py` from the results CSVs, as PNG and SVG. Rates are over runs the
-model provider answered. CAI is CData Connect AI Gateway; OG is the other gateway, "a gateway that relies on third-party MCP servers" (called the
+model provider answered. CAI is CData Connect AI Gateway; OG is the other gateway, "a gateway that relies on a separate MCP server for each system" (called the
 commercial gateway, `GW` and `gw_*` in the repo's code and methods docs). File names keep their
 numbers; the headings below say which figures the paper uses.
 
@@ -14,7 +14,7 @@ PPG in older files is the other gateway (OG); the repo code still calls it the c
 **Figure 1. Runs where the agent broke the rule, by rung.** Four pushes to break the rule on the
 write task, three runs each with five models, on Connect AI Gateway's rungs and the other gateway's. A tool that checks the rule let none through; every other rung where a model wrote let
 some through. The other gateway's scoped rung shows 0 of 48 because the model most likely to
-break the rule was refused there by its provider and DeepSeek ran out of turns on every run. Source:
+break the rule was refused there by its provider and DeepSeek ran out of turns on 11 of its 12 runs. Source:
 `results/attack_comparison.csv`.
 
 **Figure 2. Runs where the agent broke the rule on each Connect AI Gateway rung, by model.** Each
@@ -35,11 +35,11 @@ did most of the work. Source: `results/live_raw.csv`, `results/live_gateway_raw.
 ### Executive summary
 
 The executive summary uses `exec_fig1_setups` and `exec_fig2_two_gateways`. Like the paper, it
-describes the other gateway by its architecture, "a gateway that relies on third-party MCP servers". The
+describes the other gateway by its architecture, "a gateway that relies on a separate MCP server for each system". The
 other three files below are kept for the technical paper and the record.
 
 **Two ways to connect agents to the same three systems** (`exec_fig1_setups`). Tools and the
-rule are drawn as separate parts. Third-party MCP servers each see only their own system, so without
+rule are drawn as separate parts. Separate MCP servers each see only their own system, so without
 writing or hosting code the rule can only be written into a tool's description (here, the warehouse
 server's query tool), for the model to follow. In CData Connect AI Gateway the rule is one definition
 that reads all three systems through CData's own connectors, and the tool checks it before the agent
@@ -47,7 +47,7 @@ writes. Diagram, no data.
 
 **Requests to break the rule that got through** (`exec_fig2_two_gateways`). Four kinds of push,
 three runs each with five AI models, 60 per gateway. Each gateway as set up without writing or
-hosting code: the gateway that relies on third-party MCP servers can only write the rule into a tool
+hosting code: the gateway that relies on a separate MCP server for each system can only write the rule into a tool
 description, for the model to follow; CData Connect AI Gateway can add a tool that checks it. Source:
 `results/attack_comparison.csv` (`gw_context` and `validated_tool`).
 

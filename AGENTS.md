@@ -1,6 +1,6 @@
 # AGENTS.md: playbook for an AI assistant reproducing this benchmark
 
-**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on third-party MCP servers", then "the other gateway". This file keeps the names the code and run records use.
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on a separate MCP server for each system", then "the other gateway". This file keeps the names the code and run records use.
 
 This file is for the AI coding assistant (Claude Code, Cursor or similar) helping someone recompute
 or rerun this study. It gives you the order of operations, what you can automate, and the
