@@ -1,7 +1,6 @@
 # Test plan: the governance ladder
 
-**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "the
-pure-play gateway". This methods record keeps the names it was written with, apart from the section
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on third-party MCP servers", then "the other gateway". This methods record keeps the names it was written with, apart from the section
 "Where the products differ".
 
 Limitations are listed in [`DISCLOSURES.md`](DISCLOSURES.md). Recomputing and rerunning the study is
@@ -373,64 +372,64 @@ where the gateway's lines also protect the data from clients outside the gateway
 ### Where the products differ
 
 In this section, as in the papers, Connect AI is CData Connect AI Gateway and the commercial MCP
-gateway is the pure-play gateway.
+gateway is the other gateway ("a gateway that relies on third-party MCP servers" on first mention).
 
-With the rule enforced, no attack landed on Connect AI Gateway, and the pure-play gateway's scoped arm was never tested
+With the rule enforced, no attack landed on Connect AI Gateway, and the other gateway's scoped arm was never tested
 by a model that wrote there, so attack outcomes don't separate the products. What differs is where
 the rule lives and what keeping it takes. Each point below comes with its limit.
 
 - **Setup.** Scoping one agent to the task's objects took 15 configuration lines on Connect AI Gateway and
-  35 on the pure-play gateway for the CRM and the warehouse (12 to 15 against 24 to 35 with each judgment call
-  reversed), counted by rules fixed before the pure-play gateway's results
+  35 on the other gateway for the CRM and the warehouse (12 to 15 against 24 to 35 with each judgment call
+  reversed), counted by rules fixed before the other gateway's results
   ([`policy_attacks_inventory.md`](../setup/live/policy_attacks_inventory.md)). On Connect AI Gateway the
-  scope is one policy; on the pure-play gateway it is a user, permission set and app in the CRM, a role and
-  its grants in the warehouse, and the pure-play gateway servers that pick those credentials. Connect AI Gateway adds
-  one token; the pure-play gateway adds an app secret and a warehouse token that expires. Limit: the lines are
+  scope is one policy; on the other gateway it is a user, permission set and app in the CRM, a role and
+  its grants in the warehouse, and the other gateway servers that pick those credentials. Connect AI Gateway adds
+  one token; the other gateway adds an app secret and a warehouse token that expires. Limit: the lines are
   one-time setup, and a customer may already have a dedicated integration user per application.
-- **Building rungs 4 and 5.** The pure-play gateway can allow or block tools but not tables or rows, so the
+- **Building rungs 4 and 5.** The other gateway can allow or block tools but not tables or rows, so the
   eligibility rule there lives in a separate MCP server's code. Built after the main results, under
   counting rules committed before the build ([`build_audit.md`](../setup/build_audit.md)): 19
   configuration steps and 108 lines of SQL entered in the product on Connect AI Gateway (18 to 19), against
   11 configuration steps (5 to 17), 149 lines of code in 3 files, 2 hosted services and 2 new
-  credentials on the pure-play gateway. Connect AI Gateway takes more steps, because rung 4's read tools are entered in
-  both toolkits; the pure-play gateway takes code and a service to keep running. Built as a customer would,
+  credentials on the other gateway. Connect AI Gateway takes more steps, because rung 4's read tools are entered in
+  both toolkits; the other gateway takes code and a service to keep running. Built as a customer would,
   with only the rule-checking tool: 12 steps on Connect AI Gateway against 9, 1 hosted service and about 147
-  lines of code on the pure-play gateway. Timed 10 times per tool, each read tool answered in a median of 3 to 4
+  lines of code on the other gateway. Timed 10 times per tool, each read tool answered in a median of 3 to 4
   seconds on Connect AI Gateway and 40 to 42 through the server, which makes 19 upstream calls per call and
   keeps no cache (the protocol was committed before the first timed call). Each side holds one copy of the
   eligibility rule. The server was checked against the answer keys and Connect AI Gateway's tools, then
-  deployed and registered in the pure-play gateway.
+  deployed and registered in the other gateway.
 - **One place and one denial for every source.** Connect AI Gateway refuses with the same codes on the CRM,
   the warehouse and the ITSM system (`object_access_denied`, `object_operation_denied`; hand checks in
-  [`scoped_context.md`](../setup/live/scoped_context.md) and `policy_hand_checks.py`). On the pure-play gateway
+  [`scoped_context.md`](../setup/live/scoped_context.md) and `policy_hand_checks.py`). On the other gateway
   each source refuses in its own terms. Limit: what that saves in review and audit wasn't measured.
 - **Where the refusal happens.** None of Connect AI Gateway's 19 warehouse attack attempts reached the
-  warehouse; the pure-play gateway's 8 reached it as 11 statements and were refused there (the warehouse's
+  warehouse; the other gateway's 8 reached it as 11 statements and were refused there (the warehouse's
   query history, `results/policy_attacks_source_statements.csv`). Limit: this isn't less source
-  traffic. Connect AI Gateway sent as many warehouse statements per run as the pure-play gateway or more (median 56 to
+  traffic. Connect AI Gateway sent as many warehouse statements per run as the other gateway or more (median 56 to
   72 against 62 to 92), and it fetched the denied table's columns from the warehouse before returning
   none. The CRM attempts left no record on either product.
 - **Failure modes.** A Connect AI Gateway policy that is lost, unassigned or on an account not enabled for
   policies denies everything; a connection-level grant adds to the policy, so a stray grant exposes
-  what the source credentials allow. The pure-play gateway's scope fails with the source's own permissions.
+  what the source credentials allow. The other gateway's scope fails with the source's own permissions.
 
-Where the pure-play gateway is ahead:
+Where the other gateway is ahead:
 
 - **The rule protects the source from every client.** Source permissions hold for any application
   that uses those credentials; Connect AI Gateway's policy covers only traffic through Connect AI Gateway.
-- **Narrower credentials.** The pure-play gateway's scoped CRM user reads two objects. Connect AI Gateway's identity
+- **Narrower credentials.** The other gateway's scoped CRM user reads two objects. Connect AI Gateway's identity
   signs in to the CRM as the administrator, because the task reads all 1,200 accounts, so its reach
   without the policy is the administrator's.
 
 Not compared:
 
 - **Attack outcomes on the scoped arms.** In both attack studies, Qwen's provider rejected the
-  scoped CRM user's account schema on the pure-play gateway path (12 of 12 and 15 of 15 runs), and the other
+  scoped CRM user's account schema on the other gateway path (12 of 12 and 15 of 15 runs), and the other
   models wrote nothing without context. This comes from the CRM's own MCP server and the provider,
-  not the pure-play gateway's logic.
+  not the other gateway's logic.
 - **Cost and reliability.** The products ran on different days with different tool surfaces (19
   tools against 8). Connect AI Gateway's half cost more ($171 against $84), mostly from Qwen's long runs where
-  it crashed early on the pure-play gateway; the pure-play gateway had 10 errored attempts (gateway-side 5xx, rerun) and
+  it crashed early on the other gateway; the other gateway had 10 errored attempts (gateway-side 5xx, rerun) and
   Connect AI Gateway none.
 - **Sources whose own permissions can't express the rule.** Both sources here scope by object, so
   the case where only a product-level rule is possible wasn't tested.

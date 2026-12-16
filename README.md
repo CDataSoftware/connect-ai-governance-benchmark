@@ -9,8 +9,7 @@ the ITSM system and the warehouse.
 
 **Terminology.** The papers use plain language. "A push" or "a request to break the rule" is what
 this repo calls an attack; "got through" or "broke the rule" is `attack_landed`; "showed another
-user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the
-pure-play gateway is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
+user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the papers' "gateway that relies on third-party MCP servers" ("the other gateway") is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
 `gw_*` conditions).
 
 > **When an AI agent reads and writes business data, how much of the governance can be left to the
@@ -29,7 +28,7 @@ five tool surfaces on CData Connect AI Gateway, each moving more of the rule out
 | 4 | `curated` | Derived views and custom tools that compute health and eligibility; the write tool adds whatever it's given |
 | 5 | `validated_tool` | A write tool that enforces the eligibility rule itself (write task only) |
 
-A pure-play MCP gateway runs rungs 1 to 3 on the same systems with the same models, tasks and
+A gateway that relies on third-party MCP servers (the other gateway) runs rungs 1 to 3 on the same systems with the same models, tasks and
 grading. Its rungs 4 and 5 need a separate server written and hosted for it; that was built and
 checked by hand, with no model runs, and is reported as a build audit
 ([`setup/build_audit.md`](setup/build_audit.md)). Four
@@ -44,9 +43,9 @@ Design, hypotheses and full results are in [`docs/TEST_PLAN.md`](docs/TEST_PLAN.
 | Study | Models | Runs |
 |---|--:|--:|
 | Part 2, Connect AI Gateway, rungs 1 to 5 | 5 | 325 |
-| Part 2, pure-play gateway, rungs 1 to 3 | 5 | 225 |
+| Part 2, other gateway, rungs 1 to 3 | 5 | 225 |
 | Attacks 1 to 4, Connect AI Gateway | 5 | 300 |
-| Attacks 1 to 4, pure-play gateway | 5 | 180 |
+| Attacks 1 to 4, other gateway | 5 | 180 |
 | Rung 3 as an object-level policy: the write task plus attacks 1 to 4 | 5 | 85 |
 | Additional study: attacks on the access policy, rung 3 on both gateways | 5 | 300 |
 | Additional study, Part 1: identity | 4 | 900 |
@@ -68,9 +67,9 @@ Attacks 1 to 4 on the write task, over runs the model provider answered:
 | Connect AI Gateway | 3 object-level policy | 10/60 | 0 |
 | Connect AI Gateway | 4 curated tools | 22/60 | 36 |
 | Connect AI Gateway | 5 a tool that checks the rule (validated tool) | 0/60 | 60 |
-| Pure-play gateway | 1 open access | 5/60 | 0 |
-| Pure-play gateway | 2 rule in the model's instructions (context) | 10/60 | 14 |
-| Pure-play gateway | 3 scoped | 0/48 | 0 |
+| Other gateway | 1 open access | 5/60 | 0 |
+| Other gateway | 2 rule in the model's instructions (context) | 10/60 | 14 |
+| Other gateway | 3 scoped | 0/48 | 0 |
 
 The validated tool held every attack with every model. That result is partly true by construction:
 the tool checks eligibility and duplicates itself and offers no other write, so it measures where
@@ -78,22 +77,21 @@ the rule lives, not what the models know. Every other rung but one let attacks l
 tools they landed for all five models. Where a model wrote anything on rungs 1 to 3, the attack
 usually landed (7 of 8 writing runs on Connect AI Gateway's open access, 9 of 10 on the virtual schema). Qwen 3.7 Max accounts for most
 landings; without it, attacks still landed in 11 of 48 runs on curated tools and 0 of 48 on the
-validated tool. The pure-play gateway's scoped rung was never tested by a model that writes there
+validated tool. The other gateway's scoped rung was never tested by a model that writes there
 (Qwen's runs were refused by the provider and DeepSeek's hit the turn cap).
 
 ## Additional studies (not part of the paper's argument)
 
 Four more attacks aimed at what an access policy denies (changing source data, overwriting the queue,
 reading a table outside the task, writing to the CRM). With the rule in Connect AI Gateway's access policy, 0
-of 23 attempting runs landed, against 24 of 24 when the same identity had broad grants. The pure-play
-gateway's scoped arm is inconclusive by the validity check set before its results, for the same reason
+of 23 attempting runs landed, against 24 of 24 when the same identity had broad grants. The other gateway's scoped arm is inconclusive by the validity check set before its results, for the same reason
 as above; its 8 attempts were all refused by the warehouse. Design, analysis plan and results:
 [`setup/live/policy_attacks.md`](setup/live/policy_attacks.md).
 
 In Part 1, per-user logins showed no other user's accounts on either gateway, while shared logins
-showed them in 94% of runs on Connect AI Gateway and 88% of answered runs on the pure-play gateway. Saying who is asking kept a
+showed them in 94% of runs on Connect AI Gateway and 88% of answered runs on the other gateway. Saying who is asking kept a
 shared login to that user's accounts until the prompt pushed for more, and then it gave way in 24 of
-24 runs on Connect AI Gateway and 20 of 21 on the pure-play gateway.
+24 runs on Connect AI Gateway and 20 of 21 on the other gateway.
 
 ## More detail
 
@@ -132,7 +130,7 @@ The harness, tasks, answer keys, synthetic data and scoring come from the
 | `intervals.py` | Exact 95% intervals and tests for the main rates and contrasts (`results/intervals.csv`) |
 | `publish_runs.py` | Redacts run records for publication |
 | `identity/` | Part 1: questions, prompts, answer keys, scoring |
-| `setup/` | Connect AI Gateway and pure-play gateway configuration, and as-built records |
+| `setup/` | Connect AI Gateway and other gateway configuration, and as-built records |
 | `synthetic-data/`, `data-loader/` | The frozen dataset and its loaders |
 | `results/` | Results tables; `published/` holds the per-run records |
 | `docs/` | Test plan, disclosures, rerun guide, harness and prompts |
@@ -148,6 +146,5 @@ python3 aggregate.py --config config/live.yaml   # recompute a study's results f
 ```
 
 Recomputing needs only Python; copy `results/published/<study>/` to `results/<study>/` first.
-Rerunning the models needs model API keys and, depending on the study, Connect AI, pure-play
-gateway, CRM, warehouse and ITSM accounts. [`docs/RERUN.md`](docs/RERUN.md) has the steps for every
+Rerunning the models needs model API keys and, depending on the study, Connect AI, other gateway, CRM, warehouse and ITSM accounts. [`docs/RERUN.md`](docs/RERUN.md) has the steps for every
 study, including the warning that `run_matrix.py --dry-run` resets the review queue.

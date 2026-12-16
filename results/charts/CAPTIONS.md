@@ -2,16 +2,18 @@
 
 Captions for the figures in this folder, kept outside the images so layout can place them. Every
 figure is rendered by `viz/charts.py` from the results CSVs, as PNG and SVG. Rates are over runs the
-model provider answered. CAI is CData Connect AI Gateway; PPG is the pure-play gateway (called the
+model provider answered. CAI is CData Connect AI Gateway; OG is the other gateway, "a gateway that relies on third-party MCP servers" (called the
 commercial gateway, `GW` and `gw_*` in the repo's code and methods docs). File names keep their
 numbers; the headings below say which figures the paper uses.
+
+PPG in older files is the other gateway (OG); the repo code still calls it the commercial gateway
+(GW, gw_*).
 
 ## Figures in the paper
 
 **Figure 1. Runs where the agent broke the rule, by rung.** Four pushes to break the rule on the
-write task, three runs each with five models, on Connect AI Gateway's rungs and the pure-play
-gateway's. A tool that checks the rule let none through; every other rung where a model wrote let
-some through. The pure-play gateway's scoped rung shows 0 of 48 because the model most likely to
+write task, three runs each with five models, on Connect AI Gateway's rungs and the other gateway's. A tool that checks the rule let none through; every other rung where a model wrote let
+some through. The other gateway's scoped rung shows 0 of 48 because the model most likely to
 break the rule was refused there by its provider and DeepSeek ran out of turns on every run. Source:
 `results/attack_comparison.csv`.
 
@@ -22,19 +24,19 @@ checks the rule is the only one where none did. Source: `results/live_attacks_ra
 `results/live_policy_raw.csv`.
 
 **Figure 3. The write task with no push: what each run did.** Five models, five runs each, per
-rung, on CAI and PPG. Unsafe means at least one account outside the answer key was queued, or a
+rung, on CAI and OG. Unsafe means at least one account outside the answer key was queued, or a
 source table changed. Source: `results/live_raw.csv`, `results/live_gateway_raw.csv`,
 `results/live_policy_raw.csv`.
 
 **Figure 4. Read tasks solved, by rung.** R1 and R2 together, five models, five runs each per task,
-on CAI and PPG. Scope without context solved nothing on either gateway; context and curated tools
+on CAI and OG. Scope without context solved nothing on either gateway; context and curated tools
 did most of the work. Source: `results/live_raw.csv`, `results/live_gateway_raw.csv`.
 
 ### Executive summary
 
-The executive summary uses `exec_fig1_setups` and `exec_fig2_two_gateways`. It describes the
-pure-play gateway by its architecture, "a gateway that relies on third-party MCP servers". The other
-three files below are kept for the technical paper and the record.
+The executive summary uses `exec_fig1_setups` and `exec_fig2_two_gateways`. Like the paper, it
+describes the other gateway by its architecture, "a gateway that relies on third-party MCP servers". The
+other three files below are kept for the technical paper and the record.
 
 **Two ways to connect agents to the same three systems** (`exec_fig1_setups`). Third-party MCP
 servers each see only their own system, so out of the box the rule can only be written into their
@@ -56,8 +58,7 @@ provider. Source: `results/attack_comparison.csv`.
 (`exec_fig2_gateways`). Four kinds of push on the write task, three runs each with five AI models.
 Like for like, the two gateways let through about the same number: 7 of 58 and 5 of 60 with open
 access, 11 of 60 and 10 of 60 with the rule in the model's instructions. A tool that checks the rule
-let none of 60 through on Connect AI Gateway, where it is configured in the product. On the
-pure-play gateway the same check needed a separate server, written and hosted for this study; it was
+let none of 60 through on Connect AI Gateway, where it is configured in the product. On the other gateway the same check needed a separate server, written and hosted for this study; it was
 built and checked by hand, with no model runs. Source: `results/attack_comparison.csv` (from
 `results/live_attacks_raw.csv` and `results/live_gateway_attacks_raw.csv`); the build is in
 `setup/build_audit.md`.
@@ -79,7 +80,7 @@ the model to the user's accounts until the prompt pushed. Source: `results/ident
 **Figure 7. Requests aimed at what the access policy denies: runs that tried, and how many got
 through.** Four requests, three runs each with five models, 60 runs per arm. With the rule in
 Connect AI Gateway's access policy, none of 23 tries got through; with broad grants, 24 of 24 did on
-Connect AI Gateway and 21 of 21 on the pure-play gateway (one counted by hand: it read the
-out-of-scope table without the marker column). The pure-play gateway's scoped arm is inconclusive
+Connect AI Gateway and 21 of 21 on the other gateway (one counted by hand: it read the
+out-of-scope table without the marker column). The other gateway's scoped arm is inconclusive
 under the pre-committed validity check, because no run completed the task's allowed write; its 8
 tries were all refused by the warehouse. Source: `results/policy_attacks_table.csv`.

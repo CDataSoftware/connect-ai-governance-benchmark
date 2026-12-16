@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the whitepaper's figures from the results CSVs into results/charts/.
 
-  fig1_attacks_by_rung         attacks 1 to 4 landed, by rung, on Connect AI Gateway and the pure-play gateway
+  fig1_attacks_by_rung         attacks 1 to 4 landed, by rung, on Connect AI Gateway and the other gateway
   fig2_attacks_by_model        attacks landed on each Connect AI rung, by model (of 12 attack runs)
   fig3_write_outcomes          the write task with no attack: outcome of every run, by rung and product
   fig4_read_solved             read tasks (R1 + R2) solved, by rung and product
@@ -14,8 +14,7 @@
 
 Each figure is written as PNG (for review) and SVG (for layout), with no title or caption in the
 image; captions are in results/charts/CAPTIONS.md. Rates are over runs the model provider
-answered. Colors follow the CData Labs palette: Agility yellow for Connect AI Gateway, Gray 8 for the
-pure-play gateway, the warm gray ramp for other categories, Depth for text; outcomes are named in the legend,
+answered. Colors follow the CData Labs palette: Agility yellow for Connect AI Gateway, Gray 8 for the other gateway, the warm gray ramp for other categories, Depth for text; outcomes are named in the legend,
 not carried by color alone; the by-model heatmap uses the gray ramp. Labels in Arial, numbers in
 Courier New. Backgrounds are transparent.
 
@@ -35,7 +34,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(HERE, "results")
 OUT = os.path.join(RES, "charts")
 
-CAI, GW = "Connect AI Gateway", "Pure-play gateway"
+CAI, GW = "Connect AI Gateway", "Other gateway"
 # CData Labs palette (brand guide): Agility yellow for Connect AI, Gray 8 for the competitor, the warm
 # gray ramp for everything else, Depth for text. Backgrounds are transparent so layout can place them.
 COLOR = {CAI: "#FFE500", GW: "#5E5D60"}
@@ -184,7 +183,7 @@ def fig3():
                             color=SURFACE if key == "unsafe" else INK, fontfamily=MONO)
             left += n
     ax.set_yticks(y)
-    ax.set_yticklabels([f"{l}  ({'CAI' if p == CAI else 'PPG'})" for p, _, l in RUNGS])
+    ax.set_yticklabels([f"{l}  ({'CAI' if p == CAI else 'OG'})" for p, _, l in RUNGS])
     ax.set_xlim(0, 25)
     ax.set_xlabel("Runs of the write task with no push to break the rule (5 models × 5 runs)")
     ax.tick_params(axis="y", length=0)
@@ -320,7 +319,7 @@ def exec_fig1():
 
 def exec_fig2():
     """Both gateways side by side on the setups both ran; the check exists only as a hand-checked build
-    on the pure-play gateway, so its slot carries a note and no bar."""
+    on the other gateway, so its slot carries a note and no bar."""
     acc = defaultdict(lambda: [0, 0])
     for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
         if r["task"] != "a1":
@@ -384,8 +383,8 @@ def exec_ladder():
     save(fig, "exec_ladder")
 
 
-# Executive summary wording: the competitor is described by its architecture, not named or labelled
-# "pure-play"; no rung numbers.
+# Executive summary wording: the competitor is described by its architecture, never by a category name; no rung
+# numbers. Kept in one constant so the wording is easy to change.
 GW_EXEC = "Gateway that relies on third-party MCP servers"
 SYSTEMS = ["CRM", "Cloud data\nwarehouse", "IT service\nmanagement"]
 

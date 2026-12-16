@@ -1,7 +1,6 @@
 # Harness and prompts
 
-**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "the
-pure-play gateway". This file keeps the names the code and run records use.
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on third-party MCP servers", then "the other gateway". This file keeps the names the code and run records use.
 
 What every model received and how the harness ran it. The design is in
 [`TEST_PLAN.md`](TEST_PLAN.md); the fields the harness records are in
