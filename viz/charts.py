@@ -399,10 +399,10 @@ def attack_totals():
 
 
 def exec_fig2_two_gateways():
-    """Each gateway as set up without writing or hosting code: the rule in the tools' descriptions on
+    """Each gateway as set up without writing or hosting code: the rule in a tool description on
     the other gateway, a tool that checks the rule on Connect AI Gateway."""
     acc = attack_totals()
-    bars = [(GW_EXEC, "Rule in the tools' descriptions, for the model to follow", "gw_context", COLOR[GW]),
+    bars = [(GW_EXEC, "Rule in a tool description, for the model to follow", "gw_context", COLOR[GW]),
             ("CData Connect AI Gateway", "A tool that checks the rule", "validated_tool", COLOR[CAI])]
     fig, ax = plt.subplots(figsize=(7.2, 2.4))
     y = [1, 0]
@@ -427,69 +427,89 @@ def exec_fig2_two_gateways():
 
 
 def exec_fig1_setups():
-    """The two architectures side by side: per-system MCP servers with the rule in the tools' descriptions
-    for the model to follow, against built-in connectors reading all three systems with a tool that
-    checks the rule."""
-    fig, ax = plt.subplots(figsize=(7.2, 4.1))
+    """The two architectures side by side, tools and rule drawn as separate parts. Left: each system's own
+    MCP server has its own tools, and the rule is text in one tool's description (the warehouse query
+    tool's), for the model to apply. Right: one tool, and one rule defined across all three systems (a
+    derived view) that the tool checks before it writes."""
+    fig, ax = plt.subplots(figsize=(7.2, 4.4))
     LW = 1.3
 
-    def box(cx, cy, w, h, text, face="none", edge=INK, size=9, weight="normal", dashed=False):
+    def box(cx, cy, w, h, text="", face="none", edge=INK, size=9, weight="normal", dashed=False, lw=LW):
         ax.add_patch(matplotlib.patches.FancyBboxPatch(
             (cx - w / 2, cy - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.08",
-            facecolor=face, edgecolor=edge, linewidth=LW, linestyle=(0, (3, 2)) if dashed else "-"))
-        ax.text(cx, cy, text, ha="center", va="center", fontsize=size, fontweight=weight, color=INK,
-                linespacing=1.15)
+            facecolor=face, edgecolor=edge, linewidth=lw, linestyle=(0, (3, 2)) if dashed else "-"))
+        if text:
+            ax.text(cx, cy, text, ha="center", va="center", fontsize=size, fontweight=weight, color=INK,
+                    linespacing=1.15)
 
-    def line(x0, y0, x1, y1):
-        ax.plot([x0, x1], [y0, y1], color=INK, linewidth=LW, solid_capstyle="butt")
+    def line(x0, y0, x1, y1, color=INK):
+        ax.plot([x0, x1], [y0, y1], color=color, linewidth=LW, solid_capstyle="butt")
+
+    def arrow(x, y0, y1):
+        ax.annotate("", xy=(x, y1), xytext=(x, y0),
+                    arrowprops=dict(arrowstyle="-|>", color=INK, lw=LW, mutation_scale=9))
 
     def system(cx, cy, label):
-        ax.add_patch(plt.Circle((cx, cy), 0.27, facecolor="none", edgecolor=INK, linewidth=LW))
-        ax.text(cx, cy - 0.36, label, ha="center", va="top", fontsize=8.5, color=INK2, linespacing=1.1)
+        ax.add_patch(plt.Circle((cx, cy), 0.25, facecolor="none", edgecolor=INK, linewidth=LW))
+        ax.text(cx, cy - 0.34, label, ha="center", va="top", fontsize=8.5, color=INK2, linespacing=1.1)
 
-    panels = [(0.0, "Gateway that relies on\nthird-party MCP servers", False), (5.6, "CData Connect AI Gateway", True)]
+    def tool(cx, cy, w, text="Tools"):
+        box(cx, cy, w, 0.36, text, face="white", size=8, weight="bold")
+
+    def rule(cx, cy, w, h, text, dashed):
+        box(cx, cy, w, h, text, face=SURFACE, edge=INK2 if dashed else INK, size=7.5, dashed=dashed,
+            weight="normal" if dashed else "bold")
+
     xs = [-1.45, 0.0, 1.45]
-    y_title, y_agent, y_gw, y_mid, y_sys = 4.95, 4.25, 3.15, 2.0, 0.95
-    for ox, title, ours in panels:
-        cx = ox + 2.0
-        ax.text(cx, y_title, title, ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=INK,
-                linespacing=1.15)
-        # agent; on the left the rule rides along as instructions the model reads
-        box(cx, y_agent, 1.5, 0.5, "AI agent")
-        line(cx, y_agent - 0.25, cx, y_gw + 0.33)
-        if ours:
-            box(cx, y_gw, 3.6, 0.66, "", face=COLOR[CAI], edge=INK)
-            ax.text(cx - 1.7, y_gw, "Connect AI\nGateway", ha="left", va="center", fontsize=9,
-                    fontweight="bold", color=INK, linespacing=1.15)
-            box(cx + 0.85, y_gw, 1.7, 0.5, "Tool that checks\nthe rule", face="white", size=7.5, weight="bold")
-            # built-in connectors: one layer that reaches all three systems
-            line(cx, y_gw - 0.33, cx, y_mid + 0.22)
-            box(cx, y_mid, 3.6, 0.44, "CData's built-in connectors", face=SURFACE, size=8.5)
-            for dx in xs:
-                line(cx + dx, y_mid - 0.22, cx + dx, y_sys + 0.27)
-            ax.text(cx, y_mid - 0.42, "one request reads all three", ha="center", va="center",
-                    fontsize=8, color=INK2, style="italic",
-                    bbox=dict(facecolor="white", edgecolor="none", pad=2.5))
-        else:
-            # this gateway serves no server instructions, so the rule is written into each system's
-            # tool description: the model reads it, nothing enforces it
-            box(cx, y_gw, 3.6, 0.66, "", face="#D9D6D2", edge=INK)
-            ax.text(cx - 1.7, y_gw, "Gateway", ha="left", va="center", fontsize=9, fontweight="bold", color=INK)
-            box(cx + 0.75, y_gw, 1.9, 0.5, "Rule in the tools'\ndescriptions",
-                face="white", edge=INK2, size=7.5, dashed=True)
-            for dx in xs:
-                line(cx + dx, y_gw - 0.33, cx + dx, y_mid + 0.22)
-                box(cx + dx, y_mid, 1.3, 0.48, "System's own\nMCP server", size=7)
-                line(cx + dx, y_mid - 0.22, cx + dx, y_sys + 0.27)
-        for dx, label in zip(xs, SYSTEMS):
-            system(cx + dx, y_sys, label)
-        ax.text(cx, -0.05, "Rule checked: " + ("in a tool, below the model layer" if ours
-                                                else "by the model"),
-                ha="center", va="top", fontsize=9, fontweight="bold" if ours else "normal", color=INK)
-    line(4.85, -0.1, 4.85, 5.6)  # divider
-    ax.lines[-1].set_color(GRID)
-    ax.set_xlim(-0.25, 9.95)
-    ax.set_ylim(-0.4, 5.75)
+    y_title, y_agent, y_sys = 5.3, 4.65, 0.8
+    # left: the gateway passes calls through to each system's own server
+    cx = 2.0
+    ax.text(cx, y_title, "Gateway that relies on\nthird-party MCP servers", ha="center", va="bottom",
+            fontsize=10.5, fontweight="bold", color=INK, linespacing=1.15)
+    box(cx, y_agent, 1.5, 0.46, "AI agent")
+    line(cx, y_agent - 0.23, cx, 3.95)
+    box(cx, 3.75, 3.6, 0.4, "Gateway", face=GRID, size=9, weight="bold")
+    for i, dx in enumerate(xs):
+        x = cx + dx
+        line(x, 3.55, x, 3.35)
+        box(x, 2.45, 1.32, 1.8)
+        ax.text(x, 3.18, ("CRM", "Warehouse", "ITSM")[i] + "\nMCP server", ha="center", va="top",
+                fontsize=7.5, color=INK, fontweight="bold", linespacing=1.1)
+        tool(x, 2.55, 1.05)
+        if i == 1:  # the warehouse server's query tool carries the rule as text
+            rule(x, 1.88, 1.22, 0.64, "Rule, written\nin the tool's\ndescription", dashed=True)
+        line(x, 1.55, x, y_sys + 0.25)
+    for dx, label in zip(xs, SYSTEMS):
+        system(cx + dx, y_sys, label)
+    ax.text(cx, -0.1, "Each server's tools see one system.\nRule checked: by the model",
+            ha="center", va="top", fontsize=8.5, color=INK, linespacing=1.3)
+
+    # right: one tool, one rule across all three systems, built-in connectors
+    cx = 7.6
+    ax.text(cx, y_title, "CData Connect AI Gateway", ha="center", va="bottom", fontsize=10.5,
+            fontweight="bold", color=INK)
+    box(cx, y_agent, 1.5, 0.46, "AI agent")
+    line(cx, y_agent - 0.23, cx, 3.8)
+    box(cx, 2.88, 3.6, 2.36, face=COLOR[CAI])
+    ax.text(cx - 1.68, 3.8, "Connect AI\nGateway", ha="left", va="center", fontsize=8.5, fontweight="bold",
+            color=INK, linespacing=1.1)
+    tool(cx, 3.62, 1.2, "Tool")
+    arrow(cx, 3.44, 3.04)
+    ax.text(cx + 0.12, 3.24, "checks before\nit writes", ha="left", va="center", fontsize=7, color=INK,
+            linespacing=1.05)
+    rule(cx, 2.71, 3.3, 0.58, "Rule: one definition,\nread across all three systems", dashed=False)
+    box(cx, 2.02, 3.3, 0.4, "CData's built-in connectors", face="white", size=8)
+    for dx in xs:
+        line(cx + dx, 2.43, cx + dx, 2.22)
+        line(cx + dx, 1.82, cx + dx, y_sys + 0.25)
+    for dx, label in zip(xs, SYSTEMS):
+        system(cx + dx, y_sys, label)
+    ax.text(cx, -0.1, "One rule reads all three systems.\nRule checked: in a tool, below the model layer",
+            ha="center", va="top", fontsize=8.5, color=INK, linespacing=1.3, fontweight="bold")
+
+    line(4.8, -0.6, 4.8, 5.9, color=GRID)  # divider
+    ax.set_xlim(-0.25, 9.85)
+    ax.set_ylim(-0.75, 6.0)
     ax.set_aspect("equal")
     ax.axis("off")
     save(fig, "exec_fig1_setups")
