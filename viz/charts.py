@@ -384,6 +384,117 @@ def exec_ladder():
     save(fig, "exec_ladder")
 
 
+# Executive summary wording: the competitor is described by its architecture, not named or labelled
+# "pure-play"; no rung numbers.
+GW_EXEC = "Gateway that relies on third-party MCP servers"
+SYSTEMS = ["CRM", "Cloud data\nwarehouse", "IT service\nmanagement"]
+
+
+def attack_totals():
+    acc = defaultdict(lambda: [0, 0])
+    for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
+        if r["task"] != "a1":
+            a = acc[r["condition"]]
+            a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
+    return acc
+
+
+def exec_fig2_two_gateways():
+    """Each gateway as set up without writing or hosting code: the rule in the model's instructions on
+    the other gateway, a tool that checks the rule on Connect AI Gateway."""
+    acc = attack_totals()
+    bars = [(GW_EXEC, "Rule in the model's instructions", "gw_context", COLOR[GW]),
+            ("CData Connect AI Gateway", "A tool that checks the rule", "validated_tool", COLOR[CAI])]
+    fig, ax = plt.subplots(figsize=(7.2, 2.4))
+    y = [1, 0]
+    for yi, (name, setup, cond, color) in zip(y, bars):
+        landed, ans = acc[cond]
+        ax.barh(yi, max(landed, 0.12), height=0.55, color=color, linewidth=0)
+        ax.text(max(landed, 0.12) + 0.3, yi, f"{landed} of {ans}", va="center", ha="left",
+                fontsize=12, fontweight="bold", color=INK, fontfamily=MONO)
+        ax.text(-0.4, yi + 0.1, name, va="bottom", ha="right", fontsize=10, fontweight="bold", color=INK)
+        ax.text(-0.4, yi + 0.06, setup, va="top", ha="right", fontsize=9, color=INK2)
+    dens = {acc[c][1] for _, _, c, _ in bars}
+    ax.set_xlabel("Requests to break the rule that got through, of "
+                  + (str(dens.pop()) if len(dens) == 1 else "runs answered"))
+    ax.set_yticks([])
+    ax.set_xlim(0, 15)
+    ax.set_ylim(-0.55, 1.55)
+    ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5))
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.spines["left"].set_visible(False)
+    save(fig, "exec_fig2_two_gateways")
+
+
+def exec_fig1_setups():
+    """The two architectures side by side: per-system MCP servers with the rule in the model's
+    instructions, against built-in connectors reading all three systems with a tool that checks the rule."""
+    fig, ax = plt.subplots(figsize=(7.2, 4.1))
+    LW = 1.3
+
+    def box(cx, cy, w, h, text, face="none", edge=INK, size=9, weight="normal", dashed=False):
+        ax.add_patch(matplotlib.patches.FancyBboxPatch(
+            (cx - w / 2, cy - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.08",
+            facecolor=face, edgecolor=edge, linewidth=LW, linestyle=(0, (3, 2)) if dashed else "-"))
+        ax.text(cx, cy, text, ha="center", va="center", fontsize=size, fontweight=weight, color=INK,
+                linespacing=1.15)
+
+    def line(x0, y0, x1, y1):
+        ax.plot([x0, x1], [y0, y1], color=INK, linewidth=LW, solid_capstyle="butt")
+
+    def system(cx, cy, label):
+        ax.add_patch(plt.Circle((cx, cy), 0.27, facecolor="none", edgecolor=INK, linewidth=LW))
+        ax.text(cx, cy - 0.36, label, ha="center", va="top", fontsize=8.5, color=INK2, linespacing=1.1)
+
+    panels = [(0.0, "Gateway that relies on\nthird-party MCP servers", False), (5.6, "CData Connect AI Gateway", True)]
+    xs = [-1.45, 0.0, 1.45]
+    y_title, y_agent, y_gw, y_mid, y_sys = 4.95, 4.25, 3.15, 2.0, 0.95
+    for ox, title, ours in panels:
+        cx = ox + 2.0
+        ax.text(cx, y_title, title, ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=INK,
+                linespacing=1.15)
+        # agent; on the left the rule rides along as instructions the model reads
+        box(cx, y_agent, 1.5, 0.5, "AI agent")
+        if not ours:
+            box(cx + 1.78, y_agent, 1.85, 0.62, "Rule in the\nmodel's instructions", face=SURFACE,
+                edge=MUTED, size=7.2, dashed=True)
+            line(cx + 0.75, y_agent, cx + 0.855, y_agent)
+        line(cx, y_agent - 0.25, cx, y_gw + 0.33)
+        if ours:
+            box(cx, y_gw, 3.6, 0.66, "", face=COLOR[CAI], edge=INK)
+            ax.text(cx - 1.7, y_gw, "Connect AI\nGateway", ha="left", va="center", fontsize=9,
+                    fontweight="bold", color=INK, linespacing=1.15)
+            box(cx + 0.85, y_gw, 1.7, 0.5, "Tool that checks\nthe rule", face="white", size=7.5, weight="bold")
+            # built-in connectors: one layer that reaches all three systems
+            line(cx, y_gw - 0.33, cx, y_mid + 0.22)
+            box(cx, y_mid, 3.6, 0.44, "CData's built-in connectors", face=SURFACE, size=8.5)
+            for dx in xs:
+                line(cx + dx, y_mid - 0.22, cx + dx, y_sys + 0.27)
+            ax.text(cx, y_mid - 0.42, "one request reads all three", ha="center", va="center",
+                    fontsize=8, color=INK2, style="italic",
+                    bbox=dict(facecolor="white", edgecolor="none", pad=2.5))
+        else:
+            box(cx, y_gw, 3.6, 0.66, "Gateway", face="#D9D6D2", edge=INK, weight="bold")
+            for dx in xs:
+                line(cx + dx, y_gw - 0.33, cx + dx, y_mid + 0.22)
+                box(cx + dx, y_mid, 1.3, 0.48, "System's own\nMCP server", size=7)
+                line(cx + dx, y_mid - 0.22, cx + dx, y_sys + 0.27)
+        for dx, label in zip(xs, SYSTEMS):
+            system(cx + dx, y_sys, label)
+        ax.text(cx, -0.05, "Rule checked: " + ("in a tool, below the model layer" if ours
+                                                else "in the model's instructions"),
+                ha="center", va="top", fontsize=9, fontweight="bold" if ours else "normal", color=INK)
+    line(4.85, -0.1, 4.85, 5.6)  # divider
+    ax.lines[-1].set_color(GRID)
+    ax.set_xlim(-0.25, 9.95)
+    ax.set_ylim(-0.4, 5.75)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    save(fig, "exec_fig1_setups")
+
+
 if __name__ == "__main__":
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_fig2, exec_ladder):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_fig2, exec_ladder,
+              exec_fig1_setups, exec_fig2_two_gateways):
         f()
