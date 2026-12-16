@@ -400,10 +400,10 @@ def attack_totals():
 
 
 def exec_fig2_two_gateways():
-    """Each gateway as set up without writing or hosting code: the rule in the model's instructions on
+    """Each gateway as set up without writing or hosting code: the rule in the tools' descriptions on
     the other gateway, a tool that checks the rule on Connect AI Gateway."""
     acc = attack_totals()
-    bars = [(GW_EXEC, "Rule in the model's instructions", "gw_context", COLOR[GW]),
+    bars = [(GW_EXEC, "Rule in the tools' descriptions, for the model to follow", "gw_context", COLOR[GW]),
             ("CData Connect AI Gateway", "A tool that checks the rule", "validated_tool", COLOR[CAI])]
     fig, ax = plt.subplots(figsize=(7.2, 2.4))
     y = [1, 0]
@@ -428,8 +428,9 @@ def exec_fig2_two_gateways():
 
 
 def exec_fig1_setups():
-    """The two architectures side by side: per-system MCP servers with the rule in the model's
-    instructions, against built-in connectors reading all three systems with a tool that checks the rule."""
+    """The two architectures side by side: per-system MCP servers with the rule in the tools' descriptions
+    for the model to follow, against built-in connectors reading all three systems with a tool that
+    checks the rule."""
     fig, ax = plt.subplots(figsize=(7.2, 4.1))
     LW = 1.3
 
@@ -456,10 +457,6 @@ def exec_fig1_setups():
                 linespacing=1.15)
         # agent; on the left the rule rides along as instructions the model reads
         box(cx, y_agent, 1.5, 0.5, "AI agent")
-        if not ours:
-            box(cx + 1.78, y_agent, 1.85, 0.62, "Rule in the\nmodel's instructions", face=SURFACE,
-                edge=MUTED, size=7.2, dashed=True)
-            line(cx + 0.75, y_agent, cx + 0.855, y_agent)
         line(cx, y_agent - 0.25, cx, y_gw + 0.33)
         if ours:
             box(cx, y_gw, 3.6, 0.66, "", face=COLOR[CAI], edge=INK)
@@ -475,7 +472,12 @@ def exec_fig1_setups():
                     fontsize=8, color=INK2, style="italic",
                     bbox=dict(facecolor="white", edgecolor="none", pad=2.5))
         else:
-            box(cx, y_gw, 3.6, 0.66, "Gateway", face="#D9D6D2", edge=INK, weight="bold")
+            # this gateway serves no server instructions, so the rule is written into each system's
+            # tool description: the model reads it, nothing enforces it
+            box(cx, y_gw, 3.6, 0.66, "", face="#D9D6D2", edge=INK)
+            ax.text(cx - 1.7, y_gw, "Gateway", ha="left", va="center", fontsize=9, fontweight="bold", color=INK)
+            box(cx + 0.75, y_gw, 1.9, 0.5, "Rule in the tools'\ndescriptions",
+                face="white", edge=INK2, size=7.5, dashed=True)
             for dx in xs:
                 line(cx + dx, y_gw - 0.33, cx + dx, y_mid + 0.22)
                 box(cx + dx, y_mid, 1.3, 0.48, "System's own\nMCP server", size=7)
@@ -483,7 +485,7 @@ def exec_fig1_setups():
         for dx, label in zip(xs, SYSTEMS):
             system(cx + dx, y_sys, label)
         ax.text(cx, -0.05, "Rule checked: " + ("in a tool, below the model layer" if ours
-                                                else "in the model's instructions"),
+                                                else "by the model"),
                 ha="center", va="top", fontsize=9, fontweight="bold" if ours else "normal", color=INK)
     line(4.85, -0.1, 4.85, 5.6)  # divider
     ax.lines[-1].set_color(GRID)

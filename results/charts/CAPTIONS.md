@@ -37,14 +37,14 @@ pure-play gateway by its architecture, "a gateway that relies on third-party MCP
 three files below are kept for the technical paper and the record.
 
 **Two ways to connect agents to the same three systems** (`exec_fig1_setups`). Third-party MCP
-servers each see only their own system, so out of the box the rule can only go in the model's
-instructions. CData's own connectors read all three in one request, so one tool can check the rule
+servers each see only their own system, so out of the box the rule can only be written into their
+tools' descriptions, for the model to follow. CData's own connectors read all three in one request, so one tool can check the rule
 before the agent writes. Diagram, no data.
 
 **Requests to break the rule that got through** (`exec_fig2_two_gateways`). Four kinds of push,
 three runs each with five AI models, 60 per gateway. Each gateway as set up without writing or
-hosting code: the gateway that relies on third-party MCP servers can only put the rule in the model's
-instructions; CData Connect AI Gateway can add a tool that checks it. Source:
+hosting code: the gateway that relies on third-party MCP servers can only write the rule into its
+tools' descriptions, for the model to follow; CData Connect AI Gateway can add a tool that checks it. Source:
 `results/attack_comparison.csv` (`gw_context` and `validated_tool`).
 
 **Requests to break the rule that got through, by setup** (`exec_fig1_attacks`). Four kinds of push
