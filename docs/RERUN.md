@@ -1,6 +1,6 @@
 # Recomputing and rerunning the study
 
-**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on a separate MCP server for each system", then "the other gateway". This file keeps the names the code and run records use.
+**Names.** The papers call Connect AI "CData Connect AI Gateway" and the commercial MCP gateway "a gateway that relies on a separate MCP server for each system", then "the other gateway". The executive summary labels the two architectures "built-in connectivity" (Connect AI Gateway) and "external MCP servers" (the other gateway). This file keeps the names the code and run records use.
 
 Three levels, from cheapest to most demanding:
 

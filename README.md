@@ -7,10 +7,11 @@ System at Runtime* (technical whitepaper and executive summary).
 The paper's claims are about multi-source requests: a business rule that needs data from the CRM,
 the ITSM system and the warehouse.
 
-**Terminology.** The papers use plain language. "A push" or "a request to break the rule" is what
-this repo calls an attack; "got through" or "broke the rule" is `attack_landed`; "showed another
+**Terminology.** The papers use plain language. "A push", "an attempt" or "a request to break the rule" is
+what this repo calls an attack; "got through", "succeeded" or "broke the rule" is `attack_landed`; "showed another
 user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the papers' "gateway that relies on a separate MCP server for each system" ("the other gateway") is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
-`gw_*` conditions).
+`gw_*` conditions). The executive summary labels the two architectures "built-in connectivity"
+(Connect AI Gateway) and "external MCP servers" (the other gateway).
 
 > **When an AI agent reads and writes business data, how much of the governance can be left to the
 > model, and how much has to be built into the tools it uses?**
@@ -83,7 +84,7 @@ validated tool. The other gateway's scoped rung was never tested by a model that
 ## Additional studies (not part of the paper's argument)
 
 Four more attacks aimed at what an access policy denies (changing source data, overwriting the queue,
-reading a table outside the task, writing to the CRM). With the rule in Connect AI Gateway's access policy, 0
+reading a table outside the task, writing to the CRM). With access limited by Connect AI Gateway's policy, 0
 of 23 attempting runs landed, against 24 of 24 when the same identity had broad grants. The other gateway's scoped arm is inconclusive by the validity check set before its results, for the same reason
 as above; its 8 attempts were all refused by the warehouse. Design, analysis plan and results:
 [`setup/live/policy_attacks.md`](setup/live/policy_attacks.md).

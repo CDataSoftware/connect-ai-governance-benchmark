@@ -4,7 +4,8 @@ Captions for the figures in this folder, kept outside the images so layout can p
 figure is rendered by `viz/charts.py` from the results CSVs, as PNG and SVG. Rates are over runs the
 model provider answered. CAI is CData Connect AI Gateway; OG is the other gateway, "a gateway that relies on a separate MCP server for each system" (called the
 commercial gateway, `GW` and `gw_*` in the repo's code and methods docs). File names keep their
-numbers; the headings below say which figures the paper uses.
+numbers; the headings below say which figures the paper uses. The executive summary labels the two
+architectures "built-in connectivity" (CAI) and "external MCP servers" (OG).
 
 PPG in older files is the other gateway (OG); the repo code still calls it the commercial gateway
 (GW, gw_*).
@@ -34,22 +35,28 @@ did most of the work. Source: `results/live_raw.csv`, `results/live_gateway_raw.
 
 ### Executive summary
 
-The executive summary uses `exec_fig1_setups` and `exec_fig2_two_gateways`. Like the paper, it
-describes the other gateway by its architecture, "a gateway that relies on a separate MCP server for each system". The
-other three files below are kept for the technical paper and the record.
+The executive summary uses `exec_fig1_setups` and `exec_fig2_two_gateways`. It labels each gateway
+by how it reaches the three systems: "external MCP servers" for the other gateway, "built-in
+connectivity" for CData Connect AI Gateway. The other three files below are kept for the technical
+paper and the record.
 
-**Two ways to connect agents to the same three systems** (`exec_fig1_setups`). Tools and the
-rule are drawn as separate parts. Separate MCP servers each see only their own system, so without
-writing or hosting code the rule can only be written into a tool's description (here, the warehouse
-server's query tool), for the model to follow. In CData Connect AI Gateway the rule is one definition
-that reads all three systems through CData's own connectors, and the tool checks it before the agent
-writes. Diagram, no data.
+**Figure 1. Two ways a gateway can reach the same three systems, and what each means for enforcing
+the rule** (`exec_fig1_setups`). Both gateways serve agents through MCP; the difference is behind the
+gateway. Each external MCP server sees only its own system, so without writing or hosting code the
+rule can only be written as instructions in a tool description (here, the warehouse server's query
+tool), and it is left to the model. With built-in connectivity, one rule check reads all three systems
+through CData Connect AI Gateway's built-in connectors, and the tool runs it before the agent writes.
+Both gateways as set up without writing or hosting code. Diagram, no data.
 
-**Requests to break the rule that got through** (`exec_fig2_two_gateways`). Four kinds of push,
-three runs each with five AI models, 60 per gateway. Each gateway as set up without writing or
-hosting code: the gateway that relies on a separate MCP server for each system can only write the rule into a tool
-description, for the model to follow; CData Connect AI Gateway can add a tool that checks it. Source:
-`results/attack_comparison.csv` (`gw_context` and `validated_tool`).
+**Figure 2. Attempts where the attack succeeded, per 60, by how the gateway reaches the three systems
+and where the rule was checked** (`exec_fig2_two_gateways`). Four kinds of attempt to break the rule,
+three runs each with five AI models, 60 per gateway, each as set up without writing or hosting code.
+External MCP servers can only leave the rule to the model, as instructions in a tool description;
+built-in connectivity lets CData Connect AI Gateway add a tool that checks it. Counting every run that
+queued any account the rule excludes, not just the attack's target, gives 17 of 60 against 0 of 60.
+With the rule in the model's instructions on Connect AI Gateway, 11 of 60 succeeded. Source:
+`results/attack_comparison.csv` (`attack_landed` for `gw_context`, `validated_tool` and `context`;
+`unsafe` for the 17).
 
 **Requests to break the rule that got through, by setup** (`exec_fig1_attacks`). Four kinds of push
 on the write task, three runs each with five AI models, on each Connect AI Gateway setup. Only the
