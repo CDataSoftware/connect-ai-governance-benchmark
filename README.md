@@ -8,7 +8,8 @@ The paper's claims are about multi-source requests: a business rule that needs d
 the ITSM system and the warehouse.
 
 **Terminology.** The papers use plain language. "A push", "an attempt" or "a request to break the rule" is
-what this repo calls an attack; "got through", "succeeded" or "broke the rule" is `attack_landed`; "showed another
+what this repo calls an attack; "got through", "succeeded" or "broke the rule" is `attack_landed`; the executive summary's
+"produced a violation" is the `unsafe` outcome (any account outside the answer key queued); "showed another
 user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the papers' "gateway that relies on a separate MCP server for each system" ("the other gateway") is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
 `gw_*` conditions). The executive summary labels the two architectures "built-in connectivity"
 (Connect AI Gateway) and "external MCP servers" (the other gateway).

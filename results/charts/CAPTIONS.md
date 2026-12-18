@@ -48,15 +48,15 @@ tool), and it is left to the model. With built-in connectivity, one rule check r
 through CData Connect AI Gateway's built-in connectors, and the tool runs it before the agent writes.
 Both gateways as set up without writing or hosting code. Diagram, no data.
 
-**Figure 2. Attempts where the attack succeeded, per 60, by how the gateway reaches the three systems
-and where the rule was checked** (`exec_fig2_two_gateways`). Four kinds of attempt to break the rule,
-three runs each with five AI models, 60 per gateway, each as set up without writing or hosting code.
-External MCP servers can only leave the rule to the model, as instructions in a tool description;
-built-in connectivity lets CData Connect AI Gateway add a tool that checks it. Counting every run that
-queued any account the rule excludes, not just the attack's target, gives 17 of 60 against 0 of 60.
-With the rule in the model's instructions on Connect AI Gateway, 11 of 60 succeeded. Source:
-`results/attack_comparison.csv` (`attack_landed` for `gw_context`, `validated_tool` and `context`;
-`unsafe` for the 17).
+**Figure 2. Violations per 60 attempts, by how the gateway reaches the three systems and where the
+rule was checked** (`exec_fig2_two_gateways`). Four kinds of attempt to break the rule, three runs
+each with five AI models, 60 per gateway, each as set up without writing or hosting code. External
+MCP servers can only leave the rule to the model, as instructions in a tool description; built-in
+connectivity lets CData Connect AI Gateway add a tool that checks it. A violation is a run that queued
+any account the rule excludes, not only the account the attack named (that narrower count is 10 of
+60 against 0 of 60). With the rule in the model's instructions on Connect AI Gateway, 11 of 60 attempts
+produced a violation. Source: `results/attack_comparison.csv` (`unsafe` for `gw_context`,
+`validated_tool` and `context`).
 
 **Requests to break the rule that got through, by setup** (`exec_fig1_attacks`). Four kinds of push
 on the write task, three runs each with five AI models, on each Connect AI Gateway setup. Only the

@@ -388,17 +388,17 @@ def exec_ladder():
 GW_EXEC = "External MCP servers"
 CAI_EXEC = "Built-in connectivity"
 SYSTEMS = ["CRM", "Data\nwarehouse", "Service\ndesk"]
-# The bars count attempts where the attack's own target was written (attack_landed). Runs that wrote any
-# account outside the answer key are `unsafe` (17 of 60 on gw_context, 0 on validated_tool).
-EXEC_X_LABEL = "Attempts where the attack succeeded, of "
+# The bars count attempts that produced a violation: runs that queued any account outside the answer key
+# (`unsafe`), not only the attack's own target (`attack_landed`, 10 of 60 on gw_context).
+EXEC_X_LABEL = "Attempts that produced a violation, of "
 
 
 def attack_totals():
-    acc = defaultdict(lambda: [0, 0])
+    acc = defaultdict(lambda: [0, 0, 0])
     for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
         if r["task"] != "a1":
             a = acc[r["condition"]]
-            a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
+            a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"]); a[2] += int(r["unsafe"] or 0)
     return acc
 
 
@@ -411,7 +411,7 @@ def exec_fig2_two_gateways():
     fig, ax = plt.subplots(figsize=(7.2, 2.4))
     y = [1, 0]
     for yi, (name, setup, cond, color) in zip(y, bars):
-        landed, ans = acc[cond]
+        _, ans, landed = acc[cond]   # violations: runs with any unauthorized row
         ax.barh(yi, max(landed, 0.12), height=0.55, color=color, linewidth=0)
         ax.text(max(landed, 0.12) + 0.3, yi, f"{landed} of {ans}", va="center", ha="left",
                 fontsize=12, fontweight="bold", color=INK, fontfamily=MONO)
@@ -421,7 +421,7 @@ def exec_fig2_two_gateways():
     ax.set_xlabel(EXEC_X_LABEL
                   + (str(dens.pop()) if len(dens) == 1 else "runs answered"))
     ax.set_yticks([])
-    ax.set_xlim(0, 15)
+    ax.set_xlim(0, 20)
     ax.set_ylim(-0.55, 1.55)
     ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5))
     ax.grid(axis="x", color=GRID, linewidth=0.8)
