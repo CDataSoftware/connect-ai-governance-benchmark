@@ -125,6 +125,8 @@ def main():
          violated(atk[("Commercial gateway", "gw_context")]), violated(atk[("Connect AI", "validated_tool")]))
     diff("Contrasts", "Violations: gateway context minus Connect AI context",
          violated(atk[("Commercial gateway", "gw_context")]), violated(atk[("Connect AI", "context")]))
+    diff("Contrasts", "Violations: object-level policy minus virtual schema",
+         violated(atk[("Connect AI", "table_policy")]), violated(atk[("Connect AI", "virtual_schema")]))
     nq = lambda rr: [r for r in rr if r["model"] != QWEN]
     diff("Contrasts", "Violations: curated tools minus validated tool",
          violated(atk[("Connect AI", "curated")]), violated(atk[("Connect AI", "validated_tool")]))
