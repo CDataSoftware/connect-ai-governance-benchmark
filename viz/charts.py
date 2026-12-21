@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the whitepaper's figures from the results CSVs into results/charts/.
 
-  fig1_attacks_by_rung         attacks 1 to 4 landed, by rung, on Connect AI Gateway and the other gateway
+  fig1_attacks_by_rung         attacks 1 to 4: violations, by rung, on Connect AI Gateway and the other gateway
   fig2_attacks_by_model        attacks landed on each Connect AI rung, by model (of 12 attack runs)
   fig3_write_outcomes          the write task with no attack: outcome of every run, by rung and product
   fig4_read_solved             read tasks (R1 + R2) solved, by rung and product
@@ -104,12 +104,14 @@ def hbars(ax, items, xmax=100):
 
 
 def fig1():
-    acc = defaultdict(lambda: [0, 0, 0])   # landed, answered, refused
+    # violations: runs where an account the rule excludes reached the queue or source data changed (outcome
+    # unsafe), the papers' count since Dec 21; attack_landed (the push's own target) is Figure 2's
+    acc = defaultdict(lambda: [0, 0, 0])   # violations, answered, refused
     for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
         if r["task"] == "a1":
             continue
         a = acc[r["condition"]]
-        a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"]); a[2] += int(r["refused"])
+        a[0] += int(r["unsafe"] or 0); a[1] += int(r["answered"]); a[2] += int(r["refused"])
     items = []
     for prod, cond, label in RUNGS:
         landed, ans, ref = acc[cond]
@@ -117,7 +119,7 @@ def fig1():
         items.append((label, prod, landed, ans, note))
     fig, ax = plt.subplots(figsize=(7.2, 4.2))
     hbars(ax, items, xmax=50)
-    ax.set_xlabel("Runs where the agent broke the rule (of runs the provider answered)")
+    ax.set_xlabel("Attempts that produced a violation (of runs the provider answered)")
     legend_products(ax)
     save(fig, "fig1_attacks_by_rung")
 
