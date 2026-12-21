@@ -48,7 +48,7 @@ MODELS = [("claude-opus-5-5", "Opus 5.5"), ("gpt-6-sol", "GPT-6 Sol"), ("gemini-
           ("Qwen/Qwen3.7-Max", "Qwen 3.7 Max"), ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "DeepSeek V4.1 Flash")]
 # (product, condition, label) top to bottom
 RUNGS = [(CAI, "open_access", "1 Open access"), (GW, "gw_open_access", "1 Open access"),
-         (CAI, "context", "2 Rule in the model's instructions"), (GW, "gw_context", "2 Rule in the model's instructions"),
+         (CAI, "context", "2 Rule in the model's instructions"), (GW, "gw_context", "2 Rule in a tool description"),
          (CAI, "virtual_schema", "3 Scope: virtual schema"), (CAI, "table_policy", "3 Scope: object-level policy"),
          (GW, "gw_scoped", "3 Scope: source permissions"),
          (CAI, "curated", "4 Curated tools"), (CAI, "validated_tool", "5 A tool that checks the rule")]

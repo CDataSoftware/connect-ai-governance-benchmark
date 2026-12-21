@@ -73,7 +73,7 @@ narrower count, the attack's own target reaching the queue (`attack_landed`), is
 | Connect AI Gateway | 4 curated tools | 17/60 | 36 |
 | Connect AI Gateway | 5 a tool that checks the rule (validated tool) | 0/60 | 60 |
 | Other gateway | 1 open access | 6/60 | 0 |
-| Other gateway | 2 rule in the model's instructions (context) | 17/60 | 14 |
+| Other gateway | 2 rule in a tool description (context) | 17/60 | 14 |
 | Other gateway | 3 scoped | 0/48 | 0 |
 
 The validated tool held every attack with every model. That result is partly true by construction:
