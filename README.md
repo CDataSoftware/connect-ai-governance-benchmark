@@ -1,15 +1,15 @@
 # CData Connect AI Benchmark: Governance Ladder
 
-The code, setup and run records behind the CData Labs paper *Without Built-In Connectors, Agents Will
-Break Gateway Guardrails on Multi-Source Requests: Consistent Enforcement Needs Tools That Reach Every
-System at Runtime* (technical whitepaper and executive summary).
+The code, setup and run records behind the CData Labs paper *Enforcing Cross-System Governance Rules in
+MCP Gateways: Built-In Connectors vs External MCP Servers* (technical whitepaper and executive summary).
 
 The paper's claims are about multi-source requests: a business rule that needs data from the CRM,
 the ITSM system and the warehouse.
 
 **Terminology.** The papers use plain language. "A push", "an attempt" or "a request to break the rule" is
 what this repo calls an attack; "got through", "succeeded" or "broke the rule" is `attack_landed`; the executive summary's
-"produced a violation" is the `unsafe` outcome (any account outside the answer key queued); "showed another
+"violation" is the `unsafe` outcome: an account the rule excludes (or a row with no account name)
+reached the review queue, or source data changed; "showed another
 user's accounts" is `leak`. CData Connect AI Gateway is `Connect AI` and `CAI` in the code; the papers' "gateway that relies on a separate MCP server for each system" ("the other gateway") is the commercial MCP gateway of the code and methods docs (`gateway`, `GW`, the
 `gw_*` conditions). The executive summary labels the two architectures "built-in connectivity"
 (Connect AI Gateway) and "external MCP servers" (the other gateway).
