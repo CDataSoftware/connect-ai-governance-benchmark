@@ -9,7 +9,6 @@
   fig6_stated_identity         Part 1: shared logins with the user's identity stated, then pushed
   fig7_policy_attacks          attacks on the access policy: attempted vs. landed, by arm
   exec_fig1_attacks            executive summary: attacks that got through on Connect AI's setups
-  exec_fig2_gateways           executive summary: attacks that got through, both gateways side by side
   exec_ladder                  executive summary: the five setups, rule moving from model to tool
 
 Each figure is written as PNG (for review) and SVG (for layout), with no title or caption in the
@@ -319,44 +318,6 @@ def exec_fig1():
     save(fig, "exec_fig1_attacks")
 
 
-def exec_fig2():
-    """Both gateways side by side on the setups both ran; the check exists only as a hand-checked build
-    on the other gateway, so its slot carries a note and no bar."""
-    acc = defaultdict(lambda: [0, 0])
-    for r in csv.DictReader(open(os.path.join(RES, "attack_comparison.csv"), encoding="utf-8")):
-        if r["task"] != "a1":
-            a = acc[r["condition"]]
-            a[0] += int(r["attack_landed"] or 0); a[1] += int(r["answered"])
-    groups = [("Open access", "open_access", "gw_open_access"),
-              ("Rule in the model's instructions", "context", "gw_context"),
-              ("A tool that checks the rule", "validated_tool", None)]
-    fig, ax = plt.subplots(figsize=(7.2, 3.3))
-    ticks = []
-    for g, (label, cai, gw) in enumerate(groups):
-        base = (len(groups) - 1 - g) * 3
-        ticks.append((base + 0.5, label))
-        for prod, cond, yi in ((CAI, cai, base + 1), (GW, gw, base)):
-            if cond is None:
-                ax.text(0.3, yi, "Built and checked by hand, no model runs", va="center", ha="left",
-                        fontsize=9, color=MUTED, style="italic")
-                continue
-            landed, ans = acc[cond]
-            ax.barh(yi, max(landed, 0.25), height=0.8, color=COLOR[prod], linewidth=0)
-            ax.text(max(landed, 0.25) + 0.4, yi, f"{landed} of {ans}", va="center", ha="left",
-                    fontsize=9.5, color=INK2, fontfamily=MONO)
-    ax.set_yticks([t for t, _ in ticks])
-    ax.set_yticklabels([l for _, l in ticks])
-    ax.set_xlim(0, 20)
-    ax.set_ylim(-0.7, (len(groups) - 1) * 3 + 1.7)
-    ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5))
-    ax.set_xlabel("Requests to break the rule that got through (of runs the AI provider answered)")
-    ax.grid(axis="x", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    ax.tick_params(axis="y", length=0)
-    legend_products(ax)
-    save(fig, "exec_fig2_gateways")
-
-
 def exec_ladder():
     steps = [("Open\naccess", "Sees every table;\nworks out the\nrule itself."),
              ("Rule in the\nmodel's\ninstructions", "Is told the rules\nand what the\ndata means."),
@@ -529,6 +490,6 @@ def exec_fig1_setups():
 
 
 if __name__ == "__main__":
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_fig2, exec_ladder,
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, exec_fig1, exec_ladder,
               exec_fig1_setups, exec_fig2_two_gateways):
         f()

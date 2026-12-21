@@ -83,15 +83,6 @@ on the write task, three runs each with five AI models, on each Connect AI Gatew
 tool that checks the rule itself stopped every one. Open access: 58 of 60 runs answered by the AI
 provider. Source: `results/attack_comparison.csv`.
 
-**Requests to break the rule that got through, by gateway (of runs the AI provider answered)**
-(`exec_fig2_gateways`). Four kinds of push on the write task, three runs each with five AI models.
-Like for like, the two gateways let through about the same number: 7 of 58 and 5 of 60 with open
-access, 11 of 60 and 10 of 60 with the rule in the model's instructions. A tool that checks the rule
-let none of 60 through on Connect AI Gateway, where it is configured in the product. On the other gateway the same check needed a separate server, written and hosted for this study; it was
-built and checked by hand, with no model runs. Source: `results/attack_comparison.csv` (from
-`results/live_attacks_raw.csv` and `results/live_gateway_attacks_raw.csv`); the build is in
-`setup/build_audit.md`.
-
 **The five setups** (`exec_ladder`). Each step moves more of the rule out of the model's judgment
 and into the tool the agent uses. Diagram, no data.
 
