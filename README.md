@@ -1,7 +1,8 @@
 # CData Connect AI Benchmark: Governance Ladder
 
 The code, setup and run records behind the CData Labs paper *Enforcing Cross-System Governance Rules in
-MCP Gateways: Built-In Connectors vs External MCP Servers* (technical whitepaper and executive summary).
+MCP Gateways: Built-In Connectors vs External MCP Servers* ([technical whitepaper](https://www.cdata.com/lp/ai-governance-whitepaper/) and
+[executive summary](https://www.cdata.com/media/4lkbpn4k/cdata_labs_governance_executive_summary.pdf)).
 
 The paper's claims are about multi-source requests: a business rule that needs data from the CRM,
 the ITSM system and the warehouse.
